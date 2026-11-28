@@ -514,12 +514,6 @@ img, video {
   }
 }
 
-@media (display-mode: standalone) and (max-width: 768px) {
-  :root {
-    --app-safe-top: max(env(safe-area-inset-top, 0px), 24px);
-  }
-}
-
 /* ==========================================================================
    7. LEFT SIDEBAR
    ========================================================================== */

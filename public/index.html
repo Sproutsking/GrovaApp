@@ -5,9 +5,9 @@
     <link rel="icon" href="/favicon.png" />
 
     <!--
-      viewport-fit=cover: extends the viewport into the status bar (top)
-      and gesture navigation bar (bottom). Without this, env() safe area
-      values are always 0 and the system bars remain unpainted.
+      viewport-fit=cover: allows the viewport to extend into device safe
+      areas. Layout spacing uses the browser-reported env() insets where
+      available rather than adding a guessed inset.
     -->
     <meta
       name="viewport"
