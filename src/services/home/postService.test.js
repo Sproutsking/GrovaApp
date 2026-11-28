@@ -6,12 +6,13 @@ jest.mock("../config/supabase", () => ({
   supabase: {
     auth: { getUser: jest.fn() },
     rpc: jest.fn(),
+    from: jest.fn(),
   },
 }));
 
 jest.mock("../shared/cacheService", () => ({
   __esModule: true,
-  default: { invalidate: jest.fn(), invalidatePattern: jest.fn() },
+  default: { get: jest.fn(), set: jest.fn(), invalidate: jest.fn(), invalidatePattern: jest.fn() },
 }));
 
 jest.mock("../notifications/pushService", () => ({
@@ -49,5 +50,33 @@ describe("postService.deletePost", () => {
     supabase.rpc.mockResolvedValue({ data: null, error: new Error("permission denied") });
 
     await expect(postService.deletePost("post-1")).rejects.toThrow("You do not have permission to perform this action");
+  });
+});
+
+describe("postService.getPosts", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    const query = {};
+    ["select", "is", "order", "range", "eq", "neq", "or"].forEach((method) => {
+      query[method] = jest.fn(() => query);
+    });
+    query.then = (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
+    supabase.from.mockReturnValue(query);
+    require("../shared/cacheService").default.get.mockReturnValue(null);
+  });
+
+  it("keeps culture posts out of the default home feed query", async () => {
+    await postService.getPosts();
+
+    expect(supabase.from).toHaveBeenCalledWith("posts");
+    expect(supabase.from.mock.results[0].value.or).toHaveBeenCalledWith("category.is.null,category.neq.Culture");
+  });
+
+  it("allows explicit culture-category queries to include culture posts", async () => {
+    await postService.getPosts({ category: "Culture" });
+
+    const query = supabase.from.mock.results[0].value;
+    expect(query.eq).toHaveBeenCalledWith("category", "Culture");
+    expect(query.or).not.toHaveBeenCalled();
   });
 });

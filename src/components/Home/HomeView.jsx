@@ -380,7 +380,8 @@ const HomeView = ({
 }) => {
   // Hydrate once from memory or persisted cache, then refresh it in the background.
   const [cachedHome] = useState(() => ({
-    posts: swrVal(scopedHomeKey("posts", userId)) || readHomeCache(scopedHomeKey("posts", userId)),
+    posts: (swrVal(scopedHomeKey("posts", userId)) || readHomeCache(scopedHomeKey("posts", userId)) || [])
+      .filter(post => post.category?.trim().toLowerCase() !== "culture"),
     news: swrVal(scopedHomeKey("news", userId)) || readHomeCache(scopedHomeKey("news", userId)),
     reels: swrVal(scopedHomeKey("reels", userId)) || readHomeCache(scopedHomeKey("reels", userId)),
     stories: swrVal(scopedHomeKey("stories", userId)) || readHomeCache(scopedHomeKey("stories", userId)),
@@ -443,7 +444,7 @@ const HomeView = ({
   useEffect(() => {
     mountedRef.current = true;
     initializeHome();
-    const onPublish = e => handlePublishSuccess(e.detail?.item, e.detail?.type);
+    const onPublish = e => handlePublishSuccess(e.detail?.item, e.detail?.type, e.detail?.metadata);
     window.addEventListener("grova:publish", onPublish);
 
     return () => {
@@ -475,7 +476,10 @@ const HomeView = ({
     const reelsKey = scopedHomeKey("reels", userId);
     const storiesKey = scopedHomeKey("stories", userId);
     const newsKey = scopedHomeKey("news", userId);
-    const cp = swrVal(postsKey) || readHomeCache(postsKey) || cachedHome.posts;
+    const cachedPosts = swrVal(postsKey) || readHomeCache(postsKey) || cachedHome.posts;
+    const cp = Array.isArray(cachedPosts)
+      ? cachedPosts.filter(post => post.category?.trim().toLowerCase() !== "culture")
+      : cachedPosts;
     const cr = swrVal(reelsKey) || readHomeCache(reelsKey) || cachedHome.reels;
     const cs = swrVal(storiesKey) || readHomeCache(storiesKey) || cachedHome.stories;
     const cn = !newsCategory
@@ -782,7 +786,7 @@ const HomeView = ({
     rtCleanup.current.forEach(fn => fn?.());
     const myId = user?.id || currentUserRef.current?.id;
     const u1 = realtimeService.subscribeToNewPosts(p => {
-      if (p.user_id === myId) return;
+      if (p.user_id === myId || p.category?.trim().toLowerCase() === "culture") return;
       if (feedTabRef.current?.prependPost) feedTabRef.current.prependPost(p);
       else setPosts(prev => prev.some(x => x.id===p.id) ? prev : [p, ...prev]);
     });
@@ -797,8 +801,13 @@ const HomeView = ({
     rtCleanup.current = [u1, u2, u3];
   }, []);
 
-  const handlePublishSuccess = useCallback((rawItem, type) => {
+  const handlePublishSuccess = useCallback((rawItem, type, metadata = {}) => {
     if (!rawItem?.id && !rawItem?._tempId) return;
+    if (type === "culture") {
+      if (metadata.categorySlug) cultureTabRef.current?.openCategory(metadata.categorySlug);
+      setActiveHomeTab?.("culture");
+      return;
+    }
     const item = buildOptimisticItem(rawItem, type || rawItem?.type || "post", currentUserRef.current || currentUserProp);
     const upsert = setter =>
       setter(prev => {

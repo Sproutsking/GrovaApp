@@ -44,9 +44,9 @@ class PostService {
   // ── getPosts ────────────────────────────────────────────────────────────
   async getPosts(filters = {}, offset = 0, limit = 20) {
     try {
-      const { userId = null, category = null } = filters;
+      const { userId = null, category = null, includeCulture = false } = filters;
 
-      const cacheKey = `posts:${userId || "all"}:${category || "all"}:${offset}:${limit}`;
+      const cacheKey = `posts:${userId || "all"}:${category || "all"}:${includeCulture ? "with-culture" : "without-culture"}:${offset}:${limit}`;
       const cached = cacheService.get(cacheKey);
       if (cached) return cached;
 
@@ -65,6 +65,7 @@ class PostService {
 
       if (userId && typeof userId === "string") query = query.eq("user_id", userId);
       if (category) query = query.eq("category", category);
+      else if (!includeCulture) query = query.or("category.is.null,category.neq.Culture");
 
       const { data, error } = await query;
 

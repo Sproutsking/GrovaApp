@@ -36,9 +36,9 @@ import useTrinitylens from "../../hooks/useTrinitylens";
 import { useToast } from "../../contexts/ToastContext";
 
 // ── Helper: fire the optimistic publish event ─────────────────────────────────
-const dispatchPublish = (item, type) => {
+const dispatchPublish = (item, type, metadata = {}) => {
   window.dispatchEvent(
-    new CustomEvent("grova:publish", { detail: { item: { ...item, type }, type } })
+    new CustomEvent("grova:publish", { detail: { item: { ...item, type }, type, metadata } })
   );
 };
 
@@ -650,9 +650,11 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
         audience: "public",
       }, currentUser.id);
       const category = (await cultureService.getCategories()).find((item) => item.slug === cultureCategory);
+      let isCultureTagged = false;
       if (category) {
         try {
           await cultureService.tagContentToCulture("post", newPost.id, category.id, currentUser.id);
+          isCultureTagged = true;
         } catch (tagError) {
           showToast({
             type: "error",
@@ -667,8 +669,10 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           description: "The selected culture category could not be found.",
         });
       }
-      dispatchPublish(newPost, "post");
-      if (onPublishSuccess) onPublishSuccess(newPost, "post");
+      if (isCultureTagged) {
+        dispatchPublish(newPost, "culture", { categorySlug: cultureCategory });
+        if (onPublishSuccess) onPublishSuccess(newPost, "culture", { categorySlug: cultureCategory });
+      }
 
       await distributeCreatedContent("post", newPost);
 

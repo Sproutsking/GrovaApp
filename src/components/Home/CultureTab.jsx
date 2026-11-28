@@ -19,7 +19,7 @@
 //              Shows cross-category trending topics.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from "react";
 import { Compass, ChevronDown } from "lucide-react";
 import SectionHeader from "../Shared/SectionHeader";
 import PostCard from "./PostCard";
@@ -111,6 +111,20 @@ const CultureTab = React.forwardRef(({
       setLoading(false);
     }
   }, [content]);
+
+  const openCategory = useCallback((category) => {
+    if (!CULTURE_CATEGORIES.some((item) => item.id === category)) return;
+    setContent([]);
+    setOffset(0);
+    setHasMore(true);
+    if (selectedCategory === category) {
+      loadCultureContent(category, 0);
+    } else {
+      setSelectedCategory(category);
+    }
+  }, [loadCultureContent, selectedCategory]);
+
+  useImperativeHandle(ref, () => ({ openCategory }), [openCategory]);
 
   // ── Close dropdown on outside click ────────────────────────────────────────
   useEffect(() => {
