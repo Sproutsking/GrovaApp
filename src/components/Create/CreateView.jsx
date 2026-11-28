@@ -178,7 +178,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
 
   const [cultureCaption,  setCultureCaption]  = useState("");
   const [cultureMedia,    setCultureMedia]    = useState(null);
-  const [cultureCategory, setCultureCategory] = useState("trending");
+  const [cultureCategory, setCultureCategory] = useState("afro-music");
 
   const effectiveUserId = initialUserId || currentUser?.id || initialCurrentUser?.id;
   const distribution = useDistribution(effectiveUserId);          // [D4]
@@ -199,7 +199,6 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   }, [storyCover]);
 
   const cultureCategories = [
-    { id: "trending", name: "Trending" },
     { id: "afro-music", name: "Afro Music" },
     { id: "african-art", name: "African Art" },
     { id: "west-africa", name: "West Africa" },
@@ -641,6 +640,11 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       }
       if (!mediaToUpload) throw new Error("Could not resolve media. Please re-attach and try again.");
 
+      const category = (await cultureService.getCategories()).find((item) => item.slug === cultureCategory);
+      if (!category) {
+        throw new Error("The selected Culture category is unavailable. Choose an active category and try again.");
+      }
+
       const newPost = await createService.createPost({
         content: cultureCaption.trim(),
         images: mediaType === "image" ? [mediaToUpload] : [],
@@ -649,24 +653,15 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
         isTextCard: false,
         audience: "public",
       }, currentUser.id);
-      const category = (await cultureService.getCategories()).find((item) => item.slug === cultureCategory);
       let isCultureTagged = false;
-      if (category) {
-        try {
-          await cultureService.tagContentToCulture("post", newPost.id, category.id, currentUser.id);
-          isCultureTagged = true;
-        } catch (tagError) {
-          showToast({
-            type: "error",
-            message: "Culture post published, but category tagging failed",
-            description: tagError.message || "You can still find the post in your profile.",
-          });
-        }
-      } else {
+      try {
+        await cultureService.tagContentToCulture("post", newPost.id, category.id, currentUser.id);
+        isCultureTagged = true;
+      } catch (tagError) {
         showToast({
           type: "error",
-          message: "Culture post published without a category",
-          description: "The selected culture category could not be found.",
+          message: "Culture post published, but category tagging failed",
+          description: tagError.message || "You can still find the post in your profile.",
         });
       }
       if (isCultureTagged) {
