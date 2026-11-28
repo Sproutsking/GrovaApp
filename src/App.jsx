@@ -428,7 +428,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const root = document.documentElement;
     root.classList.toggle("theme-light", themeMode === "light");
     root.classList.toggle("theme-dark", themeMode === "dark");
-    root.style.colorScheme = themeMode;
+    // Keep browser-owned status-bar chrome dark; apply the selected scheme to app controls.
+    document.body.style.colorScheme = themeMode;
     window.localStorage.setItem("xv_theme_mode", themeMode);
   }, [themeMode]);
 
