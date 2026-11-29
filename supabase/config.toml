@@ -478,3 +478,15 @@ verify_jwt = true
 [functions.publish-social-post]
 enabled = true
 verify_jwt = true
+
+[functions.inbound-sync]
+enabled = true
+verify_jwt = true
+
+[functions.community-bot]
+enabled = true
+verify_jwt = true
+
+[functions.community-bot-inbound]
+enabled = true
+verify_jwt = false

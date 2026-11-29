@@ -33,6 +33,8 @@ INSTAGRAM_REDIRECT_URI
 SOCIAL_TOKEN_ENCRYPTION_KEY
 ```
 
+The Account → Identity Instagram button uses Instagram Business Login directly; Facebook Login is a separate Facebook connection used for Page publishing and eligible Story imports. If the Instagram button opens Facebook authorization, the deployed frontend is stale or the frontend build is missing `REACT_APP_INSTAGRAM_APP_ID`. Rebuild and deploy the frontend with the Meta-provided Instagram App ID, and register the exact `/auth-social-callback.html` URL in both the Instagram app and the server-side `INSTAGRAM_REDIRECT_URI`.
+
 Generate `SOCIAL_TOKEN_ENCRYPTION_KEY` as a random 32-byte value encoded in Base64 (for example, `openssl rand -base64 32`). Xeevia uses it only inside Edge Functions to encrypt Facebook and Instagram access tokens at rest; losing or rotating it without re-encrypting stored tokens requires users to reconnect both accounts.
 
 Facebook and Instagram tokens are stored encrypted and are no longer readable through the browser's account-owned token-table policy. Existing Facebook or Instagram connections must be reconnected once after deploying this change so their credentials are migrated to server-side encryption. Until then, the affected platform will ask to reconnect.
@@ -40,6 +42,8 @@ Facebook and Instagram tokens are stored encrypted and are no longer readable th
 For Story imports, the Facebook Login app must also request `instagram_basic`, `pages_show_list`, and `pages_read_engagement`. Xeevia's Facebook account connection requests those scopes; the user must authorize the Facebook account that manages the Page linked to the Instagram Professional account. The Instagram publishing link itself continues to open Instagram Business Login, not Facebook Login.
 
 The Instagram Graph API version defaults to `v27.0`; set `INSTAGRAM_GRAPH_VERSION` only when intentionally pinning a different supported version.
+
+Community Social Updates syncs provider posts/media into selected Xeevia community channels; it is distinct from importing Instagram Stories into the user's Xeevia Status tray. Instagram sync uses the connected Professional account's own API-visible media. Deploy `inbound-sync` after changes to the Meta credential format.
 
 See Meta's [Business Login guide](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/business-login), [Stories reference](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/stories), and [API version changelog](https://developers.facebook.com/docs/graph-api/changelog/) for current permissions and platform requirements.
 

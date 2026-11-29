@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -27,6 +28,8 @@ const sourceHandle = (value: string | null) => {
 };
 
 const sourcePath = (connection: Record<string, unknown>) => String(connection.source_url || connection.platform_user_id || "");
+const metaGraphVersion = Deno.env.get("META_GRAPH_VERSION") || "v21.0";
+const instagramGraphVersion = Deno.env.get("INSTAGRAM_GRAPH_VERSION") || "v27.0";
 
 const decodeStoredToken = (value: unknown) => {
   if (typeof value !== "string" || !value) return "";
@@ -131,7 +134,7 @@ async function fetchFacebook(connection: Record<string, unknown>) {
   const token = String(connection.__access_token || "");
   const target = sourceHandle(sourcePath(connection));
   if (!token || !target) throw new Error("Facebook requires an OAuth token and page/profile link");
-  const payload = await fetchJson(`https://graph.facebook.com/v21.0/${encodeURIComponent(target)}/posts?${new URLSearchParams({ access_token: token, fields: "id,message,created_time,permalink_url,full_picture", limit: "25" })}`);
+  const payload = await fetchJson(`https://graph.facebook.com/${metaGraphVersion}/${encodeURIComponent(target)}/posts?${new URLSearchParams({ access_token: token, fields: "id,message,created_time,permalink_url,full_picture", limit: "25" })}`);
   return (payload.data || []).map((item: any) => ({ external_id: item.id, activity_type: "post", status: "published", author_name: target, content: item.message, media: { image: item.full_picture }, permalink: item.permalink_url, published_at: item.created_time, raw_payload: item }));
 }
 
@@ -139,7 +142,7 @@ async function fetchInstagram(connection: Record<string, unknown>) {
   const token = String(connection.__access_token || "");
   const target = String(connection.platform_user_id || "");
   if (!token || !target || /^https?:\/\//i.test(target)) throw new Error("Instagram requires an OAuth-linked professional account");
-  const payload = await fetchJson(`https://graph.facebook.com/v21.0/${encodeURIComponent(target)}/media?${new URLSearchParams({ access_token: token, fields: "id,caption,media_type,media_url,permalink,timestamp", limit: "25" })}`);
+  const payload = await fetchJson(`https://graph.instagram.com/${instagramGraphVersion}/${encodeURIComponent(target)}/media?${new URLSearchParams({ access_token: token, fields: "id,caption,media_type,media_url,permalink,timestamp", limit: "25" })}`);
   return (payload.data || []).map((item: any) => ({ external_id: item.id, activity_type: item.media_type === "VIDEO" ? "video" : "post", status: "published", content: item.caption, media: { url: item.media_url }, permalink: item.permalink, published_at: item.timestamp, raw_payload: item }));
 }
 
@@ -250,7 +253,12 @@ serve(async (req) => {
               .maybeSingle();
             if (tokenError) throw tokenError;
             if (token && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) {
-              connection.__access_token = decodeStoredToken(token.encrypted_token);
+              const providerToken = connection.provider === "facebook" || connection.provider === "instagram"
+                ? await decryptSocialToken(token.encrypted_token)
+                : decodeStoredToken(token.encrypted_token);
+              connection.__access_token = connection.provider === "instagram"
+                ? await refreshInstagramTokenIfNeeded(supabase, account.id, providerToken, token.expires_at || null)
+                : providerToken;
             }
           }
         }
