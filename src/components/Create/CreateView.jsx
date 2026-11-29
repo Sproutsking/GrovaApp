@@ -20,6 +20,7 @@ import {
 import { supabase }       from "../../services/config/supabase";
 import createService      from "../../services/create/createService";
 import cultureService     from "../../services/explore/cultureService";
+import postService        from "../../services/home/postService";
 import securityService    from "../../services/security/SecurityService";
 import draftsService      from "../../services/drafts/draftsService";
 import MediaUploader      from "../MediaUploader/MediaUploader";
@@ -653,21 +654,20 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
         isTextCard: false,
         audience: "public",
       }, currentUser.id);
-      let isCultureTagged = false;
       try {
         await cultureService.tagContentToCulture("post", newPost.id, category.id, currentUser.id);
-        isCultureTagged = true;
       } catch (tagError) {
-        showToast({
-          type: "error",
-          message: "Culture post published, but category tagging failed",
-          description: tagError.message || "You can still find the post in your profile.",
-        });
+        try {
+          await postService.deletePost(newPost.id);
+        } catch (cleanupError) {
+          throw new Error(
+            `Culture category tagging failed (${tagError.message || "unknown error"}), and the post could not be removed (${cleanupError.message || "unknown error"}).`
+          );
+        }
+        throw new Error(`Could not add the post to its Culture category: ${tagError.message || "unknown error"}`);
       }
-      if (isCultureTagged) {
-        dispatchPublish(newPost, "culture", { categorySlug: cultureCategory });
-        if (onPublishSuccess) onPublishSuccess(newPost, "culture", { categorySlug: cultureCategory });
-      }
+      dispatchPublish(newPost, "culture", { categorySlug: cultureCategory });
+      if (onPublishSuccess) onPublishSuccess(newPost, "culture", { categorySlug: cultureCategory });
 
       await distributeCreatedContent("post", newPost);
 

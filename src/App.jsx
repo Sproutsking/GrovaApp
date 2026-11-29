@@ -922,6 +922,12 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     setMountedTabs((p) => { if (p.has(newTab)) return p; return new Set([...p, newTab]); });
   }, [isAdmin, isMobile]);
 
+  const handleCreatePublishSuccess = useCallback((item, type) => {
+    if (item?.id && (type === "culture" || item.category?.trim().toLowerCase() === "culture")) {
+      handleTabChange("home");
+    }
+  }, [handleTabChange]);
+
   const openWalletCollections = useCallback(() => {
     setWalletDestination("collections");
     handleTabChange("wallet");
@@ -1108,7 +1114,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         id: "create",
         el: (
           <Suspense fallback={<TabSkeleton />}>
-            <CreateView currentUser={currentUser} userId={user.id} />
+            <CreateView
+              currentUser={currentUser}
+              userId={user.id}
+              onPublishSuccess={handleCreatePublishSuccess}
+            />
           </Suspense>
         ),
       },

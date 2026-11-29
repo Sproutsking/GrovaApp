@@ -74,6 +74,8 @@ const POSTS_PAGE = 18;
 const REELS_PAGE = 12;
 const NEWS_PAGE  = 30;
 const SWR_TTL    = 120_000; // [ULTRA-5] 2 minutes
+const isCulturePost = post => post?.category?.trim().toLowerCase() === "culture";
+const excludeCulturePosts = posts => Array.isArray(posts) ? posts.filter(post => !isCulturePost(post)) : [];
 
 // ─── Module-level SWR cache ───────────────────────────────────────────────────
 const _swr = new Map();
@@ -380,8 +382,7 @@ const HomeView = ({
 }) => {
   // Hydrate once from memory or persisted cache, then refresh it in the background.
   const [cachedHome] = useState(() => ({
-    posts: (swrVal(scopedHomeKey("posts", userId)) || readHomeCache(scopedHomeKey("posts", userId)) || [])
-      .filter(post => post.category?.trim().toLowerCase() !== "culture"),
+    posts: excludeCulturePosts(swrVal(scopedHomeKey("posts", userId)) || readHomeCache(scopedHomeKey("posts", userId)) || []),
     news: swrVal(scopedHomeKey("news", userId)) || readHomeCache(scopedHomeKey("news", userId)),
     reels: swrVal(scopedHomeKey("reels", userId)) || readHomeCache(scopedHomeKey("reels", userId)),
     stories: swrVal(scopedHomeKey("stories", userId)) || readHomeCache(scopedHomeKey("stories", userId)),
@@ -477,9 +478,7 @@ const HomeView = ({
     const storiesKey = scopedHomeKey("stories", userId);
     const newsKey = scopedHomeKey("news", userId);
     const cachedPosts = swrVal(postsKey) || readHomeCache(postsKey) || cachedHome.posts;
-    const cp = Array.isArray(cachedPosts)
-      ? cachedPosts.filter(post => post.category?.trim().toLowerCase() !== "culture")
-      : cachedPosts;
+    const cp = excludeCulturePosts(cachedPosts);
     const cr = swrVal(reelsKey) || readHomeCache(reelsKey) || cachedHome.reels;
     const cs = swrVal(storiesKey) || readHomeCache(storiesKey) || cachedHome.stories;
     const cn = !newsCategory
@@ -537,9 +536,11 @@ const HomeView = ({
           ]);
       if (!mountedRef.current) return;
 
-      const safePosts = postsResult.status === "fulfilled" && Array.isArray(postsResult.value)
-        ? postsResult.value
-        : cp || readHomeCache(postsKey) || [];
+      const safePosts = excludeCulturePosts(
+        postsResult.status === "fulfilled" && Array.isArray(postsResult.value)
+          ? postsResult.value
+          : cp || readHomeCache(postsKey) || []
+      );
       const safeReels = reelsResult.status === "fulfilled" && Array.isArray(reelsResult.value)
         ? reelsResult.value
         : cr || readHomeCache(reelsKey) || [];
@@ -606,7 +607,7 @@ const HomeView = ({
             reelService.getReels({ limit: REELS_PAGE }).catch(() => null),
           ]);
           if (!mountedRef.current) return;
-          const safePosts = Array.isArray(pd) ? pd : [];
+          const safePosts = excludeCulturePosts(pd);
           const safeReels = Array.isArray(rd) ? rd : [];
           swrSet(postsKey, safePosts);
           swrSet(reelsKey, safeReels);
@@ -670,7 +671,7 @@ const HomeView = ({
     const off = postsOffRef.current;
     try {
       const next = await postService.getPosts({}, off, POSTS_PAGE);
-      const safe = Array.isArray(next) ? next : [];
+      const safe = excludeCulturePosts(next);
       if (!safe.length) { hasMorePostsRef.current = false; setHasMorePosts(false); }
       else {
         preloadFirstPaintImages(safe);
@@ -726,7 +727,7 @@ const HomeView = ({
         storyService.getStories({ limit:50, category:cat }).catch(() => []),
       ]);
       if (!mountedRef.current) return;
-      const safe = Array.isArray(pd) ? pd : [];
+      const safe = excludeCulturePosts(pd);
       preloadFirstPaintImages(safe);
       preloadStoryAssets(Array.isArray(sd) ? sd : []);
       setPosts(safe);
@@ -756,7 +757,7 @@ const HomeView = ({
       newsService.getNewsPosts({ limit: NEWS_PAGE, offset: 0 }).catch(() => []),
     ]);
     if (!mountedRef.current) return;
-    const safePosts = Array.isArray(pd) ? pd : [];
+    const safePosts = excludeCulturePosts(pd);
     const safeReels = Array.isArray(rd) ? rd : [];
     const safeNews  = Array.isArray(nd) ? nd : [];
     preloadFirstPaintImages(safePosts);
@@ -786,7 +787,7 @@ const HomeView = ({
     rtCleanup.current.forEach(fn => fn?.());
     const myId = user?.id || currentUserRef.current?.id;
     const u1 = realtimeService.subscribeToNewPosts(p => {
-      if (p.user_id === myId || p.category?.trim().toLowerCase() === "culture") return;
+      if (p.user_id === myId || isCulturePost(p)) return;
       if (feedTabRef.current?.prependPost) feedTabRef.current.prependPost(p);
       else setPosts(prev => prev.some(x => x.id===p.id) ? prev : [p, ...prev]);
     });
@@ -803,7 +804,7 @@ const HomeView = ({
 
   const handlePublishSuccess = useCallback((rawItem, type, metadata = {}) => {
     if (!rawItem?.id && !rawItem?._tempId) return;
-    if (type === "culture") {
+    if (type === "culture" || isCulturePost(rawItem)) {
       if (metadata.categorySlug) cultureTabRef.current?.openCategory(metadata.categorySlug);
       setActiveHomeTab?.("culture");
       return;
