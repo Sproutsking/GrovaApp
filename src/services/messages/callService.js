@@ -63,6 +63,7 @@ class CallService extends Emitter {
     this._myChannel          = null;
     this._myChannelReady     = false;
     this._outbound           = new Map();
+    this._handledCallEnds    = new Set();
     this._initialized        = false;
   }
 
@@ -137,14 +138,18 @@ class CallService extends Emitter {
       },
     };
 
-    const { error: activeCallError } = await supabase.from("active_calls").upsert({
-      id: callId,
-      caller_id: this._userId,
-      callee_ids: recipients,
-      call_type: callType,
-      group_name: groupName || null,
-      status: "ringing",
-    });
+    const [activeCallResult] = await Promise.all([
+      supabase.from("active_calls").upsert({
+        id: callId,
+        caller_id: this._userId,
+        callee_ids: recipients,
+        call_type: callType,
+        group_name: groupName || null,
+        status: "ringing",
+      }),
+      Promise.all(recipients.map((recipientId) => this._ensureOutboundChannel(recipientId))),
+    ]);
+    const { error: activeCallError } = activeCallResult;
     if (activeCallError) {
       this._resetState();
       throw new Error(`Could not register the call invitation: ${activeCallError.message}`);
@@ -206,7 +211,7 @@ class CallService extends Emitter {
 
     if (targetId) {
       await this._broadcastToUser(targetId, "call_decline", {
-        callId: cid, calleeId: this._userId,
+        callId: cid, calleeId: this._userId, reason: "declined",
       });
     }
     if (cid) {
@@ -216,6 +221,38 @@ class CallService extends Emitter {
       if (error) console.warn("[callService] Could not persist declined call:", error.message);
     }
 
+    this._clearRingTimeout();
+    this._cleanupPeer();
+    this._resetState();
+  }
+
+  async timeoutCall(callId, callerId) {
+    const cid      = callId || this._activeCallId;
+    const targetId = callerId
+      || this._lastIncoming?.callerId
+      || this._lastIncoming?.caller?.id;
+
+    if (!cid) return;
+    if (this._handledCallEnds.has(cid)) return;
+    this._handledCallEnds.add(cid);
+
+    if (targetId) {
+      await this._broadcastToUser(targetId, "call_end", {
+        callId: cid,
+        endedBy: this._userId,
+        calleeId: this._userId,
+        status: "no_answer",
+      });
+    }
+
+    const { error } = await supabase.from("active_calls")
+      .update({ status: "no_answer", ended_at: new Date().toISOString() })
+      .eq("id", cid);
+    if (error) console.warn("[callService] Could not persist unanswered call:", error.message);
+
+    this.emit("missed_call", { callId: cid, local: true });
+    this.emit("call_ended", { callId: cid, status: "no_answer" });
+    try { window.dispatchEvent(new CustomEvent("nova:call_ended", { detail: { callId: cid, status: "no_answer" } })); } catch {}
     this._clearRingTimeout();
     this._cleanupPeer();
     this._resetState();
@@ -263,7 +300,9 @@ class CallService extends Emitter {
     if (!callId || !this._userId) return;
     const targets = [...new Set(recipientIds.filter((id) => id && id !== this._userId))];
     await Promise.all(targets.map((targetId) =>
-      this._broadcastToUser(targetId, "call_end", { callId, endedBy: this._userId, status })
+      this._broadcastToUser(targetId, "call_end", {
+        callId, endedBy: this._userId, calleeId: targetId, status,
+      })
     ));
     const { error } = await supabase.from("active_calls")
       .update({ status, ended_at: new Date().toISOString() })
@@ -401,10 +440,20 @@ class CallService extends Emitter {
   }
 
   _onCallEnd(payload) {
-    if (this._activeCallId && payload?.callId !== this._activeCallId) return;
+    const callId = payload?.callId;
+    const currentCallId = this._activeCallId || this._lastIncoming?.callId;
+    if (!callId || !currentCallId || callId !== currentCallId) return;
+    if (this._handledCallEnds.has(callId)) return;
+    this._handledCallEnds.add(callId);
+    if (this._handledCallEnds.size > 200) {
+      this._handledCallEnds.delete(this._handledCallEnds.values().next().value);
+    }
     this._clearRingTimeout();
-    if (payload?.status === "no_answer" && payload?.endedBy && payload.endedBy !== this._userId) {
-      this.emit("missed_call", { callId: payload.callId });
+    const isCallee = payload.calleeId
+      ? payload.calleeId === this._userId
+      : this._lastIncoming?.callId === callId && this._callRole !== "caller";
+    if (payload.status === "no_answer" && isCallee && payload.endedBy && payload.endedBy !== this._userId) {
+      this.emit("missed_call", { callId });
     }
     this.emit("call_ended", payload);
     try { window.dispatchEvent(new CustomEvent("nova:call_ended", { detail: payload })); } catch {}

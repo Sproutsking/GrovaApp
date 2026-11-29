@@ -614,7 +614,10 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-preview-serial{position:relative;margin-top:3px;font:700 10px ui-monospace,monospace;color:rgba(255,255,255,.76)}
         .fc-preview-status{position:absolute;right:11px;bottom:13px;font-size:7px;font-weight:900;letter-spacing:.12em;color:var(--fc-accent)}
         .fc-buy-controls{align-self:start;display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #323a30;border-radius:13px;background:#111410}
-        .fc-buy-open{width:100%;margin-top:12px}
+        .fc-buy-open,.fc-buy-controls>.fc-action{width:fit-content;min-width:min(100%,190px);max-width:100%;justify-self:center;border-radius:999px;min-height:46px;padding:0 22px;background:linear-gradient(135deg,#a3e635 0%,#7ec510 100%);color:#0c1800;box-shadow:0 4px 20px rgba(163,230,53,.2)}
+        .fc-buy-open{margin:12px auto 0}
+        .fc-buy-open:hover:not(:disabled),.fc-buy-controls>.fc-action:hover:not(:disabled){border-color:rgba(213,255,96,.86);background:linear-gradient(135deg,#b7f54b 0%,#8dd31a 100%);box-shadow:0 8px 28px rgba(163,230,53,.35)}
+        .fc-buy-controls>.fc-back{width:fit-content;max-width:100%;justify-self:center}
         .fc-buy-backdrop{position:fixed;inset:0;z-index:110000;display:grid;place-items:center;overflow-y:auto;padding:16px;background:rgba(3,5,4,.9)}
         .fc-buy-dialog{width:min(100%,480px);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;border:1px solid #4b5a3a;border-radius:16px;background:#0b0d0b;box-shadow:0 24px 80px rgba(0,0,0,.72)}
         .fc-buy-dialog:focus{outline:none}

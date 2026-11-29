@@ -108,6 +108,9 @@ const IncomingCallPopup = memo(({ call, onAccept, onDecline }) => {
           clearInterval(intervalRef.current);
           if (!didAct.current) {
             didAct.current = true;
+            callService.timeoutCall(callId, callerId).catch((error) =>
+              console.warn("[IncomingCall] Could not finish unanswered call:", error?.message || error)
+            );
             onDecline?.({ callId, reason: "timeout" });
             setPhase("declined");
           }
@@ -128,8 +131,7 @@ const IncomingCallPopup = memo(({ call, onAccept, onDecline }) => {
       didAct.current = true;
       clearInterval(intervalRef.current);
       try { audioCtxRef.current?.close(); } catch {}
-      setPhase("ended");
-      setTimeout(() => onDecline?.({ callId, reason: "caller_ended" }), 1800);
+      onDecline?.({ callId, reason: "call_ended" });
     };
     const unsubEnded    = callService.on("call_ended",   dismiss);
     const unsubDeclined = callService.on("call_declined", dismiss);

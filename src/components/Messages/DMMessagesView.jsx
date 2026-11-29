@@ -608,15 +608,17 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
     });
   }, [openCall]);
 
-  const handleDeclineIncoming = useCallback(() => {
+  const handleDeclineIncoming = useCallback(({ reason } = {}) => {
     const ic = incomingCall;
     setIncomingCall(null);
+    if (reason === "call_ended") return;
     if (ic) {
-      callService.declineCall(ic.callId, ic.callerId || ic.caller?.id)
-        .catch(e => console.warn("[DM] decline:", e));
-      // [BADGE-3] Declined call = missed (from our side)
-      if (tabRef.current !== "calls") {
-        setCallsBadge(p => p + 1);
+      if (reason === "timeout") {
+        callService.timeoutCall(ic.callId, ic.callerId || ic.caller?.id)
+          .catch(e => console.warn("[DM] timeout:", e));
+      } else {
+        callService.declineCall(ic.callId, ic.callerId || ic.caller?.id)
+          .catch(e => console.warn("[DM] decline:", e));
       }
     }
   }, [incomingCall]);

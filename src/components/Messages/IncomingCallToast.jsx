@@ -100,7 +100,12 @@ const IncomingCallToast = ({ onAccept, onDecline }) => {
         clearInterval(countdownTimers.current[id]);
         delete countdownTimers.current[id];
         removeCall(id);
-        onDecline?.(id);
+        callService.timeoutCall(
+          id,
+          callInfo.callerId || callInfo.caller?.id
+        ).catch((error) =>
+          console.warn("[IncomingCallToast] Could not finish unanswered call:", error?.message || error)
+        );
       }
     }, 1000);
   }, [removeCall, onDecline]);
