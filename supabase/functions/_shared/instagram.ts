@@ -3,7 +3,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 const REFRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 function getEncryptionKeyBytes() {
-  const encoded = Deno.env.get("INSTAGRAM_TOKEN_ENCRYPTION_KEY") || "";
+  const encoded = Deno.env.get("SOCIAL_TOKEN_ENCRYPTION_KEY") || "";
   let decoded: Uint8Array;
   try {
     decoded = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
@@ -33,20 +33,20 @@ function decodeBytea(value: string) {
   return new TextDecoder().decode(new Uint8Array(bytea[1].match(/.{2}/g)?.map((part) => parseInt(part, 16)) || []));
 }
 
-export async function encryptInstagramToken(accessToken: string) {
+export async function encryptSocialToken(accessToken: string) {
   const key = await crypto.subtle.importKey("raw", getEncryptionKeyBytes(), "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(accessToken));
-  return encodeBytea(`igv1.${bytesToBase64(iv)}.${bytesToBase64(new Uint8Array(ciphertext))}`);
+  return encodeBytea(`xv1.${bytesToBase64(iv)}.${bytesToBase64(new Uint8Array(ciphertext))}`);
 }
 
-export async function decryptInstagramToken(storedValue: unknown) {
+export async function decryptSocialToken(storedValue: unknown) {
   if (typeof storedValue !== "string" || !storedValue) {
-    throw new Error("The Instagram credential is missing. Reconnect Instagram and try again.");
+    throw new Error("The social platform credential is missing. Reconnect the account and try again.");
   }
   const encoded = decodeBytea(storedValue);
-  const match = encoded.match(/^igv1\.([A-Za-z0-9+/=]+)\.([A-Za-z0-9+/=]+)$/);
-  if (!match) throw new Error("The Instagram credential needs to be reconnected before it can be used securely.");
+  const match = encoded.match(/^xv1\.([A-Za-z0-9+/=]+)\.([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error("This account credential needs to be reconnected before it can be used securely.");
   try {
     const key = await crypto.subtle.importKey("raw", getEncryptionKeyBytes(), "AES-GCM", false, ["decrypt"]);
     const plaintext = await crypto.subtle.decrypt(
@@ -56,7 +56,7 @@ export async function decryptInstagramToken(storedValue: unknown) {
     );
     return new TextDecoder().decode(plaintext);
   } catch {
-    throw new Error("The Instagram credential could not be decrypted. Check the server encryption key or reconnect Instagram.");
+    throw new Error("The account credential could not be decrypted. Check the server encryption key or reconnect the account.");
   }
 }
 
@@ -84,7 +84,7 @@ export async function refreshInstagramTokenIfNeeded(
     throw new Error(body.error?.message || "Instagram could not refresh its credential. Reconnect Instagram and try again.");
   }
   const refreshedExpiry = Number(body.expires_in);
-  const encryptedToken = await encryptInstagramToken(body.access_token);
+  const encryptedToken = await encryptSocialToken(body.access_token);
   const { error } = await admin.from("tokens").update({
     encrypted_token: encryptedToken,
     expires_at: refreshedExpiry > 0 ? new Date(Date.now() + refreshedExpiry * 1000).toISOString() : null,

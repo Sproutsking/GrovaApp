@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { encryptInstagramToken } from "../_shared/instagram.ts";
+import { encryptSocialToken } from "../_shared/instagram.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -102,7 +102,7 @@ serve(async (req) => {
     if (connectionError) throw new Error(`Instagram authorized, but Xeevia could not save the account connection: ${connectionError.message}`);
 
     const expiresIn = Number(longToken.expires_in) || 0;
-    const encryptedToken = await encryptInstagramToken(longToken.access_token);
+    const encryptedToken = await encryptSocialToken(longToken.access_token);
     const { error: tokenError } = await admin.from("tokens").upsert({
       connection_id: connection.id,
       encrypted_token: encryptedToken,

@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { decryptInstagramToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -267,8 +267,8 @@ serve(async (req) => {
       .eq("revoked", false)
       .maybeSingle();
     if (tokenError) throw tokenError;
-    let token = platform === "instagram"
-      ? tokenRow?.encrypted_token ? await decryptInstagramToken(tokenRow.encrypted_token) : ""
+    let token = platform === "instagram" || platform === "facebook"
+      ? tokenRow?.encrypted_token ? await decryptSocialToken(tokenRow.encrypted_token) : ""
       : decodeStoredToken(tokenRow?.encrypted_token);
     const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
     if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {

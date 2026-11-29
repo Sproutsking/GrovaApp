@@ -458,3 +458,23 @@ verify_jwt = true
 [functions.send-push-fcm]
 enabled = true
 verify_jwt = true
+
+[functions.instagram-oauth-exchange]
+enabled = true
+verify_jwt = true
+
+[functions.store-facebook-token]
+enabled = true
+verify_jwt = true
+
+[functions.publish-instagram-story]
+enabled = true
+verify_jwt = true
+
+[functions.import-instagram-stories]
+enabled = true
+verify_jwt = true
+
+[functions.publish-social-post]
+enabled = true
+verify_jwt = true

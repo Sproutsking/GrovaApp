@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decryptSocialToken } from "../_shared/instagram.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,13 +16,6 @@ function json(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-function decodeStoredToken(value: unknown): string {
-  if (typeof value !== "string" || !value) return "";
-  const bytea = value.match(/^\\x([0-9a-f]+)$/i);
-  if (!bytea) return value;
-  return new TextDecoder().decode(new Uint8Array(bytea[1].match(/.{2}/g)?.map((part) => parseInt(part, 16)) || []));
 }
 
 async function providerJson(response: Response) {
@@ -95,12 +89,12 @@ serve(async (req) => {
       .eq("revoked", false)
       .maybeSingle();
     if (tokenError) throw tokenError;
-    const token = decodeStoredToken(tokenRow?.encrypted_token);
+    if (!tokenRow?.encrypted_token) return json({ error: "The Facebook credential is missing. Reconnect Facebook and try again." }, 409);
+    let token = await decryptSocialToken(tokenRow.encrypted_token);
     const tokenExpiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
     if (!token || tokenRow?.revoked || (tokenExpiresAt !== null && (!Number.isFinite(tokenExpiresAt) || tokenExpiresAt <= Date.now()))) {
-      return json({ error: "The Instagram credential is missing or expired. Reconnect Instagram and try again." }, 409);
+      return json({ error: "The Facebook credential is missing or expired. Reconnect Facebook and try again." }, 409);
     }
-
     const graphVersion = Deno.env.get("INSTAGRAM_GRAPH_VERSION") || "v27.0";
     const pagesUrl = new URL(`https://graph.facebook.com/${graphVersion}/me/accounts`);
     pagesUrl.search = new URLSearchParams({

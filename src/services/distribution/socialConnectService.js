@@ -74,7 +74,8 @@ export function resolveProviderLinkState({ platform, identities = [], connection
 
   const matchedIdentity = safeIdentities.find((identity) => matchesProvider(identity?.provider));
   const hasPublishingToken = currentConn?.hasValidToken === true
-    && (platform !== "instagram" || currentConn?.connected_via === "instagram_business_login");
+    && (platform !== "instagram" || currentConn?.connected_via === "instagram_business_login")
+    && (platform !== "facebook" || currentConn?.connected_via === "facebook_secure_oauth");
   if (matchedIdentity && hasPublishingToken) {
     const platformUserId = matchedIdentity.identity_data?.user_name
       || matchedIdentity.identity_data?.preferred_username
@@ -308,6 +309,7 @@ class SocialConnectService {
         // Map Supabase providers to our platform keys
         const platformKey = this._providerToPlatform(provider);
         if (!platformKey) continue;
+        if (platformKey === "facebook" || platformKey === "instagram") continue;
 
         // Check if we already have this connection
         const { data: existing } = await supabase
@@ -477,8 +479,17 @@ class SocialConnectService {
             });
             if (error) throw new Error(error.message || "Instagram authorization could not be completed.");
             credentials = data || {};
+          } else if (platform === "facebook") {
+            const { data, error } = await supabase.functions.invoke("store-facebook-token", {
+              body: {
+                accessToken: payload.accessToken,
+                pageId: payload.platformUserId,
+              },
+            });
+            if (error) throw new Error(error.message || "Facebook authorization could not be completed.");
+            credentials = data || {};
           }
-          if (platform !== "instagram") {
+          if (platform !== "instagram" && platform !== "facebook") {
             if (typeof credentials.accessToken !== "string" || !credentials.accessToken) {
               throw new Error(`The ${config.label} provider did not return a publishing token.`);
             }
@@ -492,16 +503,18 @@ class SocialConnectService {
             );
           } else {
             if (typeof credentials.platformUserId !== "string" || !credentials.platformUserId || !credentials.connectionId) {
-              throw new Error("Instagram authorized, but Xeevia did not return the saved account connection.");
+              throw new Error(`${config.label} authorized, but Xeevia did not return the saved account connection.`);
             }
             await recordPlatformEvent(userId, "platform_connected", platform, {
               id: credentials.connectionId,
               provider: platform,
             });
           }
-          await syncUserConnectorEvidence(userId, platform).catch((error) => {
-            console.warn(`[SocialConnect] Evidence sync failed for ${platform}:`, error?.message);
-          });
+          if (platform !== "instagram" && platform !== "facebook") {
+            await syncUserConnectorEvidence(userId, platform).catch((error) => {
+              console.warn(`[SocialConnect] Evidence sync failed for ${platform}:`, error?.message);
+            });
+          }
           resolve({ platform, platformUserId: credentials.platformUserId });
         } catch (error) {
           reject(error);
@@ -682,31 +695,22 @@ class SocialConnectService {
   async getConnections(userId) {
     let map = {};
     try {
-      const { data, error } = await supabase
-        .from("connections")
-        .select("id, provider, platform_user_id, auth_status, connected_via")
-        .eq("user_id", userId);
-
+      const [{ data, error }, { data: states, error: statesError }] = await Promise.all([
+        supabase.from("connections")
+          .select("id, provider, platform_user_id, auth_status, connected_via")
+          .eq("user_id", userId),
+        supabase.rpc("get_distribution_connection_states", { p_user_id: userId }),
+      ]);
       if (error) throw error;
+      if (statesError) throw statesError;
       const connections = data || [];
-      const connectionIds = connections.map((connection) => connection.id).filter(Boolean);
-      const { data: tokens, error: tokenError } = connectionIds.length
-        ? await supabase
-          .from("tokens")
-          .select("connection_id, encrypted_token, expires_at")
-          .in("connection_id", connectionIds)
-          .eq("revoked", false)
-        : { data: [], error: null };
-      if (tokenError) throw tokenError;
-      const now = Date.now();
-      const validTokenConnections = new Set((tokens || [])
-        .filter((token) => Boolean(token.encrypted_token)
-          && (!token.expires_at || new Date(token.expires_at).getTime() > now))
-        .map((token) => token.connection_id));
+      const tokenStateByProvider = new Map((states || []).map((state) => [state.provider, state.has_valid_token === true]));
       connections.forEach((connection) => {
         map[connection.provider] = {
           ...connection,
-          hasValidToken: validTokenConnections.has(connection.id),
+          hasValidToken: tokenStateByProvider.get(connection.provider) === true
+            && (connection.provider !== "instagram" || connection.connected_via === "instagram_business_login")
+            && (connection.provider !== "facebook" || connection.connected_via === "facebook_secure_oauth"),
         };
       });
     } catch (error) {

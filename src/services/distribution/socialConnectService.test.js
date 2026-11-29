@@ -9,6 +9,7 @@ jest.mock("../config/supabase", () => ({
       getSession: jest.fn(),
     },
     from: jest.fn(),
+    rpc: jest.fn(),
   },
 }));
 
@@ -144,6 +145,23 @@ describe('resolveProviderLinkState', () => {
     expect(state.alreadyConnected).toBe(false);
   });
 
+  it('requires Facebook credentials to be migrated to server-encrypted storage', () => {
+    const state = resolveProviderLinkState({
+      platform: 'facebook',
+      identities: [],
+      connections: {
+        facebook: {
+          provider: 'facebook',
+          connected_via: 'oauth_popup',
+          auth_status: 'active',
+          hasValidToken: true,
+        },
+      },
+    });
+
+    expect(state.alreadyConnected).toBe(false);
+  });
+
   it('allows a sign-in identity with a missing token to be reconnected', () => {
     const state = resolveProviderLinkState({
       platform: 'x',
@@ -260,6 +278,38 @@ describe('linkPlatform', () => {
       expect.objectContaining({ provider: 'x' }),
       undefined,
     );
+  });
+});
+
+describe('getConnections', () => {
+  it('uses the readiness RPC and never reads access-token rows in the browser', async () => {
+    const connectionQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockResolvedValue({
+        data: [
+          { id: 'facebook-connection', provider: 'facebook', auth_status: 'active', connected_via: 'facebook_secure_oauth' },
+          { id: 'instagram-connection', provider: 'instagram', auth_status: 'active', connected_via: 'oauth_popup' },
+        ],
+        error: null,
+      }),
+    };
+    supabase.from.mockReturnValue(connectionQuery);
+    supabase.rpc.mockResolvedValue({
+      data: [
+        { provider: 'facebook', has_valid_token: true },
+        { provider: 'instagram', has_valid_token: true },
+      ],
+      error: null,
+    });
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1', identities: [] } }, error: null });
+
+    const connections = await socialConnectService.getConnections('user-1');
+
+    expect(connections.facebook.hasValidToken).toBe(true);
+    expect(connections.instagram.hasValidToken).toBe(false);
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(supabase.from).toHaveBeenCalledWith('connections');
+    expect(supabase.rpc).toHaveBeenCalledWith('get_distribution_connection_states', { p_user_id: 'user-1' });
   });
 });
 

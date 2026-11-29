@@ -24,16 +24,18 @@ Register the exact callback URI for each deployment, for example:
 https://app.xeevia.com/auth-social-callback.html
 ```
 
-Set `REACT_APP_INSTAGRAM_APP_ID` in the frontend build environment. Set the following as Supabase Edge Function secrets; never put the app secret in browser configuration or source control:
+Set `REACT_APP_INSTAGRAM_APP_ID` in the frontend build environment. Set the following as Supabase Edge Function secrets; never put the app secret or social-token encryption key in browser configuration or source control:
 
 ```text
 INSTAGRAM_APP_ID
 INSTAGRAM_APP_SECRET
 INSTAGRAM_REDIRECT_URI
-INSTAGRAM_TOKEN_ENCRYPTION_KEY
+SOCIAL_TOKEN_ENCRYPTION_KEY
 ```
 
-Generate `INSTAGRAM_TOKEN_ENCRYPTION_KEY` as a random 32-byte value encoded in Base64 (for example, `openssl rand -base64 32`). Xeevia uses it only inside Edge Functions to encrypt Instagram access tokens at rest; losing or rotating it without re-encrypting stored tokens requires users to reconnect Instagram.
+Generate `SOCIAL_TOKEN_ENCRYPTION_KEY` as a random 32-byte value encoded in Base64 (for example, `openssl rand -base64 32`). Xeevia uses it only inside Edge Functions to encrypt Facebook and Instagram access tokens at rest; losing or rotating it without re-encrypting stored tokens requires users to reconnect both accounts.
+
+Facebook and Instagram tokens are stored encrypted and are no longer readable through the browser's account-owned token-table policy. Existing Facebook or Instagram connections must be reconnected once after deploying this change so their credentials are migrated to server-side encryption. Until then, the affected platform will ask to reconnect.
 
 For Story imports, the Facebook Login app must also request `instagram_basic`, `pages_show_list`, and `pages_read_engagement`. Xeevia's Facebook account connection requests those scopes; the user must authorize the Facebook account that manages the Page linked to the Instagram Professional account. The Instagram publishing link itself continues to open Instagram Business Login, not Facebook Login.
 
@@ -45,6 +47,7 @@ Deploy the changed functions after configuring the secrets:
 
 ```sh
 supabase functions deploy instagram-oauth-exchange
+supabase functions deploy store-facebook-token
 supabase functions deploy publish-instagram-story
 supabase functions deploy import-instagram-stories
 supabase functions deploy publish-social-post

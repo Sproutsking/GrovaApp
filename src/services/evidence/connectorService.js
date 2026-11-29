@@ -76,6 +76,9 @@ export async function syncUserConnectorEvidence(userId, provider) {
 
   if (connErr) throw connErr;
   if (!connection) throw new Error(`No active connection found for ${provider}`);
+  if (provider === "facebook" || provider === "instagram") {
+    return saveConnectionProof(connection, userId);
+  }
 
   if (!connector) return saveConnectionProof(connection, userId);
 

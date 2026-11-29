@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { decryptInstagramToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,7 +82,7 @@ serve(async (req) => {
       .maybeSingle();
     if (tokenError) throw tokenError;
     if (!tokenRow?.encrypted_token) return json({ error: "The Instagram credential is missing. Reconnect Instagram and try again." }, 409);
-    let token = await decryptInstagramToken(tokenRow.encrypted_token);
+    let token = await decryptSocialToken(tokenRow.encrypted_token);
     const tokenExpiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
     if (!token || tokenRow?.revoked || (tokenExpiresAt !== null && (!Number.isFinite(tokenExpiresAt) || tokenExpiresAt <= Date.now()))) {
       return json({ error: "The Instagram credential is missing or expired. Reconnect Instagram and try again." }, 409);
