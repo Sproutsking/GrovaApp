@@ -162,6 +162,7 @@ const DesktopHeader = ({
   const trinityTransition = 'all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
   const headerTabs = activeTrinityLens === "everyday" ? NAV_TABS : TRINITY_TABS[activeTrinityLens];
   const selectedHomeTab = headerTabs.some(tab => tab.id === activeHomeTab) ? activeHomeTab : headerTabs[0].id;
+  const showGreeting = isOnHome && selectedHomeTab === "feed";
   const [displayedText,  setDisplayedText]  = useState("");
   const [isTyping,       setIsTyping]        = useState(false);
   const [greetingText,   setGreetingText]    = useState(getGreeting());
@@ -337,10 +338,12 @@ const DesktopHeader = ({
               boostTier={hasBoosted ? tier    : null}
               boostThemeId={hasBoosted ? themeId : null}
             />
-            <div className="dh-greeting-box">
-              <Clock size={14} className="dh-greeting-icon" />
-              <span className="dh-greeting-text">{displayedText}</span>
-            </div>
+            {showGreeting && (
+              <div className="dh-greeting-box">
+                <Clock size={14} className="dh-greeting-icon" />
+                <span className="dh-greeting-text">{displayedText}</span>
+              </div>
+            )}
           </div>
 
           {/* CENTRE — [4-TAB] now 4 tabs (only visible on Home) */}

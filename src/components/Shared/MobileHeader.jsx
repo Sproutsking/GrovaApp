@@ -146,6 +146,7 @@ const MobileHeader = ({
   const trinityTransition = 'all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
   const mobileTabs = activeTrinityLens === "everyday" ? HOME_TABS : TRINITY_TABS[activeTrinityLens];
   const selectedHomeTab = mobileTabs.some(tab => tab.id === activeHomeTab) ? activeHomeTab : mobileTabs[0].id;
+  const showGreeting = activeTab === "home" && selectedHomeTab === "feed";
   const [displayedText,     setDisplayedText]     = useState("");
   const [isTyping,          setIsTyping]           = useState(false);
   const [greetingText,      setGreetingText]       = useState(getGreeting?.() || "Good Morning");
@@ -318,10 +319,12 @@ const MobileHeader = ({
               boostTier={hasBoosted ? tier    : null}
               boostThemeId={hasBoosted ? themeId : null}
             />
-            <div className="mh-greeting-box">
-              <Clock size={14} className="mh-greeting-icon" />
-              <span className="mh-greeting-text">{displayedText}</span>
-            </div>
+            {showGreeting && (
+              <div className="mh-greeting-box">
+                <Clock size={14} className="mh-greeting-icon" />
+                <span className="mh-greeting-text">{displayedText}</span>
+              </div>
+            )}
           </div>
 
           <div className="mh-actions">

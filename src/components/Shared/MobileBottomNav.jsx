@@ -15,10 +15,11 @@ const NAV_ITEMS = [
   { id: "wallet", Icon: Wallet, label: "Wallet" },
 ];
 
-const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onOpenAdsCentre, onOpenCollections, unreadCounts = {} }) => {
+const MobileBottomNav = ({ activeTab, activeHomeTab = "feed", setActiveTab, currentUser, xrcService, onOpenAdsCentre, onOpenCollections, unreadCounts = {} }) => {
   const [showServices, setShowServices] = useState(false);
   const [fabVisible, setFabVisible] = useState(true);
   const timerRef = useRef(null);
+  const showCreateFab = activeTab === "home" && activeHomeTab === "feed";
 
   const hasEngagementInput = useCallback(() => {
     if (activeTab === "create") return true;
@@ -34,7 +35,7 @@ const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onO
   }, [activeTab]);
 
   const triggerFab = useCallback(() => {
-    if (hasEngagementInput()) {
+    if (!showCreateFab || hasEngagementInput()) {
       setFabVisible(false);
       clearTimeout(timerRef.current);
       return;
@@ -42,7 +43,7 @@ const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onO
     setFabVisible(true);
     clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setFabVisible(false), 6000);
-  }, [hasEngagementInput]);
+  }, [hasEngagementInput, showCreateFab]);
 
   useEffect(() => {
     const events = ["scroll", "touchstart", "touchmove", "mousemove", "wheel", "keydown", "pointerdown"];
@@ -55,7 +56,7 @@ const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onO
 
   useEffect(() => {
     const updateFabVisibility = () => {
-      setFabVisible(!hasEngagementInput());
+      setFabVisible(showCreateFab && !hasEngagementInput());
     };
     updateFabVisibility();
     const observer = new MutationObserver(updateFabVisibility);
@@ -66,7 +67,7 @@ const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onO
       attributeFilter: ["class", "style"],
     });
     return () => observer.disconnect();
-  }, [hasEngagementInput]);
+  }, [hasEngagementInput, showCreateFab]);
 
   // DOM-based PayWave detection: watch body.paywave-open class
   // Instant hide when PayWave opens, smooth animate-in when it closes
@@ -442,26 +443,28 @@ const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onO
         </nav>
 
         {/* FAB */}
-        <button
-          className={`mbn-fab${fabVisible ? " fab-show" : ""}`}
-          onClick={() => setActiveTab("create")}
-          aria-label="Create"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {showCreateFab && (
+          <button
+            className={`mbn-fab${fabVisible ? " fab-show" : ""}`}
+            onClick={() => setActiveTab("create")}
+            aria-label="Create"
           >
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          <span className="mbn-fab-ring" />
-        </button>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span className="mbn-fab-ring" />
+          </button>
+        )}
 
       {showServices && (
         <ServicesModalRouter

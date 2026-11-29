@@ -1470,6 +1470,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         <Suspense fallback={null}>
           <MobileBottomNav
             activeTab={activeTab}
+            activeHomeTab={activeHomeTab}
             setActiveTab={handleTabChange}
             currentUser={currentUser}
             xrcService={xrcService}
