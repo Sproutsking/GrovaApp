@@ -483,6 +483,12 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+[functions.web3-wallet-deposit]
+enabled = true
+verify_jwt = true
+import_map = "./functions/cardano-auth/deno.json"
+entrypoint = "./functions/web3-wallet-deposit/index.ts"
+
 [functions.community-bot]
 enabled = true
 verify_jwt = true
