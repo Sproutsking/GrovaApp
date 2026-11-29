@@ -33,7 +33,7 @@ import statusUpdateService, { isVideoStatus } from "../../services/messages/stat
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import dmMessageService from "../../services/messages/dmMessageService";
 import { SoundGalleryProvider, useSoundGallery } from "../Shared/SoundGallery";
-import { FaFacebookF, FaInstagram, FaWhatsapp } from "react-icons/fa";
+import { FaFacebookF, FaInstagram, FaTelegram, FaWhatsapp } from "react-icons/fa";
 
 // ── Badge registration ────────────────────────────────────────────────────────
 let _badgeSetter = null;
@@ -43,6 +43,16 @@ export const registerUpdatesBadgeSetter = (fn) => { _badgeSetter = fn; };
 const TIER_LIMITS   = { free: 5, silver: 10, gold: 18, diamond: 30 };
 const STORY_MS      = 5500;
 const CHAR_MAX      = 280;
+
+async function getFunctionErrorMessage(error, fallback) {
+  try {
+    const body = await error?.context?.clone?.().json();
+    if (typeof body?.error === "string" && body.error) return body.error;
+  } catch {
+    // Keep the invocation error when the response body is not JSON.
+  }
+  return error?.message || fallback;
+}
 
 const GRADIENTS = [
   "linear-gradient(145deg,#0d1a00,#1a3300)",
@@ -75,6 +85,7 @@ const EXTERNAL_STATUS_PLATFORMS = [
   { id: "whatsapp", label: "WhatsApp", url: "https://web.whatsapp.com/", Icon: FaWhatsapp, color: "#25d366" },
   { id: "facebook", label: "Facebook", url: "https://www.facebook.com/stories/", Icon: FaFacebookF, color: "#1877f2" },
   { id: "instagram", label: "Instagram", url: "https://www.instagram.com/", Icon: FaInstagram, color: "#e1306c" },
+  { id: "telegram", label: "Telegram", url: "https://t.me/", Icon: FaTelegram, color: "#2ea6da" },
 ];
 
 // ── Pure helpers ──────────────────────────────────────────────────────────────
@@ -778,6 +789,8 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
   const [shareTargets, setShareTargets] = useState([]);
   const [shareResults, setShareResults] = useState({});
   const [shareError, setShareError] = useState("");
+  const [savedStatusId, setSavedStatusId] = useState(null);
+  const [instagramImportMessage, setInstagramImportMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [pct,    setPct]    = useState(0);
   const [err,    setErr]    = useState(null);
@@ -819,6 +832,33 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
       .finally(()  => setSaving(false));
   }, []);
 
+  const importInstagramStories = async () => {
+    if (saving || atLimit) return;
+    setSaving(true);
+    setErr(null);
+    setInstagramImportMessage("");
+    try {
+      const { data, error } = await supabase.functions.invoke("import-instagram-stories", { body: {} });
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Instagram Stories could not be imported."));
+      const imported = Number(data?.imported) || 0;
+      const skipped = Number(data?.skipped) || 0;
+      setInstagramImportMessage(imported
+        ? `Imported ${imported} of your Instagram Stories into Xeevia${skipped ? `; skipped ${skipped} already imported or unsupported` : ""}.`
+        : "No new eligible Instagram Stories were available to import.");
+      if (Array.isArray(data?.errors) && data.errors.length) {
+        setErr(`Some Stories could not be imported: ${data.errors.slice(0, 2).join("; ")}`);
+      }
+      if (imported) {
+        onAdded?.();
+        window.dispatchEvent(new Event("status-updates:changed"));
+      }
+    } catch (error) {
+      setErr(error?.message || "Instagram Stories could not be imported.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const finishCreate = () => {
     onAdded?.();
     if (shareTargets.length) {
@@ -828,8 +868,27 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
     }
   };
 
-  const shareStatusWithPlatform = async (platform) => {
+  const shareStatusWithPlatform = async (platform, manual = false) => {
     setShareError("");
+    if (platform === "instagram" && !manual) {
+      if (!savedStatusId) {
+        setShareError("The Xeevia status ID is unavailable. Save the status again before publishing.");
+        return;
+      }
+      try {
+        setShareResults((results) => ({ ...results, instagram: "publishing" }));
+        const { data, error } = await supabase.functions.invoke("publish-instagram-story", {
+          body: { statusId: savedStatusId },
+        });
+        if (error) throw new Error(await getFunctionErrorMessage(error, "Instagram Story publishing failed."));
+        if (!data?.externalId) throw new Error(data?.error || "Instagram returned no Story ID.");
+        setShareResults((results) => ({ ...results, instagram: "published" }));
+      } catch (error) {
+        setShareResults((results) => ({ ...results, instagram: "failed" }));
+        setShareError(error?.message || "Instagram Story publishing failed.");
+      }
+      return;
+    }
     if (typeof navigator.share !== "function") {
       setShareResults((results) => ({ ...results, [platform]: "unsupported" }));
       return;
@@ -873,8 +932,9 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
     if (saving || !canNext) return;
     setSaving(true);
     setErr(null);
+    let savedStatus;
     try {
-      await statusUpdateService.create({
+      savedStatus = await statusUpdateService.create({
         userId:    currentUser.id,
         text:      text.trim() || null,
         bg:        media ? null : bg,
@@ -883,9 +943,7 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
         media,
         sound,
       });
-      finishCreate();
     } catch (e) {
-      // [FIX-3] Fallback direct insert — strips music/media_type if column missing
       try {
         const row = {
           user_id:    currentUser.id,
@@ -910,15 +968,18 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
         if (hasMusicCol)     row.music      = sound?.name || null;
         if (hasMusicUrlCol)  row.music_url  = sound?.url || null;
 
-        const { error: insertErr } = await supabase.from("status_updates").insert(row);
+        const { data, error: insertErr } = await supabase.from("status_updates").insert(row).select("id").single();
         if (insertErr) throw insertErr;
-        finishCreate();
+        savedStatus = data;
       } catch (e2) {
         setErr(`Could not share: ${e2.message}`);
+        return;
       }
     } finally {
       setSaving(false);
     }
+    setSavedStatusId(savedStatus?.id || null);
+    finishCreate();
   };
 
   const SoundRow = () => (
@@ -967,8 +1028,8 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
             <div className="as-pick-grid">
               {[
                 {icon:<Ic.Type/>,  label:"Text",  desc:"Words + color backgrounds", cls:"as-pt", m:"text"},
-                {icon:<Ic.Camera/>,label:"Photo", desc:"JPG, PNG, WEBP · up to 20MB", cls:"as-pp", m:"photo"},
-                {icon:<Ic.Video/>, label:"Video", desc:"MP4, MOV · up to 100MB",    cls:"as-pv", m:"video"},
+                {icon:<Ic.Camera/>,label:"Photo", desc:"Choose a saved photo/status · up to 20MB", cls:"as-pp", m:"photo"},
+                {icon:<Ic.Video/>, label:"Video", desc:"Choose a saved video/status · up to 100MB", cls:"as-pv", m:"video"},
               ].map(({icon,label,desc,cls,m}) => (
                 <button key={m} className="as-pick-card" disabled={atLimit} style={{opacity:atLimit?.38:1,cursor:atLimit?"not-allowed":"pointer"}}
                   onClick={()=>{
@@ -983,6 +1044,15 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
               ))}
               <input ref={fileRef} type="file" accept="image/*,video/*" style={{display:"none"}} onChange={(e)=>handleFile(e.target.files?.[0])} onClick={(e)=>{e.target.value="";}}/>
             </div>
+            <div style={{padding:"0 18px"}}>
+              <button type="button" className="as-pick-card" disabled={atLimit || saving} onClick={importInstagramStories} style={{width:"100%",opacity:atLimit || saving ? 0.55 : 1}}>
+                <div className="as-pick-icon as-pp"><Ic.Camera/></div>
+                <div className="as-pick-info"><span className="as-pick-label">{saving ? "Importing…" : "Import my Instagram Stories"}</span><span className="as-pick-desc">Your own active Stories from a connected Professional account</span></div>
+                <span className="as-pick-arrow">→</span>
+              </button>
+              <p className="as-share-hint">Imports your own active Stories only. Reading requires the linked Instagram Professional account plus its connected Facebook Page authorization; Stories from accounts you follow are not accessible.</p>
+            </div>
+            {instagramImportMessage && <div className="as-share-hint" role="status" style={{padding:"0 18px"}}>{instagramImportMessage}</div>}
             <SoundRow/>
             {saving && (
               <div className="as-prog-wrap">
@@ -1099,8 +1169,8 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
               <span>Expires {expAt.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}, {expAt.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})}</span>
             </div>
             <div className="as-share-destinations">
-              <p className="as-section-lbl">Also share manually to</p>
-              <p className="as-share-hint">Choose destinations now. Xeevia saves your status first, then offers a share action for each app you selected.</p>
+              <p className="as-section-lbl">Also distribute to</p>
+              <p className="as-share-hint">Choose destinations now. Instagram uses its connected Professional account; other apps use your device share sheet.</p>
               <div className="as-share-platforms">
                 {EXTERNAL_STATUS_PLATFORMS.map(({ id, label, Icon, color }) => {
                   const selected = shareTargets.includes(id);
@@ -1119,7 +1189,7 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
                   );
                 })}
               </div>
-              <p className="as-share-hint">Only the caption and shareable media are handed off; Xeevia styling, music, and expiry may not transfer. External stories stay in their apps and are never imported or verified by Xeevia.</p>
+              <p className="as-share-hint">Instagram publishes the saved photo/video to your linked Professional account. Other apps use your device’s share sheet. Text overlays, music, and expiry may not transfer; Telegram personal accounts require manual handoff.</p>
             </div>
             {err && <div className="as-err">{err}</div>}
             <button className={`as-share-btn${saving?" as-saving":""}`} onClick={handleShare} disabled={saving||!canNext} style={{marginBottom:"max(env(safe-area-inset-bottom,0px),16px)"}}>
@@ -1138,7 +1208,7 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
               <span className="as-distribution-check"><Ic.Check /></span>
               <div>
                 <strong>Your Xeevia status is live.</strong>
-                <p>Choose each selected app in your device share sheet and finish publishing there. Xeevia cannot detect or verify external posts; platform-specific styling, music, and expiry may not transfer.</p>
+                <p>Instagram Stories use the linked Professional account; other apps require a manual share. Xeevia cannot import Stories from accounts you follow. Platform-specific styling, music, and expiry may not transfer.</p>
               </div>
             </div>
             {shareError && <div className="as-err" role="alert">{shareError}</div>}
@@ -1153,13 +1223,20 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
                       {result === "dismissed" && <small>Share sheet closed. Finish the status in {label} if it is not already posted.</small>}
                       {result === "cancelled" && <small>Share canceled. You can try again.</small>}
                       {result === "unsupported" && <small>This browser has no native share sheet. Copy your text or open the app to continue manually.</small>}
+                      {result === "publishing" && <small>Publishing your photo or video to Instagram…</small>}
+                      {result === "published" && <small>Published to your connected Instagram Professional account.</small>}
                       {result === "done" && <small>Marked as posted by you. Xeevia cannot verify this externally.</small>}
-                      {!result && <small>Open the share sheet and choose {label} to continue.</small>}
+                      {!result && <small>{id === "instagram" ? "Publish the saved photo or video to your connected Instagram Story." : `Open the share sheet and choose ${label} to continue.`}</small>}
                     </div>
-                    <button type="button" className="as-distribution-share" onClick={() => shareStatusWithPlatform(id)}>
-                      {result === "dismissed" || result === "cancelled" ? "Share again" : "Share"}
+                    <button type="button" className="as-distribution-share" onClick={() => shareStatusWithPlatform(id)} disabled={result === "published" || result === "publishing"}>
+                      {id === "instagram"
+                        ? result === "published" ? "Published" : result === "publishing" ? "Publishing…" : media?.id ? "Publish Story" : "Share manually"
+                        : result === "dismissed" || result === "cancelled" ? "Share again" : "Share"}
                     </button>
                     <a href={url} target="_blank" rel="noopener noreferrer" className="as-distribution-open">Open app</a>
+                    {id === "instagram" && result !== "published" && (
+                      <button type="button" className="as-distribution-open" onClick={() => shareStatusWithPlatform(id, true)}>Share manually</button>
+                    )}
                     {text.trim() && <button type="button" className="as-distribution-copy-button" onClick={copyStatusText}>Copy text</button>}
                     {media?.url && <a href={media.url} target="_blank" rel="noopener noreferrer" className="as-distribution-open">Open media</a>}
                     {result !== "done" && <button type="button" className="as-distribution-done" onClick={() => setShareResults((results) => ({ ...results, [id]: "done" }))}>I finished posting</button>}

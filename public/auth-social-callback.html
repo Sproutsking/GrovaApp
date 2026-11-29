@@ -88,10 +88,36 @@
       }
       const configKey = `xeevia-social-link-config-${platform}`;
       const config = JSON.parse(sessionStorage.getItem(configKey) || "null");
-      if (!config?.url || !config?.key) throw new Error("The connection session expired. Close this window and try again.");
+      if (platform !== "instagram" && (!config?.url || !config?.key)) {
+        throw new Error("The connection session expired. Close this window and try again.");
+      }
 
       const callbackError = params.get("error_description") || params.get("error");
       if (callbackError) throw new Error(callbackError.replace(/\+/g, " "));
+
+      if (platform === "instagram") {
+        const code = params.get("code");
+        if (!code) throw new Error("Instagram did not return an authorization code.");
+        if (params.get("state") !== nonce) {
+          throw new Error("The Instagram authorization could not be verified. Close this window and try again.");
+        }
+        if ((!window.opener || window.opener.closed) && typeof BroadcastChannel !== "function") {
+          throw new Error("The app window is no longer open. Close this window and start the connection again.");
+        }
+        clearPendingRequest();
+        notifyParent({
+          type: "XEEVIA_SOCIAL_LINKED",
+          platformKey: platform,
+          authorizationCode: code,
+          redirectUri: `${origin}/auth-social-callback.html`,
+          nonce,
+        });
+        title.textContent = "Instagram authorized";
+        message.textContent = "Finishing the secure connection…";
+        spinner.hidden = true;
+        window.setTimeout(() => window.close(), 900);
+        return;
+      }
 
       const client = createClient(config.url, config.key, {
         auth: {

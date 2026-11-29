@@ -197,7 +197,7 @@ function AccountLinkDialog({ request, onClose, onComplete }) {
                 <Link2 size={14} />
                 <span>
                   {request.platform === "instagram"
-                    ? "Instagram authorization uses Meta’s Facebook Login. After approval, choose the Instagram Professional account linked to one of your Pages."
+                    ? "Instagram uses its own Business Login. Connect an eligible Instagram Professional account; Xeevia does not receive access to Stories from accounts you follow."
                     : request.platform === "facebook"
                       ? "Facebook authorization uses Meta. After approval, choose the Page you manage."
                       : "Only the account you authorize is connected. Provider access is stored against your signed-in Xeevia account; your current page stays open."}

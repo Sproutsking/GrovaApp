@@ -13,6 +13,7 @@
 // ARCHITECTURE:
 //   1. If user signed in via X → we already have an X token. Mark as connected.
 //   2. OAuth providers → capture the provider identity and token in a popup.
+//      Instagram uses its own Business Login code flow and server-side exchange.
 //   3. `connections` table stores: user_id, provider, auth_status, platform_user_id
 //   4. `tokens` table stores: connection_id, encrypted_token, expires_at, revoked
 //
@@ -72,7 +73,8 @@ export function resolveProviderLinkState({ platform, identities = [], connection
   };
 
   const matchedIdentity = safeIdentities.find((identity) => matchesProvider(identity?.provider));
-  const hasPublishingToken = currentConn?.hasValidToken === true;
+  const hasPublishingToken = currentConn?.hasValidToken === true
+    && (platform !== "instagram" || currentConn?.connected_via === "instagram_business_login");
   if (matchedIdentity && hasPublishingToken) {
     const platformUserId = matchedIdentity.identity_data?.user_name
       || matchedIdentity.identity_data?.preferred_username
@@ -135,15 +137,14 @@ const PLATFORM_CONFIGS = {
   },
   facebook: {
     provider: "facebook",
-    scopes:   "email,public_profile,pages_show_list,pages_read_engagement,pages_manage_posts",
+    scopes:   "email,public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic",
     label:    "Facebook",
   },
   instagram: {
-    // Instagram uses Facebook's OAuth
-    provider:      "facebook",
-    scopes:        "email,public_profile,pages_show_list,pages_read_engagement,instagram_basic,instagram_content_publish",
+    provider:      "instagram",
+    scopes:        "instagram_business_basic,instagram_business_content_publish",
     label:         "Instagram",
-    subPlatform:   true,  // needs extra step to get IG account ID
+    directOAuth:   true,
   },
   linkedin: {
     provider: "linkedin_oidc",
@@ -195,7 +196,7 @@ const PLATFORM_CONFIGS = {
 const READ_ONLY_SCOPES = {
   x: "tweet.read users.read users.email offline.access",
   facebook: "email,public_profile",
-  instagram: "email,public_profile,instagram_basic",
+  instagram: "instagram_business_basic",
   linkedin: "openid profile email",
   twitch: "user:read:email",
   spotify: "user-read-private user-read-email",
@@ -461,23 +462,47 @@ class SocialConnectService {
           reject(new Error(payload.error));
           return;
         }
-        if (typeof payload.accessToken !== "string" || !payload.accessToken) {
-          reject(new Error(`The ${config.label} provider did not return a publishing token.`));
-          return;
-        }
 
         try {
-          await this._storeConnection(
-            userId,
-            platform,
-            payload.platformUserId,
-            payload.accessToken,
-            payload.refreshToken,
-          );
+          let credentials = payload;
+          if (platform === "instagram") {
+            if (typeof payload.authorizationCode !== "string" || !payload.authorizationCode) {
+              throw new Error("Instagram did not return an authorization code.");
+            }
+            const { data, error } = await supabase.functions.invoke("instagram-oauth-exchange", {
+              body: {
+                code: payload.authorizationCode,
+                redirectUri: payload.redirectUri,
+              },
+            });
+            if (error) throw new Error(error.message || "Instagram authorization could not be completed.");
+            credentials = data || {};
+          }
+          if (platform !== "instagram") {
+            if (typeof credentials.accessToken !== "string" || !credentials.accessToken) {
+              throw new Error(`The ${config.label} provider did not return a publishing token.`);
+            }
+            await this._storeConnection(
+              userId,
+              platform,
+              credentials.platformUserId,
+              credentials.accessToken,
+              credentials.refreshToken,
+              credentials.expiresIn,
+            );
+          } else {
+            if (typeof credentials.platformUserId !== "string" || !credentials.platformUserId || !credentials.connectionId) {
+              throw new Error("Instagram authorized, but Xeevia did not return the saved account connection.");
+            }
+            await recordPlatformEvent(userId, "platform_connected", platform, {
+              id: credentials.connectionId,
+              provider: platform,
+            });
+          }
           await syncUserConnectorEvidence(userId, platform).catch((error) => {
             console.warn(`[SocialConnect] Evidence sync failed for ${platform}:`, error?.message);
           });
-          resolve({ platform, platformUserId: payload.platformUserId });
+          resolve({ platform, platformUserId: credentials.platformUserId });
         } catch (error) {
           reject(error);
         }
@@ -521,7 +546,7 @@ class SocialConnectService {
   }
 
   // ── Store connection and token in database ────────────────────────────────
-  async _storeConnection(userId, platform, platformUserId, accessToken, refreshToken) {
+  async _storeConnection(userId, platform, platformUserId, accessToken, refreshToken, expiresIn = null) {
     if (typeof accessToken !== "string" || !accessToken) {
       throw new Error(`The ${platform} provider did not return a publishing token.`);
     }
@@ -536,7 +561,7 @@ class SocialConnectService {
         provider:         platform,
         platform_user_id: platformUserId,
         auth_status:      "active",
-        connected_via:    "oauth_popup",
+        connected_via:    platform === "instagram" ? "instagram_business_login" : "oauth_popup",
       }, { onConflict: "user_id,provider" })
       .select()
       .single();
@@ -548,7 +573,9 @@ class SocialConnectService {
       connection_id: conn.id,
       encrypted_token: accessToken,
       refresh_token: refreshToken || null,
-      expires_at: null,
+      expires_at: Number.isFinite(Number(expiresIn)) && Number(expiresIn) > 0
+        ? new Date(Date.now() + Number(expiresIn) * 1000).toISOString()
+        : null,
       revoked: false,
     };
     const { data: existingToken, error: tokenLookupError } = await supabase
@@ -747,6 +774,9 @@ class SocialConnectService {
 
   // ── Build popup HTML for the OAuth link flow ──────────────────────────────
   _buildLinkPopupHTML(platform, config, nonce) {
+    if (platform === "instagram") {
+      return this._buildInstagramOAuthPopupHTML(config, nonce);
+    }
     const SUPA_URL = process.env.REACT_APP_SUPABASE_URL || "";
     const SUPA_KEY = process.env.REACT_APP_SUPABASE_ANON_KEY || "";
     const origin   = window.location.origin;
@@ -861,6 +891,8 @@ class SocialConnectService {
           ${platform === "facebook" ? "auth_type:'rerequest'," : ""}
           access_type:'offline',
         }
+
+        }
       }
     });
     if(error){
@@ -873,6 +905,59 @@ class SocialConnectService {
   </script>
 </body>
 </html>`;
+  }
+
+  _buildInstagramOAuthPopupHTML(config, nonce) {
+    const appId = process.env.REACT_APP_INSTAGRAM_APP_ID || "";
+    const callbackUrl = `${window.location.origin}/auth-social-callback.html`;
+    const safeNonce = JSON.stringify(nonce);
+    const safeAppId = JSON.stringify(appId);
+    const safeCallbackUrl = JSON.stringify(callbackUrl);
+    const safeScopes = JSON.stringify(config.scopes);
+
+    return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Connect Instagram</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080808;color:#f4f4f5;font:15px system-ui;text-align:center;padding:24px;box-sizing:border-box}main{max-width:340px}.mark{font-weight:900;color:#bef264;letter-spacing:.18em}p{color:#aaa;line-height:1.55}.error{color:#fca5a5}</style></head>
+<body><main><div class="mark">XEEVIA</div><p id="message">Opening Instagram authorization…</p>
+<script>
+(() => {
+  const appId = ${safeAppId};
+  const callbackUrl = ${safeCallbackUrl};
+  const nonce = ${safeNonce};
+  const scopes = ${safeScopes};
+  const message = document.getElementById("message");
+  const notifyParent = (payload) => {
+    if (window.opener && !window.opener.closed) window.opener.postMessage(payload, window.location.origin);
+    if (typeof BroadcastChannel === "function") {
+      const channel = new BroadcastChannel("xeevia-social-link-" + nonce);
+      channel.postMessage(payload);
+      channel.close();
+    }
+  };
+  if (!appId) {
+    message.className = "error";
+    message.textContent = "Instagram Business Login is not configured for this app yet.";
+    notifyParent({
+      type: "XEEVIA_SOCIAL_LINKED",
+      platformKey: "instagram",
+      nonce,
+      error: "Instagram Business Login is not configured for this app yet.",
+    });
+    return;
+  }
+  const authorize = new URL("https://www.instagram.com/oauth/authorize");
+  authorize.search = new URLSearchParams({
+    client_id: appId,
+    redirect_uri: callbackUrl,
+    response_type: "code",
+    scope: scopes,
+    state: nonce,
+    enable_fb_login: "false",
+  }).toString();
+  sessionStorage.setItem("xeevia-social-link-pending", JSON.stringify({ platform: "instagram", nonce }));
+  window.location.assign(authorize.toString());
+})();
+</script></main></body></html>`;
   }
 }
 

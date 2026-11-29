@@ -93,13 +93,14 @@ describe('getPlatformConfig', () => {
   it('preserves publishing scopes for existing distribution callers', () => {
     expect(getPlatformConfig('x').scopes).toContain('tweet.write');
     expect(getPlatformConfig('x').scopes).toContain('users.email');
-    expect(getPlatformConfig('facebook').scopes).toBe('email,public_profile,pages_show_list,pages_read_engagement,pages_manage_posts');
+    expect(getPlatformConfig('facebook').scopes).toBe('email,public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic');
     expect(getPlatformConfig('facebook', { readOnly: true }).scopes).toBe('email,public_profile');
-    expect(getPlatformConfig('instagram').scopes).toContain('pages_show_list');
-    expect(getPlatformConfig('instagram').scopes).not.toContain(' ');
-    expect(getPlatformConfig('instagram', { readOnly: true }).scopes).toBe('email,public_profile,instagram_basic');
-    expect(getPlatformConfig('instagram').provider).toBe('facebook');
-    expect(getPlatformConfig('instagram').scopes).toContain('instagram_content_publish');
+    expect(getPlatformConfig('instagram')).toMatchObject({
+      provider: 'instagram',
+      directOAuth: true,
+      scopes: 'instagram_business_basic,instagram_business_content_publish',
+    });
+    expect(getPlatformConfig('instagram', { readOnly: true }).scopes).toBe('instagram_business_basic');
     expect(getPlatformConfig('linkedin').scopes).toContain('w_member_social');
     expect(getPlatformConfig('unknown')).toBeNull();
   });
@@ -124,6 +125,23 @@ describe('resolveProviderLinkState', () => {
     });
 
     expect(state).toMatchObject({ alreadyConnected: true, source: 'connections_table' });
+  });
+
+  it('requires Instagram Business Login rather than reusing a legacy Facebook token', () => {
+    const state = resolveProviderLinkState({
+      platform: 'instagram',
+      identities: [],
+      connections: {
+        instagram: {
+          provider: 'instagram',
+          connected_via: 'oauth_popup',
+          auth_status: 'active',
+          hasValidToken: true,
+        },
+      },
+    });
+
+    expect(state.alreadyConnected).toBe(false);
   });
 
   it('allows a sign-in identity with a missing token to be reconnected', () => {
@@ -331,6 +349,16 @@ describe('OAuth callback URL', () => {
     expect(html).toContain(`redirectTo:'${window.location.origin}/auth-social-callback.html'`);
     expect(html).not.toContain('auth-social-callback.html?platform=');
     expect(html).toContain("sessionStorage.setItem('xeevia-social-link-pending', JSON.stringify({ platform, nonce }))");
+  });
+
+  it('uses Instagram Business Login directly instead of Facebook OAuth', () => {
+    const html = socialConnectService._buildLinkPopupHTML('instagram', getPlatformConfig('instagram'), 'nonce-ig');
+
+    expect(html).toContain('https://www.instagram.com/oauth/authorize');
+    expect(html).toContain('instagram_business_basic,instagram_business_content_publish');
+    expect(html).toContain('response_type: "code"');
+    expect(html).not.toContain('signInWithOAuth');
+    expect(html).toContain('state: nonce');
   });
 
 });

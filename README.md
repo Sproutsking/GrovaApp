@@ -14,6 +14,7 @@ The product has a familiar social surface, but its deeper purpose is accountabil
 - [Evidence and trust principles](docs/EVIDENCE_AND_TRUST.md)
 - [Development roadmap](docs/ROADMAP.md)
 - [Xeevia platform overview](XEEVIA_OVERVIEW.md)
+- [Status platform integrations](docs/status-platform-integrations.md)
 
 ## Repository Areas
 
@@ -36,6 +37,7 @@ npm run build
 - A connected provider is not automatically a verified identity or verified activity.
 - Evidence coverage is broader than native provider activity ingestion.
 - A platform appears in post distribution only when it has an active connection, valid publishing credential, and registered adapter.
+- Instagram Story distribution/import requires a configured Instagram Business Login app; personal Telegram and WhatsApp Status use user-initiated sharing/import.
 - XRC records can provide tamper-evident application history; they do not independently prove that an external claim is true.
 - Payments, provider OAuth, API scopes, RLS, and Edge Functions require deployed configuration outside this repository.
 

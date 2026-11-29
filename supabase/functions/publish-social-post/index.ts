@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decryptInstagramToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -124,15 +125,7 @@ async function publishFacebook(token: string, platformUserId: string | null, pos
 }
 
 async function publishInstagram(token: string, platformUserId: string | null, post: Record<string, unknown>) {
-  const pages = await getFacebookPages(token);
-  const instagramAccounts = pages
-    .filter((page) => page.instagram_business_account?.id)
-    .map((page) => ({
-      id: (page.instagram_business_account as Record<string, unknown>).id,
-      pageToken: page.access_token,
-    }));
-  const account = chooseTarget(instagramAccounts, platformUserId, "Instagram Professional account");
-  if (!account.pageToken) throw new Error("The linked Instagram account has no authorized Page token.");
+  if (!platformUserId) throw new Error("Reconnect Instagram to refresh the Professional account identity.");
   const images = imageUrls(post);
   if (images.length !== 1 || hasVideo(post)) {
     throw new Error("Instagram distribution currently supports one image per post. Video, multi-image, and text-only posts are not supported yet.");
@@ -141,17 +134,19 @@ async function publishInstagram(token: string, platformUserId: string | null, po
   const containerPayload = new URLSearchParams({
     image_url: images[0],
     caption: postText(post),
-    access_token: String(account.pageToken),
+    access_token: token,
   });
+  const instagramVersion = Deno.env.get("INSTAGRAM_GRAPH_VERSION") || "v27.0";
+  const graphBase = `https://graph.instagram.com/${instagramVersion}`;
   const container = await readProviderResponse(await fetch(
-    `https://graph.facebook.com/${graphVersion}/${account.id}/media`,
+    `${graphBase}/${encodeURIComponent(platformUserId)}/media`,
     { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: containerPayload },
   ));
   if (!container.id) throw new Error("Instagram did not create a media container.");
 
-  const publishPayload = new URLSearchParams({ creation_id: String(container.id), access_token: String(account.pageToken) });
+  const publishPayload = new URLSearchParams({ creation_id: String(container.id), access_token: token });
   const published = await readProviderResponse(await fetch(
-    `https://graph.facebook.com/${graphVersion}/${account.id}/media_publish`,
+    `${graphBase}/${encodeURIComponent(platformUserId)}/media_publish`,
     { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: publishPayload },
   ));
   if (!published.id) throw new Error("Instagram accepted no post ID in its response.");
@@ -272,10 +267,15 @@ serve(async (req) => {
       .eq("revoked", false)
       .maybeSingle();
     if (tokenError) throw tokenError;
-    const token = decodeStoredToken(tokenRow?.encrypted_token);
+    let token = platform === "instagram"
+      ? tokenRow?.encrypted_token ? await decryptInstagramToken(tokenRow.encrypted_token) : ""
+      : decodeStoredToken(tokenRow?.encrypted_token);
     const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
     if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
       return json({ error: `The ${platform} publishing credential is missing or expired. Reconnect the platform with publishing permissions.` }, 409);
+    }
+    if (platform === "instagram") {
+      token = await refreshInstagramTokenIfNeeded(admin, connection.id, token, tokenRow?.expires_at || null);
     }
 
     let externalId: string;
