@@ -185,7 +185,7 @@ const CSS = `
 .wd-syswarn { display:flex; align-items:flex-start; gap:8px; padding:10px 13px; border-radius:10px; font-size:calc((12px) + 1px); line-height:1.6; margin-bottom:12px; background:rgba(251,191,36,.06); border:1px solid rgba(251,191,36,.18); color:#fcd34d }
 
 /* SUBMIT */
-.wd-submit  { width:100%; padding:16px 24px; border-radius:14px; border:none; font-family:'Inter',sans-serif; font-size:calc((15px) + 1px); font-weight:800; cursor:pointer; transition:all .25s; letter-spacing:-.2px; display:flex; align-items:center; justify-content:center; gap:8px }
+.wd-submit  { width:fit-content; max-width:100%; margin:0 auto; padding:16px 24px; border-radius:14px; border:none; font-family:'Inter',sans-serif; font-size:calc((15px) + 1px); font-weight:800; cursor:pointer; transition:all .25s; letter-spacing:-.2px; display:flex; align-items:center; justify-content:center; gap:8px; box-sizing:border-box }
 .wd-submit.ok   { background:linear-gradient(135deg,#a3e635 0%,#65a30d 100%); color:#0a1200; box-shadow:0 8px 32px rgba(163,230,53,.25) }
 .wd-submit.ok:hover  { transform:translateY(-2px); box-shadow:0 14px 40px rgba(163,230,53,.35) }
 .wd-submit.ok:active { transform:translateY(0) }

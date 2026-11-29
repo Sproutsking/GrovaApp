@@ -215,9 +215,10 @@ from { opacity: 0; transform: translateY(10px); }
   font-family: var(--font-mono);
 }
 /* ── BUTTONS ── */
-.btn-primary, :is(.wv-shell, .wallet-shell) .btn-xev, :is(.wv-shell, .wallet-shell) .btn-lime {
-  width: calc(100% - 40px);
-  margin: 0 20px 10px;
+:is(.wv-shell, .wallet-shell) .btn-primary, :is(.wv-shell, .wallet-shell) .btn-xev, :is(.wv-shell, .wallet-shell) .btn-lime {
+  width: fit-content;
+  max-width: calc(100% - 40px);
+  margin: 0 auto 10px;
   padding: 14px 20px;
   background: linear-gradient(135deg, #a3e635 0%, #84cc16 60%, #65a30d 100%);
   border: none;

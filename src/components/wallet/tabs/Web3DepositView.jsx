@@ -86,8 +86,11 @@ const STYLES = `
 .w3d-address-value { min-width: 0; overflow-wrap: anywhere; color: rgba(255,255,255,.88); font: 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
 .w3d-copy-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid rgba(255,255,255,.12); border-radius: 9px; background: rgba(255,255,255,.05); color: rgba(255,255,255,.7); cursor: pointer; }
 .w3d-copy-btn:hover { border-color: rgba(163,230,53,.45); color: #a3e635; }
-.w3d-cta { display: inline-flex; width: 100%; min-height: 46px; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 11px; background: linear-gradient(110deg,#bef264,#84cc16); color: #10140b; font-size: 13px; font-weight: 800; cursor: pointer; }
+.w3d-cta { display: flex; width: fit-content; max-width: 100%; min-height: 46px; margin: 0 auto; padding: 0 22px; box-sizing: border-box; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 11px; background: linear-gradient(110deg,#bef264,#84cc16); color: #10140b; font-size: 13px; font-weight: 800; text-align: center; cursor: pointer; }
 .w3d-cta:disabled { opacity: .55; cursor: not-allowed; }
+.w3d-retry { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; margin-top: 8px; padding: 0 13px; border: 1px solid rgba(163,230,53,.28); border-radius: 9px; background: rgba(163,230,53,.06); color: #bef264; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.w3d-retry:disabled { opacity: .55; cursor: wait; }
+.w3d-quote-source { margin-top: 5px; color: rgba(255,255,255,.38); font-size: 9px; line-height: 1.4; }
 .w3d-error,.w3d-pending,.w3d-success { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 11px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5; }
 .w3d-error { border: 1px solid rgba(248,113,113,.24); background: rgba(248,113,113,.07); color: #fca5a5; }
 .w3d-pending { border: 1px solid rgba(250,204,21,.2); background: rgba(250,204,21,.06); color: #fde68a; }
@@ -128,6 +131,7 @@ export default function Web3DepositView({ onRefresh }) {
   const [marketQuote, setMarketQuote] = useState(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteError, setQuoteError] = useState("");
+  const [quoteRetryCount, setQuoteRetryCount] = useState(0);
   const [proof, setProof] = useState(null);
   const [txHash, setTxHash] = useState("");
   const [copied, setCopied] = useState("");
@@ -186,7 +190,15 @@ export default function Web3DepositView({ onRefresh }) {
         ) {
           throw new Error("A fresh USD/NGN market quote is unavailable.");
         }
-        if (active) setMarketQuote({ unitPriceUsd, unitPriceNgn, priceChange24hPercent, quotedAt });
+        if (active) {
+          setMarketQuote({
+            unitPriceUsd,
+            unitPriceNgn,
+            priceChange24hPercent,
+            quotedAt,
+            quoteProvider: quote?.quoteProvider,
+          });
+        }
       })
       .catch((quoteRequestError) => {
         if (!active) return;
@@ -198,7 +210,7 @@ export default function Web3DepositView({ onRefresh }) {
       });
 
     return () => { active = false; };
-  }, [chainType, chain, asset]);
+  }, [chainType, chain, asset, quoteRetryCount]);
 
   const changeChainType = (nextType) => {
     setChainType(nextType);
@@ -448,7 +460,18 @@ export default function Web3DepositView({ onRefresh }) {
                 {minimumUsdAmount ? `≈ $${minimumUsdAmount.toFixed(2)} USD · rounded up to ₦100` : "$1 USD minimum"}
               </div>
               {quoteError && (
-                <div className="w3d-minimum-error" role="status">{quoteError}</div>
+                <div className="w3d-minimum-error" role="status">
+                  {quoteError}
+                  <br />
+                  <button
+                    className="w3d-retry"
+                    disabled={quoteLoading}
+                    onClick={() => setQuoteRetryCount((count) => count + 1)}
+                    type="button"
+                  >
+                    {quoteLoading ? "Retrying…" : "Retry live quote"}
+                  </button>
+                </div>
               )}
               {marketQuote && (
                 <div className={`w3d-market-trend ${marketQuote.priceChange24hPercent > 0 ? "up" : marketQuote.priceChange24hPercent < 0 ? "down" : ""}`}>
@@ -462,6 +485,9 @@ export default function Web3DepositView({ onRefresh }) {
                     {Math.abs(marketQuote.priceChange24hPercent).toFixed(2)}% vs USD in 24h · quoted {new Date(marketQuote.quotedAt).toLocaleTimeString()}
                   </span>
                 </div>
+              )}
+              {marketQuote?.quoteProvider && (
+                <div className="w3d-quote-source">Live pricing: {marketQuote.quoteProvider}</div>
               )}
             </div>
             <div className="w3d-minimum-asset-card">

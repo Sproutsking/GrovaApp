@@ -458,6 +458,7 @@
 }
 .btn-primary:hover  { background: var(--accent-strong); }
 .btn-primary:active { transform: scale(0.98); }
+.trade-container .btn-primary { width: fit-content; max-width: 100%; margin: 0 auto 10px; box-sizing: border-box; }
 
 .btn-secondary {
   display: flex; align-items: center; justify-content: center; gap: 5px;

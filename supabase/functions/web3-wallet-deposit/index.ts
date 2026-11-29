@@ -72,6 +72,7 @@ type LiveMarketQuote = {
   unitPriceNgn: number;
   priceChange24hPercent: number;
   quotedAt: string;
+  quoteProvider: "CoinGecko" | "CoinPaprika + ExchangeRate-API";
 };
 
 class RequestError extends Error {
@@ -160,7 +161,39 @@ const MARKET_ASSET_IDS: Record<DepositAsset, string> = {
   ADA: "cardano",
 };
 
-async function fetchLiveMarketQuote(asset: DepositAsset): Promise<LiveMarketQuote> {
+const BACKUP_MARKET_ASSET_IDS: Record<DepositAsset, string> = {
+  USDC: "usdc-usdc",
+  USDT: "usdt-tether",
+  ADA: "ada-cardano",
+};
+const MAX_QUOTE_AGE_MS = 24 * 60 * 60 * 1000;
+
+function assertFreshQuote(timestamp: number, asset: DepositAsset) {
+  const quoteAge = Date.now() - timestamp;
+  if (
+    !Number.isFinite(timestamp) || timestamp <= 0 ||
+    quoteAge < -5 * 60 * 1000 || quoteAge > MAX_QUOTE_AGE_MS
+  ) {
+    throw new Error(`Live ${asset} quote is missing or older than 24 hours.`);
+  }
+}
+
+function validateMarketPrices(
+  asset: DepositAsset,
+  usd: number,
+  ngn: number,
+  priceChange24hPercent: number,
+) {
+  if (
+    !Number.isFinite(usd) || usd <= 0 ||
+    !Number.isFinite(ngn) || ngn <= 0 ||
+    !Number.isFinite(priceChange24hPercent)
+  ) {
+    throw new Error(`Live ${asset}/USD and ${asset}/NGN market data is temporarily unavailable.`);
+  }
+}
+
+async function fetchCoinGeckoQuote(asset: DepositAsset): Promise<LiveMarketQuote> {
   const assetId = MARKET_ASSET_IDS[asset];
   const response = await fetch(
     `https://api.coingecko.com/api/v3/simple/price?ids=${assetId}&vs_currencies=usd%2Cngn&include_24hr_change=true&include_last_updated_at=true`,
@@ -175,26 +208,101 @@ async function fetchLiveMarketQuote(asset: DepositAsset): Promise<LiveMarketQuot
   }>;
   const quote = priceData[assetId];
   const timestamp = Number(quote?.last_updated_at);
-  const quoteAge = Date.now() - timestamp * 1000;
-  if (
-    !Number.isFinite(timestamp) || timestamp <= 0 ||
-    quoteAge < -5 * 60 * 1000 || quoteAge > 24 * 60 * 60 * 1000
-  ) {
-    throw new Error(`Live ${asset} quote is missing or older than 24 hours.`);
-  }
-  if (
-    !Number.isFinite(quote?.usd) || !quote.usd || quote.usd <= 0 ||
-    !Number.isFinite(quote?.ngn) || !quote.ngn || quote.ngn <= 0 ||
-    !Number.isFinite(quote?.usd_24h_change)
-  ) {
-    throw new Error(`Live ${asset}/USD and ${asset}/NGN market data is temporarily unavailable.`);
-  }
+  const quotedAt = timestamp * 1000;
+  assertFreshQuote(quotedAt, asset);
+  validateMarketPrices(
+    asset,
+    Number(quote?.usd),
+    Number(quote?.ngn),
+    Number(quote?.usd_24h_change),
+  );
   return {
-    unitPriceUsd: quote.usd,
-    unitPriceNgn: quote.ngn,
-    priceChange24hPercent: quote.usd_24h_change,
-    quotedAt: new Date(timestamp * 1000).toISOString(),
+    unitPriceUsd: Number(quote?.usd),
+    unitPriceNgn: Number(quote?.ngn),
+    priceChange24hPercent: Number(quote?.usd_24h_change),
+    quotedAt: new Date(quotedAt).toISOString(),
+    quoteProvider: "CoinGecko",
   };
+}
+
+async function fetchCoinPaprikaQuote(asset: DepositAsset): Promise<LiveMarketQuote> {
+  const assetUrl = `https://api.coinpaprika.com/v1/tickers/${BACKUP_MARKET_ASSET_IDS[asset]}?quotes=USD`;
+  const [assetResponse, exchangeResponse] = await Promise.all([
+    fetch(assetUrl, { signal: AbortSignal.timeout(5_000) }),
+    fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(5_000) }),
+  ]);
+  if (!assetResponse.ok) {
+    throw new Error(`CoinPaprika returned HTTP ${assetResponse.status}.`);
+  }
+  if (!exchangeResponse.ok) {
+    throw new Error(`ExchangeRate-API returned HTTP ${exchangeResponse.status}.`);
+  }
+
+  const [assetData, exchangeData] = await Promise.all([
+    assetResponse.json() as Promise<{
+      symbol?: string;
+      last_updated?: string;
+      quotes?: { USD?: { price?: number; percent_change_24h?: number } };
+    }>,
+    exchangeResponse.json() as Promise<{
+      result?: string;
+      base_code?: string;
+      time_last_update_unix?: number;
+      rates?: { NGN?: number };
+    }>,
+  ]);
+  if (assetData.symbol !== asset) {
+    throw new Error(`CoinPaprika returned an unexpected asset for ${asset}.`);
+  }
+  if (exchangeData.result !== "success" || exchangeData.base_code !== "USD") {
+    throw new Error("ExchangeRate-API returned an invalid USD exchange rate.");
+  }
+
+  const unitPriceUsd = Number(assetData.quotes?.USD?.price);
+  const usdToNgnRate = Number(exchangeData.rates?.NGN);
+  const priceChange24hPercent = Number(assetData.quotes?.USD?.percent_change_24h);
+  const assetQuotedAt = Date.parse(assetData.last_updated ?? "");
+  const exchangeQuotedAt = Number(exchangeData.time_last_update_unix) * 1000;
+  const quotedAt = Math.min(assetQuotedAt, exchangeQuotedAt);
+  assertFreshQuote(quotedAt, asset);
+  validateMarketPrices(
+    asset,
+    unitPriceUsd,
+    unitPriceUsd * usdToNgnRate,
+    priceChange24hPercent,
+  );
+
+  return {
+    unitPriceUsd,
+    unitPriceNgn: unitPriceUsd * usdToNgnRate,
+    priceChange24hPercent,
+    quotedAt: new Date(quotedAt).toISOString(),
+    quoteProvider: "CoinPaprika + ExchangeRate-API",
+  };
+}
+
+async function fetchLiveMarketQuote(asset: DepositAsset): Promise<LiveMarketQuote> {
+  try {
+    return await fetchCoinGeckoQuote(asset);
+  } catch (primaryError) {
+    console.warn(
+      "[web3-wallet-deposit] CoinGecko quote failed; trying backup provider.",
+      primaryError instanceof Error ? primaryError.message : "Unexpected provider error",
+    );
+  }
+
+  try {
+    return await fetchCoinPaprikaQuote(asset);
+  } catch (backupError) {
+    console.error(
+      "[web3-wallet-deposit] All live quote providers failed.",
+      backupError instanceof Error ? backupError.message : "Unexpected provider error",
+    );
+    throw new RequestError(
+      "Live market quote is temporarily unavailable from all providers. Please retry.",
+      503,
+    );
+  }
 }
 
 async function getDepositQuote(body: RequestBody) {
@@ -211,7 +319,7 @@ async function getDepositQuote(body: RequestBody) {
     unitPriceNgn: marketQuote.unitPriceNgn,
     priceChange24hPercent: marketQuote.priceChange24hPercent,
     quotedAt: marketQuote.quotedAt,
-    quoteProvider: "CoinGecko",
+    quoteProvider: marketQuote.quoteProvider,
     minimumAssetAmount: minimumAssetAmount(MIN_DEPOSIT_USD, unitPriceUsd, decimals),
   };
 }
@@ -505,7 +613,7 @@ async function verifyEvmDeposit(
       unit_price_ngn: marketQuote.unitPriceNgn,
       price_change_24h_percent: marketQuote.priceChange24hPercent,
       price_quoted_at: marketQuote.quotedAt,
-      quote_provider: "CoinGecko",
+      quote_provider: marketQuote.quoteProvider,
     },
   };
 }
@@ -598,7 +706,7 @@ async function verifySolanaDeposit(
       unit_price_ngn: marketQuote.unitPriceNgn,
       price_change_24h_percent: marketQuote.priceChange24hPercent,
       price_quoted_at: marketQuote.quotedAt,
-      quote_provider: "CoinGecko",
+      quote_provider: marketQuote.quoteProvider,
     },
   };
 }
@@ -674,7 +782,7 @@ async function verifyCardanoDeposit(
       unit_price_ngn: marketQuote.unitPriceNgn,
       price_change_24h_percent: marketQuote.priceChange24hPercent,
       price_quoted_at: marketQuote.quotedAt,
-      quote_provider: "CoinGecko",
+      quote_provider: marketQuote.quoteProvider,
     },
   };
 }

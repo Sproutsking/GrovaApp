@@ -80,4 +80,23 @@ describe("Web3DepositView amount entry", () => {
     expect(screen.getByRole("button", { name: "Live quote unavailable" })).toBeDisabled();
     expect(screen.getByLabelText("Amount to pay in Nigerian naira")).toBeDisabled();
   });
+
+  it("retries a failed live quote without using cached pricing", async () => {
+    getWeb3DepositQuote
+      .mockRejectedValueOnce(new Error("Market provider unavailable."))
+      .mockResolvedValueOnce({
+        unitPriceUsd: 1,
+        unitPriceNgn: 1348,
+        priceChange24hPercent: 0,
+        quotedAt: new Date().toISOString(),
+        quoteProvider: "CoinGecko",
+      });
+    render(<Web3DepositView rate={1500} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Retry live quote" }));
+
+    expect(await screen.findByText(/USDC unchanged 0\.00% vs USD in 24h/)).toBeInTheDocument();
+    expect(screen.getByText("Live pricing: CoinGecko")).toBeInTheDocument();
+    expect(getWeb3DepositQuote).toHaveBeenCalledTimes(2);
+  });
 });
