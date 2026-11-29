@@ -17,6 +17,7 @@ import BotsDashboard from "../../bots/BotsDashboard";
 import TicketToolDashboard from "../../tools/TicketToolDashboard";
 import { getSelectedToolChannelIds } from "./toolChannelSelection";
 import { useAccountLinking } from "../../../../contexts/AccountLinkingContext";
+import { notifySavedSuccessfully } from "../../../../contexts/ToastContext";
 const TOOL_CATALOG = [
   { type: "verification", label: "Verification", description: "Gate access with role-based checks, rules, and identity verification.", icon: ShieldCheck },
   { type: "rules", label: "Rules", description: "Publish community rules as a channel post, separate from verification.", icon: Check },
@@ -268,6 +269,7 @@ export default function ToolsSection({ communityId, communityName = "your commun
     setRows((current) => [...current.filter((item) => item.tool_type !== dashboardTool.type), nextRow]);
     setDraft(nextRow.config);
     setError("");
+    notifySavedSuccessfully(`${dashboardTool.label} settings have been saved.`);
     return true;
   };
 
@@ -288,6 +290,7 @@ export default function ToolsSection({ communityId, communityName = "your commun
     if (saveError) throw saveError;
     setRows((current) => [...current.filter((item) => item.tool_type !== "verification"), nextRow]);
     verificationService.invalidatePanel(communityId);
+    notifySavedSuccessfully("Verification settings have been saved.");
   };
 
   const publishToolPanels = async (toolType, channelIds, { preserveStatus = false } = {}) => {
@@ -381,6 +384,7 @@ export default function ToolsSection({ communityId, communityName = "your commun
     const { error: saveError } = await supabase.from("community_tool_settings").upsert(nextRow, { onConflict: "community_id,tool_type" });
     if (saveError) throw saveError;
     setRows((current) => [...current.filter((item) => item.tool_type !== "moderation"), nextRow]);
+    notifySavedSuccessfully("Moderation settings have been saved.");
   };
 
   const saveWelcomeConfig = async (config) => {
@@ -398,6 +402,7 @@ export default function ToolsSection({ communityId, communityName = "your commun
       throw saveError;
     }
     window.dispatchEvent(new CustomEvent("community:welcome-settings-updated", { detail: { communityId, config: nextConfig } }));
+    notifySavedSuccessfully("Welcome settings have been saved.");
   };
 
   const navigation = [

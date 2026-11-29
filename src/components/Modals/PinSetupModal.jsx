@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { Lock, X, CheckCircle, AlertCircle, Eye, EyeOff } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
 import TwoFactorSetupModal from "./TwoFactorSetupModal";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
 const PIN_OPTS = [
   { n: 4,  label: "Basic",    bars: 1 },
@@ -99,6 +100,7 @@ export default function PinSetupModal({ userId, hasPin, currentPinLength, onClos
 
       if (mountedRef.current) {
         setDone(true);
+        notifySavedSuccessfully(`Your ${len}-digit transaction PIN is ${hasPin ? "updated" : "set"} and ready to use.`);
         setTimeout(() => {
           if (mountedRef.current) {
             onSuccess?.({ pinLength: len });

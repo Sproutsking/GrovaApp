@@ -18,6 +18,7 @@ import {
 import {
   can, PERMISSIONS, ROLE_META, ROLE_PERMISSIONS, getVisibleSections,
 } from "../permissions.js";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 // ─── XA Badge component — used across TeamSection ─────────────────────────
 // Displays the admin's permanent Xeevia ID (XA-01, XA-02 ...)
@@ -246,6 +247,7 @@ export default function TeamSection({ adminData, teamMgmt }) {
       await updateRole(editMember.id, editMember.role, permissions);
       setEditMember(null);
       setAlert({ type: "success", msg: "Member updated." });
+      notifySavedSuccessfully("Team member access settings have been updated.");
     } catch (err) {
       setAlert({ type: "error", msg: err.message });
     }
@@ -638,6 +640,7 @@ export function CEOPanel({ adminData, stats, teamMgmt, platformSettings }) {
     try {
       await update(key, value);
       setAlert({ type: "success", msg: "Platform setting updated." });
+      notifySavedSuccessfully("The platform setting has been updated.");
     } catch (e) {
       setAlert({ type: "error", msg: e.message });
     } finally {
@@ -672,6 +675,7 @@ export function CEOPanel({ adminData, stats, teamMgmt, platformSettings }) {
       const payload = Array.isArray(agents) ? JSON.stringify(agents) : agents;
       await update("notification_agents", payload);
       setAlert({ type: "success", msg: "Notification agents saved." });
+      notifySavedSuccessfully("Notification agents are saved.");
     } catch (e) {
       setAlert({ type: "error", msg: e.message });
     } finally {

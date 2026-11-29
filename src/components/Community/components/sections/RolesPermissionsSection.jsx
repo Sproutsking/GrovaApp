@@ -11,6 +11,7 @@ import mediaUrlService from "../../../../services/shared/mediaUrlService";
 import RoleAccessPanel from "./RoleAccessPanel";
 import RolePermissionCards from "./RolePermissionCards";
 import { ROLE_PERMISSION_GROUPS } from "./rolePermissionCatalog";
+import { notifySavedSuccessfully } from "../../../../contexts/ToastContext";
 
 // ─── Role color swatches ──────────────────────────────────────────────────────
 const COLORS = [
@@ -176,6 +177,7 @@ const RolesPermissionsSection = ({
         icon: editedIcon,
       });
       setSaved(true);
+      notifySavedSuccessfully("Role permissions have been saved.");
       window.clearTimeout(savedTimeout.current);
       savedTimeout.current = window.setTimeout(() => setSaved(false), 2000);
     } catch (err) {

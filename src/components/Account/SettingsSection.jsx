@@ -15,6 +15,7 @@ import ConfirmModal from "../Modals/ConfirmModal";
 import PhoneVerificationModal from "../Modals/PhoneVerificationModal";
 import EmailVerificationModal from "../Modals/EmailVerificationModal";
 import { pushService } from "../../services/notifications/pushService";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 import SecuritySection from "./SecuritySection";
 
 // Tier display config
@@ -364,7 +365,7 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
       };
       await settingsService.saveSettings(userId, privacy, preferences);
       setHasChanges(false);
-      showSt("success", "Settings saved!");
+      notifySavedSuccessfully("Your account and notification preferences are up to date.");
     } catch (err) {
       console.error("SettingsSection.handleSave:", err);
       showSt("error", "Failed to save settings.");
@@ -381,7 +382,7 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
       if (pushEnabled) {
         await pushService.unsubscribe(userId);
         setPushEnabled(false);
-        showSt("success", "Push notifications turned off on this device.");
+        notifySavedSuccessfully("Push notifications are turned off on this device.");
       } else {
         const enabled = await pushService.enablePushNotifications(userId);
         if (!enabled) {
@@ -396,10 +397,9 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
         }
         setPushEnabled(true);
         const provider = pushService.getStatus().lastProvider;
-        showSt(
-          "success",
+        notifySavedSuccessfully(
           provider === "legacy"
-            ? "Push notifications are enabled using Web Push. Firebase token registration needs attention."
+            ? "Push notifications are enabled using Web Push. Firebase token registration still needs attention."
             : "Push notifications are now enabled on this device.",
         );
       }
@@ -813,7 +813,7 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
         onSuccess={newPhone => {
           setPhone(newPhone);
           setPhoneVerified(true);
-          showSt("success", "Phone number verified!");
+          notifySavedSuccessfully("Your phone number is verified.");
         }}
       />
 
@@ -825,7 +825,7 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
         onSuccess={newEmail => {
           setEmail(newEmail);
           setEmailVerified(true);
-          showSt("success", "Email updated!");
+          notifySavedSuccessfully("Your email address is updated.");
         }}
       />
     </>

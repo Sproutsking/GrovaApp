@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, Check, Link2, Plus, Trash2 } from "lucide-react";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 function validateUrl(value) {
   let url;
@@ -63,6 +64,7 @@ export default function OfficialLinksPanel({ channel, canManage = false, onSave 
     try {
       await onSave(nextLinks);
       setLinks(nextLinks);
+      notifySavedSuccessfully("Official community links have been saved.");
     } catch (saveError) {
       setError(saveError.message || "Could not save official links.");
     } finally {

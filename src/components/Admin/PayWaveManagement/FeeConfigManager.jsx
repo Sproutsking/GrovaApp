@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Settings, Save, AlertCircle, Plus, Trash2, Eye } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
 import { useAuth } from "../../Auth/AuthContext";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const FeeConfigManager = () => {
   const { profile } = useAuth();
@@ -90,6 +91,7 @@ const FeeConfigManager = () => {
       if (err) throw err;
 
       setSuccess(`✓ Fee updated for ${editValues.transaction_type}`);
+      notifySavedSuccessfully(`${editValues.transaction_type} fee settings have been updated.`);
       setEditing(null);
       fetchFees();
       fetchAuditLog();

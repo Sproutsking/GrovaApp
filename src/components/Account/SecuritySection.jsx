@@ -28,6 +28,7 @@ import StatusModal         from "../Modals/StatusModal";
 import ConfirmModal        from "../Modals/ConfirmModal";
 import PinSetupModal       from "../Modals/PinSetupModal";
 import PhoneVerificationModal     from "../Modals/PhoneVerificationModal";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const css = `
@@ -315,7 +316,7 @@ const SecuritySection = ({ userId }) => {
           .insert({ user_id: userId, event_type: "2fa_disabled", severity: "warning", metadata: {} });
 
         set2FA(false);
-        showSt("success", "2FA has been disabled.");
+        notifySavedSuccessfully("Two-factor authentication has been disabled.");
         load();
       } catch (e) {
         showSt("error", e.message || "Failed to disable 2FA.");
@@ -379,7 +380,7 @@ const SecuritySection = ({ userId }) => {
         .insert({ user_id: userId, event_type: "device_trusted", severity: "info", metadata: { type: "passkey" } });
 
       setKey(true);
-      showSt("success", "Passkey enabled! You can now use biometrics to authenticate.");
+      notifySavedSuccessfully("Your passkey is enabled and ready to use.");
       load();
     } catch (e) {
       if (e.name === "NotAllowedError") {
@@ -417,7 +418,7 @@ const SecuritySection = ({ userId }) => {
         .insert({ user_id: userId, event_type: "password_changed", severity: "info", metadata: {} });
 
       setCp(""); setNp(""); setCfp(""); setOpen(null);
-      showSt("success", "Password updated successfully!");
+      notifySavedSuccessfully("Your password has been updated.");
       load();
     } catch (e) {
       showSt("error", e.message || "Failed to change password.");
@@ -856,7 +857,7 @@ const SecuritySection = ({ userId }) => {
         userId={userId}
         onSuccess={() => {
           set2FA(true);
-          showSt("success", "2FA enabled! Your account is now more secure.");
+          notifySavedSuccessfully("Two-factor authentication is enabled.");
           load();
         }}
       />
@@ -872,7 +873,6 @@ const SecuritySection = ({ userId }) => {
             setPin(true);
             setPinLen(nl);
             setMPin(false);
-            showSt("success", `${nl}-digit PIN ${hasPin ? "updated" : "created"} successfully!`);
             load();
           }}
         />
@@ -888,7 +888,7 @@ const SecuritySection = ({ userId }) => {
           onSuccess={(verifiedPhone) => {
             setMPhone(false);
             setPhoneVer(true);
-            showSt("success", "Phone verified! Your security level has been updated.");
+            notifySavedSuccessfully("Your phone is verified and your security level has been updated.");
             load();
           }}
         />

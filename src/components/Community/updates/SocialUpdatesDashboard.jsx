@@ -6,6 +6,7 @@ import channelService from "../../../services/community/channelService";
 import { getInboundReadyPlatforms, getPlatformCapabilities } from "../../../services/community/platformCapabilities";
 import CreateChannelModal from "../modals/CreateChannelModal";
 import { PLATFORM_ICONS } from "../../Account/IdentitySection";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 export default function SocialUpdatesDashboard({
   communityId,
@@ -170,6 +171,7 @@ export default function SocialUpdatesDashboard({
       setProfileUrl("");
       await refresh();
       setNotice(`${getPlatformCapabilities(provider)?.label || provider} source added. Route it to a channel to activate sync.`);
+      notifySavedSuccessfully(`${getPlatformCapabilities(provider)?.label || provider} source has been added.`);
     } catch (saveError) {
       setError(saveError.message || "Could not add source.");
     } finally {
@@ -208,6 +210,7 @@ export default function SocialUpdatesDashboard({
       });
       await refresh();
       setNotice(`Route saved to #${textChannels.find((channel) => channel.id === channelId)?.name || "channel"}.`);
+      notifySavedSuccessfully("The social updates route has been saved.");
     } catch (routeError) {
       setError(routeError.message || "Could not save this route.");
     } finally {
@@ -224,6 +227,7 @@ export default function SocialUpdatesDashboard({
       await Promise.all(providerRoutes.map((route) => socialUpdatesService.setRoutingEnabled(route.id, enabled)));
       await refresh();
       setNotice(enabled ? "Updates are active for this platform." : "Updates are paused. Your channel route is saved.");
+      notifySavedSuccessfully(enabled ? "Social updates are enabled for this platform." : "Social updates are paused.");
     } catch (routeError) {
       setError(routeError.message || "Could not update this platform route.");
     } finally {

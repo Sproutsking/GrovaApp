@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Crown, RefreshCw, Save, ShieldCheck, Upload } from "lucide-react";
 import { C } from "../AdminUI.jsx";
 import { foundersCardService, parseFoundersCardsCsv } from "../../../services/foundersCardService";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const TIER_ORDER = ["Silver", "Gold", "Diamond", "VIP"];
 
@@ -186,6 +187,7 @@ export default function FoundersCardsSection() {
     try {
       await foundersCardService.updateTier(tier, drafts[tier]);
       setSuccess(`${tier} settings saved.`);
+      notifySavedSuccessfully(`${tier} Founders Card settings are up to date.`);
     } catch (saveError) {
       updateConfiguredTier(tier, configuredTier);
       setError(saveError.message || `Could not save ${tier} settings.`);
@@ -219,6 +221,7 @@ export default function FoundersCardsSection() {
         sale_enabled: enabled,
       });
       setSuccess(`${tierName} sales ${enabled ? "enabled" : "paused"}.`);
+      notifySavedSuccessfully(`${tierName} card sales are ${enabled ? "enabled" : "paused"}.`);
     } catch (saveError) {
       updateConfiguredTier(tierName, { sale_enabled: previousEnabled });
       setDrafts((current) => ({
@@ -239,6 +242,7 @@ export default function FoundersCardsSection() {
     try {
       await foundersCardService.updatePolicy(policyDraft);
       setSuccess("Reservation and late-payment policy saved. It applies to new reservations and payment attempts; existing reservations keep their current expiry.");
+      notifySavedSuccessfully("The reservation and late-payment policy is saved.");
       await load();
     } catch (saveError) {
       setError(saveError.message || "Could not save the founders-card policy.");
@@ -258,6 +262,7 @@ export default function FoundersCardsSection() {
       const cards = parseFoundersCardsCsv(await file.text());
       const count = await foundersCardService.importRegistry(cards);
       setSuccess(`Imported ${Number(count).toLocaleString()} cards from the supplied registry.`);
+      notifySavedSuccessfully(`${Number(count).toLocaleString()} Founders Card serials were registered.`);
       await load();
     } catch (importError) {
       setError(importError.message || "Could not import the founders-card registry.");

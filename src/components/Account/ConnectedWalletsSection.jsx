@@ -9,6 +9,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../Auth/AuthContext";
 import { supabase, detectAvailableWallet, detectSolanaWallet, detectCardanoWallet, saveConnectedWallet } from "../../services/auth/paymentService";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
 const ECOSYSTEM_META = {
   EVM:     { label: "EVM",     icon: "🔗", color: "#a3e635", bg: "rgba(163,230,53,.08)",  border: "rgba(163,230,53,.2)"  },
@@ -142,6 +143,7 @@ export default function ConnectedWalletsSection() {
         .eq("id", walletId);
       if (error) throw new Error(error.message);
       setWallets(prev => prev.filter(w => w.id !== walletId));
+      notifySavedSuccessfully("The connected wallet has been removed.");
     } catch (e) {
       setErr(e?.message ?? "Failed to remove wallet.");
     }
@@ -160,6 +162,7 @@ export default function ConnectedWalletsSection() {
       }
       if (!address) { setErr("No account returned from wallet."); return; }
       await saveConnectedWallet(userId, "EVM", address, w.label);
+      notifySavedSuccessfully("Your EVM wallet is linked.");
       await load();
     } catch (e) {
       setErr(e?.code === 4001 ? "Connection rejected in wallet." : e?.message ?? "Failed to connect EVM wallet.");
@@ -177,6 +180,7 @@ export default function ConnectedWalletsSection() {
       const address = detected.obj.publicKey?.toString();
       if (!address) { setErr("Could not get Solana address."); return; }
       await saveConnectedWallet(userId, "SOLANA", address, detected.label);
+      notifySavedSuccessfully("Your Solana wallet is linked.");
       await load();
     } catch (e) {
       setErr(e?.code === 4001 ? "Connection rejected in wallet." : e?.message ?? "Failed to connect Solana wallet.");
@@ -196,6 +200,7 @@ export default function ConnectedWalletsSection() {
       const address = addrs?.[0];
       if (!address) { setErr("No address returned from Cardano wallet."); return; }
       await saveConnectedWallet(userId, "CARDANO", address, detected.label);
+      notifySavedSuccessfully("Your Cardano wallet is linked.");
       await load();
     } catch (e) {
       setErr(e?.code === 2 ? "Connection rejected in wallet." : e?.message ?? "Failed to connect Cardano wallet.");

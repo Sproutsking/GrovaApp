@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Bell, Check } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
 const NotificationSettingsModal = ({ user, onClose, currentUser }) => {
   const [settings, setSettings] = useState({
@@ -90,6 +91,7 @@ const NotificationSettingsModal = ({ user, onClose, currentUser }) => {
       if (error) throw error;
 
       setSaveStatus("success");
+      notifySavedSuccessfully("Notification preferences have been saved.");
       setTimeout(() => onClose(), 1000);
     } catch (error) {
       console.error("Failed to save notification settings:", error);

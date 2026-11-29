@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Bot, Check, ExternalLink, Plus, RefreshCw, Send, Trash2, X } from "lucide-react";
 import communityBotService from "../../../services/community/communityBotService";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const BOT_META = {
   discord: { label: "Discord bot", help: "Send Xeevia posts to selected Discord channels.", color: "#5865f2", destination: "Channel", env: "REACT_APP_DISCORD_BOT_CLIENT_ID" },
@@ -57,6 +58,7 @@ export default function BotsDashboard({ communityId, userId, channels = [], canM
         setNotice(`Add ${meta.env} to the frontend environment before opening the ${meta.label} installer.`);
       }
       await refresh();
+      notifySavedSuccessfully(`${meta.label} setup has been saved.`);
     } catch (connectError) { setError(connectError.message || "Could not start bot setup."); }
     finally { setBusy(false); }
   };
@@ -76,6 +78,7 @@ export default function BotsDashboard({ communityId, userId, channels = [], canM
       setForm({ externalId: "", parentExternalId: "", displayName: "" });
       await refresh();
       setNotice(`${meta.destination} added. It is ready to receive selected posts.`);
+      notifySavedSuccessfully(`${meta.destination} has been added.`);
     } catch (saveError) { setError(saveError.message || "Could not save destination."); }
     finally { setBusy(false); }
   };
@@ -105,6 +108,7 @@ export default function BotsDashboard({ communityId, userId, channels = [], canM
       await communityBotService.saveDestination({ communityId, integrationId: integration.id, provider: "discord", externalId: selectedChannel.id, parentExternalId: selectedGuild.id, displayName: `${selectedGuild.name} / #${selectedChannel.name}`, destinationType: "channel" });
       await refresh();
       setNotice("Discord channel connected. It is ready to receive selected posts.");
+      notifySavedSuccessfully("The Discord channel has been connected.");
     } catch (saveError) { setError(saveError.message || "Could not save Discord channel."); }
     finally { setBusy(false); }
   };
@@ -121,12 +125,20 @@ export default function BotsDashboard({ communityId, userId, channels = [], canM
   };
 
   const toggle = async (destination) => {
-    try { await communityBotService.toggleDestination(destination.id, !destination.enabled); await refresh(); }
+    try {
+      await communityBotService.toggleDestination(destination.id, !destination.enabled);
+      await refresh();
+      notifySavedSuccessfully(`The ${meta.destination.toLowerCase()} has been ${destination.enabled ? "paused" : "enabled"}.`);
+    }
     catch (toggleError) { setError(toggleError.message || "Could not update destination."); }
   };
 
   const remove = async (destination) => {
-    try { await communityBotService.removeDestination(destination.id); await refresh(); }
+    try {
+      await communityBotService.removeDestination(destination.id);
+      await refresh();
+      notifySavedSuccessfully(`The ${meta.destination.toLowerCase()} has been removed.`);
+    }
     catch (removeError) { setError(removeError.message || "Could not remove destination."); }
   };
 
@@ -153,6 +165,7 @@ export default function BotsDashboard({ communityId, userId, channels = [], canM
         : destination.provider === "telegram"
           ? `Telegram inbound webhook connected to #${channelName || "the selected channel"}.`
           : `Inbound route saved to #${channelName || "the selected channel"}. Deploy and run the Discord bridge worker to receive messages.`);
+      notifySavedSuccessfully("The inbound bot route has been saved.");
     } catch (routeError) {
       setError(routeError.message || "Could not save this inbound route.");
     } finally {

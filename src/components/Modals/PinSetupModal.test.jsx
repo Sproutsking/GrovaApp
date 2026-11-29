@@ -74,4 +74,30 @@ describe("PinSetupModal authenticator step-up", () => {
       });
     });
   });
+
+  it("requires authenticator setup before allowing a new PIN", async () => {
+    const query = {
+      select: jest.fn(),
+      eq: jest.fn(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: { enabled: false }, error: null }),
+    };
+    query.select.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    supabase.from.mockReturnValue(query);
+
+    render(
+      <PinSetupModal
+        userId="user-1"
+        hasPin={false}
+        onClose={jest.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "6 Standard" }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue with 6-digit PIN/ }));
+
+    expect(await screen.findByText("Set up an authenticator app first. Your PIN flow will remain here while you do.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Set up authenticator/ })).toBeInTheDocument();
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
 });

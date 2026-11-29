@@ -85,6 +85,7 @@ import { CONNECTOR_DEFINITIONS } from "../../services/connectors/connectorRegist
 import { useAccountLinking } from "../../contexts/AccountLinkingContext";
 import walletIdentityService from "../../services/identity/walletIdentityService";
 import { getDetectedWallets } from "../../services/wallet/walletDiscovery";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
 // ── Real brand icon per platform key ──────────────────────────────────────────
 // Keyed to match CONNECTOR_DEFINITIONS keys. Add new entries here as new
@@ -517,7 +518,7 @@ const IdentitySection = ({ userId }) => {
           : "",
       });
       if (result?.cancelled) return;
-      showToast("success", `${PLATFORMS[platform]?.name || platform} connection updated.`);
+      notifySavedSuccessfully(`${PLATFORMS[platform]?.name || platform} connection updated.`);
       await load();
       window.dispatchEvent(new Event("xeevia:connections-changed"));
     } catch (err) {
@@ -542,7 +543,7 @@ const IdentitySection = ({ userId }) => {
     setBusy(platform);
     try {
       await socialConnectService.unlinkPlatform(userId, platform);
-      showToast("success", `${meta?.name} disconnected.`);
+      notifySavedSuccessfully(`${meta?.name} disconnected.`);
       await load();
       window.dispatchEvent(new Event("xeevia:connections-changed"));
     } catch (err) {
@@ -563,7 +564,7 @@ const IdentitySection = ({ userId }) => {
     setWalletPickerOpen(false);
     try {
       await walletIdentityService.link(wallet.chain, wallet.provider, wallet.name);
-      showToast("success", `${wallet.name} verified and linked to this Xeevia account.`);
+      notifySavedSuccessfully(`${wallet.name} wallet linked to this account.`);
       await load();
       window.dispatchEvent(new Event("xeevia:connections-changed"));
     } catch (err) {
@@ -581,7 +582,7 @@ const IdentitySection = ({ userId }) => {
     setBusy(wallet.id);
     try {
       await walletIdentityService.unlink(userId, wallet.id);
-      showToast("success", "Wallet identity unlinked.");
+      notifySavedSuccessfully("Wallet identity unlinked.");
       await load();
       window.dispatchEvent(new Event("xeevia:connections-changed"));
     } catch (err) {

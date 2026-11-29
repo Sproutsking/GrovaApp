@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Crown, RefreshCw, Save, Search } from "lucide-react";
 import { C } from "../AdminUI.jsx";
 import { supabase } from "../../../services/config/supabase";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const PAGE_SIZE = 50;
 const PLAN_LABELS = {
@@ -105,6 +106,7 @@ export default function CommunityPremiumSection() {
       });
       if (saveError) throw saveError;
       setSuccess("Community Premium settings saved.");
+      notifySavedSuccessfully("Community Premium settings are up to date.");
       await load();
     } catch (saveFailure) {
       setError(saveFailure.message || "Could not save Community Premium settings.");
@@ -128,6 +130,7 @@ export default function CommunityPremiumSection() {
       });
       if (saveError) throw saveError;
       setSuccess(`Access updated for ${community.name}.`);
+      notifySavedSuccessfully(`${community.name} access settings are updated.`);
       await load();
     } catch (saveFailure) {
       setError(saveFailure.message || "Could not update this community's access.");

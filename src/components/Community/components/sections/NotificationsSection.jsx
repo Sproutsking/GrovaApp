@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { notifySavedSuccessfully } from '../../../../contexts/ToastContext';
 import {
   Bell, BellOff, Volume2, VolumeX, Smartphone,
   Mail, MessageSquare, Users, Crown, Pin, Zap, Check, X,
@@ -50,7 +51,7 @@ const NotificationsSection = ({
   const handleSave = async () => {
     try {
       await onUpdateNotifications(notifSettings);
-      alert('Notification settings saved!');
+      notifySavedSuccessfully("Community notification settings have been saved.");
     } catch (error) {
       console.error('Failed to save settings:', error);
       alert('Failed to save notification settings');

@@ -23,6 +23,7 @@ import {
   fetchPaywallConfig,
   updatePaywallConfig,
 } from "../../../services/auth/paywallDataService";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 // ── APP URL ───────────────────────────────────────────────────────────────────
 const APP_URL =
@@ -1265,6 +1266,7 @@ function PublicEntryCard({ config, onConfigUpdate }) {
       await updatePaywallConfig(updatePayload);
       onConfigUpdate?.(updatePayload);
       setSaveState("saved");
+      notifySavedSuccessfully("Paywall and entry pricing settings are saved.");
       setTimeout(() => setSaveState("idle"), 2000);
     } catch (e) {
       console.error("[PublicEntryCard] save error:", e?.message);
@@ -1942,6 +1944,7 @@ function InviteCard({ invite, ngnRate = 1580, onOptimisticUpdate, onDelete }) {
       if (error) throw error;
       onOptimisticUpdate?.({ ...invite, ...payload, metadata: newMeta });
       setSaveState("saved");
+      notifySavedSuccessfully("Invite pricing and usage settings are saved.");
       setTimeout(() => setSaveState("idle"), 2000);
     } catch (e) {
       console.error("[InviteCard] save error:", e?.message);
@@ -1961,6 +1964,7 @@ function InviteCard({ invite, ngnRate = 1580, onOptimisticUpdate, onDelete }) {
       if (error) throw error;
       onOptimisticUpdate?.({ ...invite, status: newStatus });
       setSaveState("saved");
+      notifySavedSuccessfully("Invite availability has been updated.");
       setTimeout(() => setSaveState("idle"), 1500);
     } catch {
       setSaveState("error");

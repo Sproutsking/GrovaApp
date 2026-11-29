@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { X, Lock, MessageSquare, Eye, Smile, Paperclip, AtSign, Shield, Search, Check, RotateCcw } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
 import { groupVerificationRoles } from "../verification/verificationConfig";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const PERMISSIONS = [
   { key: "viewChannel",      icon: Eye,          label: "View Channel",       desc: "See this channel in the list and read messages" },
@@ -136,7 +137,8 @@ const ChannelPermissionsModal = ({ channel, category, communityId, roles, onClos
         if (deleteError) throw deleteError;
       }
 
-      if (onSave) onSave();
+      if (onSave) await onSave();
+      notifySavedSuccessfully(`${isCategory ? "Category" : "Channel"} permissions have been saved.`);
       onClose();
     } catch (err) {
       console.error("Save overrides error:", err);

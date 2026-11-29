@@ -30,6 +30,7 @@ import liquidityService, {
 } from "../../../services/economy/liquidityService";
 import { supabase } from "../../../services/config/supabase";
 import TreasuryWalletPanel from "./TreasuryWalletPanel.jsx";
+import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmtEP = (n) =>
@@ -516,6 +517,7 @@ export default function LiquiditySection({ adminData }) {
         },
       );
       showToast("✓ Config saved");
+      notifySavedSuccessfully("Liquidity configuration has been saved.");
       await load();
     } catch (e) {
       showToast(e.message, false);

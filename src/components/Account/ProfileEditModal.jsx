@@ -5,6 +5,7 @@ import { supabase } from '../../services/config/supabase';
 import uploadService from '../../services/upload/uploadService';
 import profileService from '../../services/account/profileService';
 import { formatProfileTag, normalizeProfileTags, PROFILE_TAG_OPTIONS } from '../../services/account/profileTags';
+import { notifySavedSuccessfully } from '../../contexts/ToastContext';
 
 const HEADER_H     = 56;
 const BOTTOM_H_MOB = 58;
@@ -176,6 +177,7 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
       const updated = await profileService.updateProfile(userId, updateData);
 
       setSaved(true);
+      notifySavedSuccessfully("Your profile changes have been saved.");
       const updatedProfile = {
         fullName: updated.full_name || formData.fullName,
         username: updated.username || formData.username,

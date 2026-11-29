@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "../../../../services/config/supabase";
+import { notifySavedSuccessfully } from "../../../../contexts/ToastContext";
 import EmojiPanel from "../EmojiPanel";
 import ChannelButton, { CHANNEL_BUTTON_STYLES, CHANNEL_DIVIDER_STYLES } from "../../utils/channelStyles";
 import CategoryGroup, { CATEGORY_FOLDER_STYLES } from "../../utils/CategoryGroup";
@@ -243,6 +244,7 @@ const CommunitySettingsSection = ({ community, userId, channels = [], onUpdate, 
       };
       await onUpdate(payload);
       setSaved(true);
+      notifySavedSuccessfully("Community settings have been saved.");
       setTimeout(() => setSaved(false), 2000);
     } catch (error) {
       console.error("Error saving settings:", error);

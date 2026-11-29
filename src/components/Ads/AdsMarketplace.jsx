@@ -7,6 +7,7 @@ import {
 import adCampaignService from "../../services/ads/adCampaignService";
 import { calculateCampaignEconomics } from "../../services/ads/adCampaignEconomics";
 import uploadService from "../../services/upload/uploadService";
+import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
 const TOPICS = [
   "art", "business", "community", "design", "education", "entertainment",
@@ -150,6 +151,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
     try {
       await adCampaignService.saveCreatorPreferences(preferences.enabled, preferences.topics);
       setNotice("Creator preferences saved. Matching opportunities will appear here.");
+      notifySavedSuccessfully("Your creator opportunity preferences are saved.");
     } catch (saveError) {
       setError(saveError?.message || "Creator preferences could not be saved.");
     } finally {
