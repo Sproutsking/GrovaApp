@@ -574,13 +574,14 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
           : "Assets";
 
   return (
-    <main className={`fc-page${screen !== "collection" ? " fc-page-mobile-fullscreen" : ""}${screen === "market-tier" ? " fc-market-tier-page" : ""}`}>
+    <main className={`fc-page fc-page-mobile-fullscreen${screen === "market-tier" ? " fc-market-tier-page" : ""}`}>
       <style>{`
         .fc-page{box-sizing:border-box;display:flex;min-height:100%;height:100%;flex-direction:column;overflow-y:auto;padding:clamp(10px,1.5vw,16px);padding-bottom:calc(clamp(10px,1.5vw,16px) + env(safe-area-inset-bottom, 0px));background:radial-gradient(ellipse at 92% 0%,rgba(198,255,0,.09),transparent 36%),#07080a;color:#f5f7f1;container-type:inline-size}
         .fc-market-tier-page{min-height:0;overflow:hidden}
         .fc-market-tier-panel{display:flex;flex:1;min-height:0;flex-direction:column}
         .fc-market-tier-page .fc-supply-gallery{display:flex;flex:1;min-height:0;flex-direction:column}
         .fc-market-tier-page .fc-supply-grid{flex:1;min-height:0;max-height:none}
+        .fc-market-tier-page .fc-buy-open{flex:0 0 auto;min-height:42px}
         .fc-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;min-width:0}
         .fc-back{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.055);color:#f0f3ed;font:inherit;font-weight:750;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
         .fc-back:hover:not(:disabled){border-color:rgba(255,255,255,.38);background:rgba(255,255,255,.1);color:#fff}.fc-back:focus-visible,.fc-action:focus-visible,.fc-tier-card:focus-visible,.fc-payment-option:focus-visible{outline:2px solid #d5ff60;outline-offset:2px}
@@ -654,7 +655,7 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         @keyframes fc-pulse{50%{opacity:.45}}@container (max-width:680px){.fc-top{flex-wrap:wrap}.fc-head-copy{flex:1 1 160px}.fc-top>.fc-action{margin-left:auto}.fc-supply-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:36vh}.fc-market-tier-page .fc-supply-grid{max-height:none}.fc-market-hero{align-items:flex-start}.fc-transfer-form{grid-template-columns:minmax(0,1fr)}}
         @media(max-width:520px){.fc-buy-backdrop{align-items:end;padding:10px}.fc-buy-dialog{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);border-radius:16px}.fc-buy-controls{padding:11px}}
         @media(max-width:520px){.fc-market-hero{flex-direction:column}.fc-market-stat{text-align:left}}
-        @media(max-width:768px){.fc-page-mobile-fullscreen{position:fixed;inset:0;z-index:10000;width:100%;height:100dvh;min-height:100dvh;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}.fc-market-tier-page.fc-page-mobile-fullscreen{overflow:hidden}.fc-page-mobile-fullscreen.fc-market-tier-page .fc-supply-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}}
+        @media(max-width:768px){.fc-page-mobile-fullscreen{position:fixed;top:var(--wv-top-offset,0px);right:0;bottom:var(--wv-bottom-offset,56px);left:0;z-index:10000;width:auto;height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}.fc-market-tier-page.fc-page-mobile-fullscreen{overflow:hidden}.fc-page-mobile-fullscreen.fc-market-tier-page .fc-supply-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}}
         @media(min-width:769px){.fc-market-tier-page .fc-preview{min-height:clamp(120px,16vh,210px)}}
         @media(max-width:380px){.fc-page{padding-left:9px;padding-right:9px}.fc-panel{padding:10px}.fc-payment-methods{gap:6px}.fc-payment-option{padding:8px;min-height:88px}.fc-payment-eyebrow{font-size:7px}}
       `}</style>

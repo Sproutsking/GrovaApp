@@ -63,6 +63,13 @@ describe("FoundersCardsTab supply gallery", () => {
     });
   });
 
+  it("uses the available mobile wallet area for the collection screen too", async () => {
+    render(<FoundersCardsTab setActiveTab={jest.fn()} />);
+
+    expect(await screen.findByText("Balances")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveClass("fc-page-mobile-fullscreen");
+  });
+
   it("sorts registered serials and paginates instead of rendering the whole supply", async () => {
     render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));

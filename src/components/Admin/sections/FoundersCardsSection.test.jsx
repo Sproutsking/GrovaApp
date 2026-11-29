@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import FoundersCardsSection from "./FoundersCardsSection";
 import { foundersCardService } from "../../../services/foundersCardService";
@@ -49,9 +49,13 @@ describe("FoundersCardsSection tier controls", () => {
 
     render(<FoundersCardsSection />);
     const salesSwitch = await screen.findByRole("switch", { name: "Enable Silver sales" });
+    expect(salesSwitch).toHaveAttribute("aria-checked", "false");
+    expect(screen.getAllByText("OFF · Sales paused")).toHaveLength(4);
+    expect(screen.getByRole("switch", { name: "Allow Silver internal transfers" })).toHaveAttribute("aria-checked", "false");
     fireEvent.click(salesSwitch);
 
     expect(salesSwitch).toBeChecked();
+    expect(screen.getByText("ON · Sales enabled")).toBeInTheDocument();
     await waitFor(() => {
       expect(foundersCardService.updateTier).toHaveBeenCalledWith(
         "Silver",
@@ -77,6 +81,31 @@ describe("FoundersCardsSection tier controls", () => {
       );
     });
     expect(await screen.findByRole("status")).toHaveTextContent("Silver settings saved.");
+  });
+
+  it("previews full-supply and available-inventory revenue using unsaved USD prices", async () => {
+    render(<FoundersCardsSection />);
+    const revenue = await screen.findByRole("region", { name: "Revenue potential (USD)" });
+
+    expect(within(revenue).getByLabelText("Full-supply potential total")).toHaveTextContent("$30,800.00");
+    expect(within(revenue).getByLabelText("Available-inventory potential total")).toHaveTextContent("$30,800.00");
+
+    const priceInput = (await screen.findAllByLabelText("Price (USD)", { selector: "input" }))[0];
+    fireEvent.change(priceInput, { target: { value: "18.5" } });
+
+    expect(within(revenue).getByLabelText("Full-supply potential total")).toHaveTextContent("$36,650.00");
+    expect(within(revenue).getByLabelText("Available-inventory potential total")).toHaveTextContent("$36,650.00");
+    expect(foundersCardService.updateTier).not.toHaveBeenCalled();
+  });
+
+  it("excludes tiers until their USD price is confirmed", async () => {
+    foundersCardService.getAdminConfig.mockResolvedValue(createConfig({ currency: null }));
+    render(<FoundersCardsSection />);
+
+    const revenue = await screen.findByRole("region", { name: "Revenue potential (USD)" });
+    expect(within(revenue).getByLabelText("Full-supply potential total")).toHaveTextContent("$0.00");
+    expect(within(revenue).getByText("All configured tiers · 0 of 4 priced")).toBeInTheDocument();
+    expect(within(revenue).getAllByText("Confirm a USD price to include this tier.")).toHaveLength(4);
   });
 
   it("does not allow sales before saved currency confirmation", async () => {

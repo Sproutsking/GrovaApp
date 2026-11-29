@@ -7,11 +7,51 @@ const TIER_ORDER = ["Silver", "Gold", "Diamond", "VIP"];
 
 function SectionCard({ title, description, children }) {
   return (
-    <section style={{ padding: 18, background: C.bg2, border: `1px solid ${C.border}`, borderRadius: 14 }}>
+    <section aria-label={title} style={{ padding: 18, background: C.bg2, border: `1px solid ${C.border}`, borderRadius: 14 }}>
       <h2 style={{ margin: 0, color: C.text, fontSize: 16 }}>{title}</h2>
       {description && <p style={{ margin: "5px 0 16px", color: C.muted, fontSize: 12, lineHeight: 1.5 }}>{description}</p>}
       {children}
     </section>
+  );
+}
+
+function ToggleSwitch({ label, checked, disabled = false, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      style={{
+        position: "relative",
+        width: 44,
+        height: 24,
+        flex: "0 0 44px",
+        padding: 2,
+        border: `1px solid ${checked ? C.accent : C.border2}`,
+        borderRadius: 20,
+        background: checked ? `${C.accent}55` : C.bg3,
+        opacity: disabled ? 0.55 : 1,
+        cursor: disabled ? "not-allowed" : "pointer",
+        transition: "background .18s, border-color .18s",
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: 2,
+          left: checked ? 22 : 2,
+          width: 18,
+          height: 18,
+          borderRadius: "50%",
+          background: checked ? C.accent : C.muted,
+          transition: "left .18s, background .18s",
+        }}
+      />
+    </button>
   );
 }
 
@@ -34,6 +74,47 @@ function createDraft(tier) {
     sale_enabled: Boolean(tier.sale_enabled),
     transfers_enabled: Boolean(tier.transfers_enabled),
   };
+}
+
+export function calculatePotentialRevenue(tiers, drafts = {}) {
+  const revenueTiers = (Array.isArray(tiers) ? tiers : []).map((tier) => {
+    const draft = drafts[tier.tier];
+    const price = Number(draft ? draft.list_price : tier.list_price);
+    const currency = draft ? draft.price_currency : tier.price_currency;
+    const priceCents = Math.round(price * 100);
+    const supply = Number(tier.supply);
+    const available = Number(tier.available);
+    const configured = currency === "USD" && Number.isFinite(priceCents) && priceCents > 0 && priceCents <= 1_000_000_000;
+    const validSupply = Number.isFinite(supply) && supply > 0;
+    const validAvailable = Number.isFinite(available) && available >= 0;
+    const unitPrice = configured ? priceCents / 100 : 0;
+
+    return {
+      tier: tier.tier,
+      configured,
+      price: unitPrice,
+      supply: validSupply ? supply : 0,
+      available: validAvailable ? available : 0,
+      fullSupplyPotential: configured && validSupply ? unitPrice * supply : 0,
+      availablePotential: configured && validAvailable ? unitPrice * available : 0,
+    };
+  });
+
+  return {
+    tiers: revenueTiers,
+    fullSupplyTotal: revenueTiers.reduce((total, tier) => total + tier.fullSupplyPotential, 0),
+    availableTotal: revenueTiers.reduce((total, tier) => total + tier.availablePotential, 0),
+    configuredTierCount: revenueTiers.filter((tier) => tier.configured).length,
+  };
+}
+
+function formatUsd(amount) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
 }
 
 export default function FoundersCardsSection() {
@@ -192,6 +273,8 @@ export default function FoundersCardsSection() {
   const registryCount = Number(config?.registry_count || 0);
   const registryReady = registryCount === 1400;
   const latePayments = Array.isArray(config?.late_payments) ? config.late_payments : [];
+  const potentialRevenue = calculatePotentialRevenue(config?.tiers, drafts);
+  const maximumTierPotential = Math.max(1, ...potentialRevenue.tiers.map((tier) => tier.fullSupplyPotential));
   const fieldLabel = { display: "grid", gap: 6, color: C.text2, fontSize: 12, fontWeight: 700 };
   const buttonStyle = (primary = false) => ({
     display: "inline-flex",
@@ -314,6 +397,57 @@ export default function FoundersCardsSection() {
       </SectionCard>
 
       <SectionCard
+        title="Revenue potential (USD)"
+        description="Estimates use the selected prices, including unsaved edits. Full-supply potential assumes every fixed-supply card sells once at list price; available-inventory potential uses only currently available cards. These are gross estimates, not collected revenue, and include only tiers with a confirmed USD price."
+      >
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10, marginBottom: 14 }}>
+          <div style={{ padding: 14, border: `1px solid ${C.accent}25`, borderRadius: 10, background: `${C.accent}08` }}>
+            <div style={{ color: C.muted, fontSize: 11, fontWeight: 700 }}>Full-supply potential</div>
+            <strong aria-label="Full-supply potential total" style={{ display: "block", marginTop: 6, color: C.accent, fontSize: 22 }}>{formatUsd(potentialRevenue.fullSupplyTotal)}</strong>
+            <div style={{ marginTop: 4, color: C.muted, fontSize: 10 }}>All configured tiers · {potentialRevenue.configuredTierCount} of {potentialRevenue.tiers.length} priced</div>
+          </div>
+          <div style={{ padding: 14, border: `1px solid ${C.info}25`, borderRadius: 10, background: `${C.info}08` }}>
+            <div style={{ color: C.muted, fontSize: 11, fontWeight: 700 }}>Available-inventory potential</div>
+            <strong aria-label="Available-inventory potential total" style={{ display: "block", marginTop: 6, color: C.info, fontSize: 22 }}>{formatUsd(potentialRevenue.availableTotal)}</strong>
+            <div style={{ marginTop: 4, color: C.muted, fontSize: 10 }}>Currently available cards only</div>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+          {potentialRevenue.tiers.map((tier) => {
+            const tierConfig = config?.tiers?.find((item) => item.tier === tier.tier);
+            const salesEnabled = Boolean(drafts[tier.tier]?.sale_enabled);
+            return (
+              <article key={tier.tier} aria-label={`${tier.tier} revenue estimate`} style={{ minWidth: 0, padding: 13, border: `1px solid ${C.border2}`, borderRadius: 10, background: C.bg }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                  <strong style={{ color: C.text, fontSize: 13 }}>{tier.tier}</strong>
+                  <span style={{ color: salesEnabled ? C.accent : C.muted, fontSize: 10, fontWeight: 750 }}>{salesEnabled ? "Sales on" : "Sales off"}</span>
+                </div>
+                {tier.configured ? (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 10, color: C.muted, fontSize: 10 }}>
+                      <span>Full supply · {tier.supply.toLocaleString()} cards</span>
+                      <strong style={{ color: C.text2 }}>{formatUsd(tier.fullSupplyPotential)}</strong>
+                    </div>
+                    <div role="meter" aria-label={`${tier.tier} full-supply potential`} aria-valuemin={0} aria-valuemax={maximumTierPotential} aria-valuenow={tier.fullSupplyPotential} style={{ height: 6, marginTop: 6, overflow: "hidden", borderRadius: 8, background: `${C.accent}18` }}>
+                      <div style={{ width: `${(tier.fullSupplyPotential / maximumTierPotential) * 100}%`, height: "100%", borderRadius: "inherit", background: C.accent }} />
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 9, color: C.muted, fontSize: 10 }}>
+                      <span>Available · {tier.available.toLocaleString()} cards</span>
+                      <strong style={{ color: C.info }}>{formatUsd(tier.availablePotential)}</strong>
+                    </div>
+                  </>
+                ) : (
+                  <p style={{ margin: "10px 0 0", color: C.warn, fontSize: 11 }}>Confirm a USD price to include this tier.</p>
+                )}
+                {tierConfig && <div style={{ marginTop: 7, color: C.muted, fontSize: 10 }}>Price: {tier.configured ? formatUsd(tier.price) : "not confirmed"}</div>}
+              </article>
+            );
+          })}
+        </div>
+      </SectionCard>
+
+      <SectionCard
         title="Tier controls"
         description="Prices use USD as the settlement base: Paystack converts to NGN at checkout, while crypto payments use verified USD stablecoins. The CSV prices have no currency, so sales start off until you explicitly confirm each tier's denomination."
       >
@@ -342,22 +476,38 @@ export default function FoundersCardsSection() {
                 <label style={fieldLabel}>Maximum cards per user
                   <input style={inputStyle} type="number" min="1" max="50" step="1" required disabled={savingTier !== null} value={draft.max_per_user} onChange={(event) => updateDraft(tierName, "max_per_user", event.target.value)} />
                 </label>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, color: C.text2, fontSize: 12, fontWeight: 700 }}>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    aria-label={`Enable ${tierName} sales`}
-                    checked={draft.sale_enabled}
-                    disabled={savingTier !== null || (!canEnableSales && !draft.sale_enabled)}
-                    onChange={(event) => toggleTierSales(tierName, event.target.checked)}
-                    style={{ accentColor: C.accent }}
-                  />
-                  {draft.sale_enabled ? "Sales on" : "Sales off"}{canEnableSales ? "" : " · requires registry and saved USD price"}
-                </label>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, color: C.text2, fontSize: 12, fontWeight: 700 }}>
-                  <input type="checkbox" checked={draft.transfers_enabled} disabled={savingTier !== null} onChange={(event) => updateDraft(tierName, "transfers_enabled", event.target.checked)} style={{ accentColor: C.accent }} />
-                  Allow internal Xeevia transfers
-                </label>
+                <div style={{ display: "grid", gap: 9, padding: 10, border: `1px solid ${C.border2}`, borderRadius: 9, background: C.bg2 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                    <div style={{ display: "grid", gap: 3 }}>
+                      <span style={{ color: C.text2, fontSize: 12, fontWeight: 750 }}>Card sales</span>
+                      <span style={{ color: draft.sale_enabled ? C.accent : C.muted, fontSize: 11, fontWeight: 800 }}>{draft.sale_enabled ? "ON · Sales enabled" : "OFF · Sales paused"}</span>
+                    </div>
+                    <ToggleSwitch
+                      label={`Enable ${tierName} sales`}
+                      checked={draft.sale_enabled}
+                      disabled={savingTier !== null || (!canEnableSales && !draft.sale_enabled)}
+                      onChange={(enabled) => toggleTierSales(tierName, enabled)}
+                    />
+                  </div>
+                  {!canEnableSales && !draft.sale_enabled && (
+                    <span style={{ color: C.warn, fontSize: 10, lineHeight: 1.4 }}>
+                      Enable requires the complete registry and a saved USD price.
+                    </span>
+                  )}
+                  <div style={{ height: 1, background: C.border }} />
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                    <div style={{ display: "grid", gap: 3 }}>
+                      <span style={{ color: C.text2, fontSize: 12, fontWeight: 750 }}>Internal transfers</span>
+                      <span style={{ color: draft.transfers_enabled ? C.accent : C.muted, fontSize: 11, fontWeight: 800 }}>{draft.transfers_enabled ? "ON · Transfers allowed" : "OFF · Transfers blocked"}</span>
+                    </div>
+                    <ToggleSwitch
+                      label={`Allow ${tierName} internal transfers`}
+                      checked={draft.transfers_enabled}
+                      disabled={savingTier !== null}
+                      onChange={(enabled) => updateDraft(tierName, "transfers_enabled", enabled)}
+                    />
+                  </div>
+                </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, color: C.muted, fontSize: 11 }}>
                   <ShieldCheck size={13} />Transfers change Xeevia ownership only, not blockchain ownership.
                 </div>

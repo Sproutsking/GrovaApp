@@ -50,6 +50,8 @@ import SecurityCenterSection from "./sections/SecurityCenterSection.jsx";
 import PlatformModelsSection from "./sections/PlatformModelsSection.jsx";
 import CommunityPremiumSection from "./sections/CommunityPremiumSection.jsx";
 import FoundersCardsSection from "./sections/FoundersCardsSection.jsx";
+import DashboardMetricGroup from "./DashboardMetricGroup.jsx";
+import { DashboardMetricChart, DashboardViewToggle } from "./DashboardMetricGroup.jsx";
 
 // ─── Nav definition ────────────────────────────────────────────────────────
 const NAV_ITEMS = [
@@ -293,6 +295,8 @@ function DashboardOverview({
   const phraseA   = `${getGreeting()}, ${firstName}.`;
   const phraseB   = "Welcome to the Command Center.";
   const { displayed } = useTypewriter(phraseA, phraseB);
+  const [quickStatsView, setQuickStatsView] = useState("numbers");
+  const [economyView, setEconomyView] = useState("numbers");
 
   const QUICK_ACTIONS = [
     { label: "Review Cases",   icon: Headphones,  nav: "support",       color: C.accent    },
@@ -304,6 +308,19 @@ function DashboardOverview({
     { label: "Liquidity",      icon: Droplets,     nav: "liquidity",     color: "#38bdf8"   },
     { label: "Communities",    icon: Globe,        nav: "communities",   color: "#34d399"   },
     { label: "Transactions",   icon: CreditCard,   nav: "transactions",  color: "#a78bfa"   },
+  ];
+
+  const quickStats = [
+    { label: "Suspended", value: s.bannedUsers || 0, color: C.danger },
+    { label: "Active Invites", value: s.pendingInvites || 0, color: C.warn },
+    { label: "Content Pieces", value: s.totalContent || 0, color: C.info },
+  ].map((metric) => ({ ...metric, chartValue: metric.value, value: Number(metric.value).toLocaleString() }));
+
+  const economyMetrics = [
+    { label: "Circulating XEV", value: (s.totalXEVCirculating || 0).toLocaleString(), chartValue: s.totalXEVCirculating || 0, subValue: "Active wallet balances", color: "#fbbf24", topColor: "#fbbf24" },
+    { label: "Total XEV Minted", value: (s.totalXEVMinted || 0).toLocaleString(), chartValue: s.totalXEVMinted || 0, subValue: "All-time wallet credits", color: "#d4a017", topColor: "rgba(251,191,36,0.5)" },
+    { label: "EP in Circulation", value: (s.totalEPCirculation || 0).toLocaleString(), chartValue: s.totalEPCirculation || 0, subValue: s.activeUsers > 0 ? `~${Math.round((s.totalEPCirculation || 0) / s.activeUsers)} avg/user` : "—", color: C.accent, topColor: C.accent },
+    { label: "EP from Deposits", value: (s.epMintedOnDeposit || 0).toLocaleString(), chartValue: s.epMintedOnDeposit || 0, subValue: s.epMintedOnDeposit > 0 ? `≈$${((s.epMintedOnDeposit || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })} deposited` : "No deposits yet", color: "#34d399", topColor: "#34d399" },
   ];
 
   return (
@@ -319,43 +336,42 @@ function DashboardOverview({
         </p>
       </div>
 
-      {/* Key Metrics */}
-      <div style={{ display: "grid", gridTemplateColumns: dashboardCols, gap: 14, marginBottom: 24 }}>
-        <MetricCard icon={Users} label="Total Users"
-          value={(s.totalUsers || 0).toLocaleString()} subValue={`+${s.newUsersToday || 0} today`}
-          trend={s.newUsersWeek > 0 ? `+${s.newUsersWeek} this week` : undefined} trendPositive
-          color={C.accent} ring={{ value: s.activeUsers || 0, max: s.totalUsers || 1 }} />
-        <MetricCard icon={Activity} label="Active Users"
-          value={(s.activeUsers || 0).toLocaleString()} subValue="Total active accounts"
-          color={C.info} ring={{ value: s.activeUsers || 0, max: s.totalUsers || 1 }} />
-        <MetricCard icon={Globe} label="Total Communities"
-          value={(s.totalCommunities || 0).toLocaleString()} subValue="All communities live"
-          color="#34d399" />
-        <MetricCard icon={TrendingUp} label="Active Communities"
-          value={(s.activeCommunities || 0).toLocaleString()} subValue="Active in last 7d"
-          color="#a78bfa" />
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: dashboardCols, gap: 14, marginBottom: 24 }}>
-        <MetricCard icon={Users2} label="Community Members"
-          value={(s.totalCommunityMembers || 0).toLocaleString()} subValue="All joined members"
-          color="#f59e0b" />
-        <MetricCard icon={Users2} label="Active Members"
-          value={(s.activeCommunityMembers || 0).toLocaleString()} subValue="Active across communities"
-          color="#22d3ee" />
-        <MetricCard icon={DollarSign} label="Revenue"
-          value={`$${(s.totalRevenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-          subValue={`$${(s.revenueToday || 0).toFixed(2)} today`} color={C.success} />
-        <MetricCard icon={Headphones} label="Open Cases" value={openCases}
-          subValue={openCases > 10 ? "Needs attention" : openCases > 0 ? "In progress" : "All clear"}
-          color={openCases > 10 ? C.danger : openCases > 0 ? C.warn : C.success}
-          onClick={() => onNavigate("support")} />
-      </div>
+      <DashboardMetricGroup
+        title="Platform Activity"
+        metrics={[
+          { icon: Users, label: "Total Users", value: (s.totalUsers || 0).toLocaleString(), chartValue: s.totalUsers || 0, subValue: `+${s.newUsersToday || 0} today`, trend: s.newUsersWeek > 0 ? `+${s.newUsersWeek} this week` : undefined, trendPositive: true, color: C.accent, ring: { value: s.activeUsers || 0, max: s.totalUsers || 1 } },
+          { icon: Activity, label: "Active Users", value: (s.activeUsers || 0).toLocaleString(), chartValue: s.activeUsers || 0, subValue: "Total active accounts", color: C.info, ring: { value: s.activeUsers || 0, max: s.totalUsers || 1 } },
+          { icon: Globe, label: "Total Communities", value: (s.totalCommunities || 0).toLocaleString(), chartValue: s.totalCommunities || 0, subValue: "All communities live", color: "#34d399" },
+          { icon: TrendingUp, label: "Active Communities", value: (s.activeCommunities || 0).toLocaleString(), chartValue: s.activeCommunities || 0, subValue: "Active in last 7d", color: "#a78bfa" },
+        ]}
+        renderNumbers={(metrics) => (
+          <div style={{ display: "grid", gridTemplateColumns: dashboardCols, gap: 14 }}>
+            {metrics.map((metric) => <MetricCard key={metric.label} {...metric} />)}
+          </div>
+        )}
+      />
+      <DashboardMetricGroup
+        title="Community & Revenue"
+        metrics={[
+          { icon: Users2, label: "Community Members", value: (s.totalCommunityMembers || 0).toLocaleString(), chartValue: s.totalCommunityMembers || 0, subValue: "All joined members", color: "#f59e0b" },
+          { icon: Users2, label: "Active Members", value: (s.activeCommunityMembers || 0).toLocaleString(), chartValue: s.activeCommunityMembers || 0, subValue: "Active across communities", color: "#22d3ee" },
+          { icon: DollarSign, label: "Revenue", value: `$${(s.totalRevenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, chartValue: s.totalRevenue || 0, subValue: `$${(s.revenueToday || 0).toFixed(2)} today`, color: C.success },
+          { icon: Headphones, label: "Open Cases", value: openCases, chartValue: openCases, subValue: openCases > 10 ? "Needs attention" : openCases > 0 ? "In progress" : "All clear", color: openCases > 10 ? C.danger : openCases > 0 ? C.warn : C.success, onClick: () => onNavigate("support") },
+        ]}
+        renderNumbers={(metrics) => (
+          <div style={{ display: "grid", gridTemplateColumns: dashboardCols, gap: 14 }}>
+            {metrics.map((metric) => <MetricCard key={metric.label} {...metric} />)}
+          </div>
+        )}
+      />
 
       {/* Quick Actions + Online Team */}
       <div style={{ display: "grid", gridTemplateColumns: overviewPanelCols, gap: 16, marginBottom: 24 }}>
         <div style={{ background: C.bg2, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: C.text, marginBottom: 6 }}>Quick Actions</div>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 6 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>Quick Actions</div>
+            <DashboardViewToggle label="Quick Actions summary display" view={quickStatsView} onChange={setQuickStatsView} />
+          </div>
           <div style={{ fontSize: 12, color: C.muted, marginBottom: 14 }}>Jump to any section instantly</div>
           <div style={{ display: "grid", gridTemplateColumns: quickActionCols, gap: 10 }}>
             {QUICK_ACTIONS.map((qa) => (
@@ -369,18 +385,20 @@ function DashboardOverview({
             ))}
           </div>
 
-          <div style={{ display: "flex", gap: 16, marginTop: 20, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
-            {[
-              { label: "Suspended",      value: s.bannedUsers    || 0,                   color: C.danger },
-              { label: "Active Invites", value: s.pendingInvites || 0,                   color: C.warn   },
-              { label: "Content Pieces", value: (s.totalContent  || 0).toLocaleString(), color: C.info   },
-            ].map((st) => (
-              <div key={st.label} style={{ flex: 1, textAlign: "center" }}>
-                <div style={{ fontSize: 21, fontWeight: 800, color: st.color }}>{st.value}</div>
-                <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{st.label}</div>
-              </div>
-            ))}
-          </div>
+          {quickStatsView === "numbers" ? (
+            <div style={{ display: "flex", gap: 16, marginTop: 20, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+              {quickStats.map((metric) => (
+                <div key={metric.label} style={{ flex: 1, textAlign: "center" }}>
+                  <div style={{ fontSize: 21, fontWeight: 800, color: metric.color }}>{metric.value}</div>
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{metric.label}</div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: `1px solid ${C.border}` }}>
+              <DashboardMetricChart label="Quick Actions summary" metrics={quickStats} />
+            </div>
+          )}
         </div>
         <AdminOnlinePanel
           team={team}
@@ -392,31 +410,31 @@ function DashboardOverview({
 
       {/* Economy Metrics */}
       <div style={{ background: C.bg2, border: `1px solid ${C.border}`, borderRadius: 16, padding: 20, marginBottom: 24 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 18 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: C.text }}>Economy Metrics</div>
             <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>Live EP & XEV ecosystem health · base EP grant: 50 per paying user</div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 9px", borderRadius: 8, background: `${C.accent}08`, border: `1px solid ${C.accent}18` }}>
-            <div style={{ width: 5, height: 5, borderRadius: "50%", background: C.accent, animation: "adminMetricPulse 2s ease infinite" }} />
-            <span style={{ fontSize: 10, color: C.accent, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.5px" }}>Live</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 9, flexShrink: 0 }}>
+            <DashboardViewToggle label="Economy metrics display" view={economyView} onChange={setEconomyView} />
+            <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 9px", borderRadius: 8, background: `${C.accent}08`, border: `1px solid ${C.accent}18` }}>
+              <div style={{ width: 5, height: 5, borderRadius: "50%", background: C.accent, animation: "adminMetricPulse 2s ease infinite" }} />
+              <span style={{ fontSize: 10, color: C.accent, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.5px" }}>Live</span>
+            </div>
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: economyCols, gap: 12 }}>
-          {[
-            { label: "Circulating XEV", value: (s.totalXEVCirculating || 0).toLocaleString(), sub: "Active wallet balances", color: "#fbbf24", topColor: "#fbbf24" },
-            { label: "Total XEV Minted", value: (s.totalXEVMinted || 0).toLocaleString(), sub: "All-time wallet credits", color: "#d4a017", topColor: "rgba(251,191,36,0.5)" },
-            { label: "EP in Circulation", value: (s.totalEPCirculation || 0).toLocaleString(), sub: s.activeUsers > 0 ? `~${Math.round((s.totalEPCirculation || 0) / s.activeUsers)} avg/user` : "—", color: C.accent, topColor: C.accent },
-            { label: "EP from Deposits", value: (s.epMintedOnDeposit || 0).toLocaleString(), sub: s.epMintedOnDeposit > 0 ? `≈$${((s.epMintedOnDeposit || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })} deposited` : "No deposits yet", color: "#34d399", topColor: "#34d399" },
-          ].map((m) => (
-            <div key={m.label} style={{ padding: "16px 14px", background: `${m.color}04`, border: `1px solid ${m.color}15`, borderRadius: 14, borderTop: `3px solid ${m.topColor}` }}>
-              <div style={{ fontSize: 10, fontWeight: 800, color: m.color, textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 8, opacity: 0.75 }}>{m.label}</div>
-              <div style={{ fontSize: 23, fontWeight: 900, color: m.color, letterSpacing: -1, marginBottom: 4 }}>{m.value}</div>
-              <div style={{ fontSize: 11, color: C.muted }}>{m.sub}</div>
-            </div>
-          ))}
-        </div>
+        {economyView === "numbers" ? (
+          <div style={{ display: "grid", gridTemplateColumns: economyCols, gap: 12 }}>
+            {economyMetrics.map((metric) => (
+              <div key={metric.label} style={{ padding: "16px 14px", background: `${metric.color}04`, border: `1px solid ${metric.color}15`, borderRadius: 14, borderTop: `3px solid ${metric.topColor}` }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: metric.color, textTransform: "uppercase", letterSpacing: "0.8px", marginBottom: 8, opacity: 0.75 }}>{metric.label}</div>
+                <div style={{ fontSize: 23, fontWeight: 900, color: metric.color, letterSpacing: -1, marginBottom: 4 }}>{metric.value}</div>
+                <div style={{ fontSize: 11, color: C.muted }}>{metric.subValue}</div>
+              </div>
+            ))}
+          </div>
+        ) : <DashboardMetricChart label="Economy metrics" metrics={economyMetrics} />}
 
         <div style={{ marginTop: 14, padding: "11px 14px", background: "rgba(132,204,22,0.04)", border: "1px solid rgba(132,204,22,0.1)", borderRadius: 11, display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ fontSize: 11, color: C.muted, flex: 1 }}>
