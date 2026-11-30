@@ -456,11 +456,11 @@ const HomeView = ({
   }, []); // eslint-disable-line
 
   useEffect(() => {
-    if (!showSkeleton && statusStripReady && !hasNotifiedInitialHomeReady.current) {
+    if (!showSkeleton && (currentTab !== "feed" || statusStripReady) && !hasNotifiedInitialHomeReady.current) {
       hasNotifiedInitialHomeReady.current = true;
       onInitialHomeReady?.();
     }
-  }, [showSkeleton, statusStripReady, onInitialHomeReady]);
+  }, [showSkeleton, currentTab, statusStripReady, onInitialHomeReady]);
 
   useEffect(() => { if (!hasLoaded.current) return; applyFilter(feedFilter); }, [feedFilter]); // eslint-disable-line
 
@@ -1038,11 +1038,13 @@ const HomeView = ({
           </div>
         )}
 
-        <StatusUpdatesStrip
-          currentUser={currentUserProp || resolvedUser}
-          onOpenStatus={(item) => onOpenDMUpdates?.(item)}
-          onReady={markStatusStripReady}
-        />
+        {currentTab === "feed" && (
+          <StatusUpdatesStrip
+            currentUser={currentUserProp || resolvedUser}
+            onOpenStatus={(item) => onOpenDMUpdates?.(item)}
+            onReady={markStatusStripReady}
+          />
+        )}
         <FilterChip filter={feedFilter} onClear={onClearFilter} />
 
         {filterLoading && (

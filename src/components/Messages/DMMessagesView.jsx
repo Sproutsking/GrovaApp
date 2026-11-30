@@ -846,7 +846,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
 
 const CSS = `
 .dmh-bd{position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.72);backdrop-filter:blur(8px);}
-.dmh-panel{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:row;background:#000;overflow:hidden;}
+.dmh-panel{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:row;background:#000;overflow:hidden;margin-top:6px;}
 
 /* ── Rail ── */
 .dmh-rail{display:none;flex-direction:column;align-items:center;padding:16px 6px;border-right:1px solid rgba(132,204,22,.1);background:rgba(4,4,4,.99);width:70px;flex-shrink:0;gap:2px;}
@@ -958,7 +958,7 @@ const CSS = `
     width:auto;
     height:auto;
     transform:none;
-    border-radius:18px;
+    border-radius:18px 18px 0 0;
     border:1px solid rgba(163,230,53,.2);
     overflow:hidden;
     box-shadow:0 24px 90px rgba(0,0,0,.65),0 0 45px rgba(132,204,22,.055);

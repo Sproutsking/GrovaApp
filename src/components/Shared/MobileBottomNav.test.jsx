@@ -14,14 +14,14 @@ describe("MobileBottomNav create button", () => {
     />
   );
 
-  it("shows Create only on the Home feed tab", () => {
+  it("shows Create throughout Home but not in other sections", () => {
     const { rerender } = render(renderNav("home", "feed"));
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
 
     rerender(renderNav("home", "culture"));
-    expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
 
-    rerender(renderNav("search", "feed"));
+    rerender(renderNav("search"));
     expect(screen.queryByRole("button", { name: "Create" })).not.toBeInTheDocument();
   });
 });

@@ -15,11 +15,11 @@ const NAV_ITEMS = [
   { id: "wallet", Icon: Wallet, label: "Wallet" },
 ];
 
-const MobileBottomNav = ({ activeTab, activeHomeTab = "feed", setActiveTab, currentUser, xrcService, onOpenAdsCentre, onOpenCollections, unreadCounts = {} }) => {
+const MobileBottomNav = ({ activeTab, setActiveTab, currentUser, xrcService, onOpenAdsCentre, onOpenCollections, unreadCounts = {} }) => {
   const [showServices, setShowServices] = useState(false);
   const [fabVisible, setFabVisible] = useState(true);
   const timerRef = useRef(null);
-  const showCreateFab = activeTab === "home" && activeHomeTab === "feed";
+  const showCreateFab = activeTab === "home";
 
   const hasEngagementInput = useCallback(() => {
     if (activeTab === "create") return true;

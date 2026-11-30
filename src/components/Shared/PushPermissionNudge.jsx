@@ -17,6 +17,9 @@ import React, { useState, useEffect, useCallback, memo } from "react";
 import { pushService } from "../../services/notifications/pushService";
 import { isPromptDue, setPromptNever } from "../../services/notifications/appPromptManager";
 
+const PUSH_ENABLE_TIMEOUT_MS = 20000;
+const PUSH_RESULT_DURATION_MS = 4500;
+
 export function getPushEnableErrorMessage(permission, firebaseError = "") {
   if (permission === "denied") {
     return "Notifications are blocked in your browser settings.";
@@ -32,6 +35,16 @@ const PushPermissionNudge = memo(({ userId }) => {
   const [dismissed, setDismissed] = useState(false);
   const [requesting, setRequesting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const resultTimerRef = React.useRef(null);
+
+  const showSuccess = useCallback(() => {
+    setErrorMessage("");
+    setSuccessMessage("Notifications enabled on this device.");
+    setVisible(true);
+    clearTimeout(resultTimerRef.current);
+    resultTimerRef.current = setTimeout(() => setVisible(false), PUSH_RESULT_DURATION_MS);
+  }, []);
 
   useEffect(() => {
     if (!pushService.isSupported()) return;
@@ -55,26 +68,57 @@ const PushPermissionNudge = memo(({ userId }) => {
       setTimeout(showNudge, 4000);
     }
 
-    const grantHandler = () => {
-      setVisible(false);
-    };
+    const grantHandler = showSuccess;
     window.addEventListener("push:permission_granted", grantHandler);
 
     return () => {
       window.removeEventListener("push:needs_permission", handler);
       window.removeEventListener("push:permission_granted", grantHandler);
+      clearTimeout(resultTimerRef.current);
     };
-  }, [userId]);
+  }, [showSuccess, userId]);
 
   const effectiveUserId = userId || window.__pushUserId || null;
 
   const handleEnable = useCallback(async () => {
-    if (requesting || !effectiveUserId) return;
+    if (requesting) return;
+    if (!effectiveUserId) {
+      setErrorMessage("Could not identify your account. Please refresh and try again.");
+      return;
+    }
     setRequesting(true);
+    setErrorMessage("");
+    setSuccessMessage("");
+    clearTimeout(resultTimerRef.current);
     try {
-      const granted = await pushService.enablePushNotifications(effectiveUserId);
+      const permissionGranted = await pushService.requestPermission();
+      if (!permissionGranted) {
+        const { firebaseLastError } = pushService.getStatus();
+        setErrorMessage(
+          getPushEnableErrorMessage(pushService.getPermission(), firebaseLastError),
+        );
+        return;
+      }
+
+      const granted = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          const error = new Error("Push registration timed out");
+          error.name = "PushEnableTimeoutError";
+          reject(error);
+        }, PUSH_ENABLE_TIMEOUT_MS);
+        pushService.enablePushNotifications(effectiveUserId).then(
+          (result) => {
+            clearTimeout(timeout);
+            resolve(result);
+          },
+          (error) => {
+            clearTimeout(timeout);
+            reject(error);
+          },
+        );
+      });
       if (granted) {
-        setVisible(false);
+        showSuccess();
       } else {
         const { firebaseLastError } = pushService.getStatus();
         setErrorMessage(
@@ -84,13 +128,13 @@ const PushPermissionNudge = memo(({ userId }) => {
     } catch (error) {
       console.error("[PushPermissionNudge] Could not enable notifications:", error);
       const { firebaseLastError } = pushService.getStatus();
-      setErrorMessage(
-        getPushEnableErrorMessage(pushService.getPermission(), firebaseLastError),
-      );
+      setErrorMessage(error?.name === "PushEnableTimeoutError"
+        ? "Enabling notifications took too long. Check your connection and try again."
+        : getPushEnableErrorMessage(pushService.getPermission(), firebaseLastError));
     } finally {
       setRequesting(false);
     }
-  }, [effectiveUserId, requesting]);
+  }, [effectiveUserId, requesting, showSuccess]);
 
   const handleDismiss = useCallback(() => {
     setVisible(false);
@@ -154,10 +198,14 @@ const PushPermissionNudge = memo(({ userId }) => {
               marginBottom: "2px",
             }}
           >
-            Stay in the loop
+            {successMessage ? "Notifications enabled" : "Stay in the loop"}
           </div>
-          <div style={{ fontSize: "calc((11px) + 1px)", color: "#555", lineHeight: 1.4 }}>
-            Enable notifications for messages, calls and activity
+          <div
+            role={successMessage ? "status" : undefined}
+            aria-live={successMessage ? "polite" : undefined}
+            style={{ fontSize: "calc((11px) + 1px)", color: successMessage ? "#a3e635" : "#8a8a8a", lineHeight: 1.4 }}
+          >
+            {successMessage || "Enable notifications for messages, calls and activity"}
           </div>
           {errorMessage && (
             <div role="alert" style={{ fontSize: "11px", color: "#fca5a5", marginTop: "5px" }}>
@@ -167,7 +215,7 @@ const PushPermissionNudge = memo(({ userId }) => {
         </div>
 
         <button
-          onClick={handleEnable}
+          onClick={successMessage ? handleDismiss : handleEnable}
           disabled={requesting}
           style={{
             padding: "8px 14px",
@@ -185,7 +233,7 @@ const PushPermissionNudge = memo(({ userId }) => {
             fontFamily: "inherit",
           }}
         >
-          {requesting ? "…" : "Enable"}
+          {requesting ? "…" : successMessage ? "Done" : "Enable"}
         </button>
 
         <button
