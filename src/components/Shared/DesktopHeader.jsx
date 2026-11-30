@@ -36,7 +36,7 @@ const getGreetingColor = (profile) => {
   const tier    = profile?.subscription_tier ?? profile?.subscriptionTier ?? "standard";
   const themeId = profile?.boost_selections?.themeId ?? null;
   const design = getBoostNameDesign(tier, profile?.boost_selections?.fontId, profile?.boost_selections?.colorId);
-  if (!TIER_GREETING_COLORS[tier]) return "rgba(255,255,255,0.5)";
+  if (!TIER_GREETING_COLORS[tier]) return "#d1d5db";
   if (tier === "diamond" && themeId && DIAMOND_THEME_COLORS[themeId])
     return DIAMOND_THEME_COLORS[themeId];
   return design.color?.color || TIER_GREETING_COLORS[tier];
@@ -181,13 +181,15 @@ const DesktopHeader = ({
 
   useEffect(() => { showMessagesRef.current = showMessages; }, [showMessages]);
 
-  let avatarUrl = profile?.avatar;
-  if (profile?.avatar_id) {
-    avatarUrl = mediaUrlService.resolveAvatarUrl(profile.avatar_id, 240) || avatarUrl;
+  const avatarMetadata = profile?.avatar_metadata || profile?.avatarMetadata || currentUser?.avatar_metadata || currentUser?.avatarMetadata || {};
+  let avatarUrl = profile?.avatar_url || profile?.avatarUrl || profile?.avatar || avatarMetadata.url || avatarMetadata.publicUrl || avatarMetadata.avatar_url || currentUser?.avatar_url || currentUser?.avatarUrl || currentUser?.avatar;
+  const avatarId = profile?.avatar_id || profile?.avatarId || currentUser?.avatar_id || currentUser?.avatarId;
+  if (avatarId) {
+    avatarUrl = mediaUrlService.resolveAvatarUrl(avatarId, 480) || avatarUrl;
   } else if (avatarUrl && typeof avatarUrl === "string") {
-    avatarUrl = mediaUrlService.getOptimizedImageUrl(avatarUrl, { width: 240, height: 240, quality: "100", format: "webp", crop: "fill", gravity: "face" }) || avatarUrl;
+    avatarUrl = mediaUrlService.getOptimizedImageUrl(avatarUrl, { width: 480, height: 480, quality: "100", format: "webp", crop: "fill", gravity: "face" }) || avatarUrl;
   }
-  const fallbackLetter = profile?.fullName?.charAt(0)?.toUpperCase() || "U";
+  const fallbackLetter = (profile?.fullName || profile?.full_name || currentUser?.fullName || currentUser?.name)?.charAt(0)?.toUpperCase() || "U";
   const isValidAvatar  =
     avatarUrl && typeof avatarUrl === "string" && !imageError &&
     (avatarUrl.startsWith("http") || avatarUrl.startsWith("blob:"));
@@ -371,7 +373,7 @@ const DesktopHeader = ({
           {/* RIGHT */}
           <div className="dh-right">
             <button className="dh-action-btn messages" onClick={handleMessagesClick} aria-label="Messages">
-              <MessengerIcon size={15} color="#a3e635" />
+              <MessengerIcon size={18} color="#c6f879" />
               <span>Messages</span>
               {unreadMessages > 0 && (
                 <span className="dh-badge dh-badge--msg">
@@ -380,7 +382,7 @@ const DesktopHeader = ({
               )}
             </button>
             <button className="dh-action-btn notification" onClick={handleNotificationClick} aria-label="Notifications">
-              <Bell size={15} />
+              <Bell size={18} strokeWidth={2.5} />
               <span>Alerts</span>
               {badgeCount > 0 && (
                 <span className="dh-badge dh-badge--notif">
@@ -389,7 +391,7 @@ const DesktopHeader = ({
               )}
             </button>
             <button className="dh-action-btn support" onClick={onSupportClick} aria-label="Support">
-              <HelpCircle size={15} />
+              <HelpCircle size={18} strokeWidth={2.5} />
               <span>Support</span>
             </button>
           </div>
@@ -404,7 +406,7 @@ const DesktopHeader = ({
             fullName: currentUser?.fullName || currentUser?.name     || "User",
             username: currentUser?.username || profile?.username     || "user",
             avatar:   avatarUrl             || currentUser?.avatar,
-            avatarId: profile?.id           || currentUser?.avatarId,
+            avatarId: profile?.avatar_id    || currentUser?.avatarId,
             verified: currentUser?.verified || profile?.verified     || false,
           }}
           onClose={() => setShowMessages(false)}
@@ -446,7 +448,7 @@ const desktopHeaderStyles = (isTyping, displayedText, greetingColor, hasBoosted)
     transition: opacity 0.12s, color 0.12s;
   }
   .dh-greeting-text {
-    font-size: calc((12px) + 1px); font-weight: 600;
+    font-size: calc((12px) + 1px); font-weight: 650;
     color: ${greetingColor};
     white-space: nowrap; position: relative;
     transition: color 0.12s;
@@ -466,17 +468,18 @@ const desktopHeaderStyles = (isTyping, displayedText, greetingColor, hasBoosted)
     position: absolute; left: 50%; transform: translateX(-50%);
     display: flex; align-items: center; gap: 2px;
     padding: 4px;
-    background: var(--surface-muted);
-    border: 1px solid var(--surface-border);
+    background: linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.035));
+    border: 1px solid rgba(255,255,255,0.2);
     border-radius: 13px; height: 42px;
+    box-shadow: 0 5px 18px rgba(0,0,0,0.22), inset 0 1px rgba(255,255,255,0.055);
   }
   .dh-nav-tab {
     position: relative;
     display: flex; align-items: center; gap: 6px;
     padding: 0 12px; height: 32px;
     border-radius: 9px; border: 1px solid transparent;
-    background: transparent; color: var(--text-muted);
-    font-size: calc((11.5px) + 1px); font-weight: 700; letter-spacing: 0.01em;
+    background: transparent; color: #c1c9d3;
+    font-size: calc((11.5px) + 1px); font-weight: 750; letter-spacing: 0.01em;
     cursor: pointer;
     transition: color 0.06s cubic-bezier(0.34,1.56,0.64,1), background 0.06s cubic-bezier(0.34,1.56,0.64,1), border-color 0.06s cubic-bezier(0.34,1.56,0.64,1), transform 0.04s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.06s cubic-bezier(0.34,1.56,0.64,1);
     white-space: nowrap; font-family: inherit; user-select: none;
@@ -485,40 +488,42 @@ const desktopHeaderStyles = (isTyping, displayedText, greetingColor, hasBoosted)
   .dh-nav-tab:hover { color: var(--text-secondary); background: var(--surface-highlight); transform: translateY(-0.5px); }
   .dh-nav-tab:active { transform: scale(0.97); }
   .dh-nav-tab--active {
-    color: #84cc16;
-    background: rgba(132,204,22,0.13);
-    border-color: rgba(132,204,22,0.32);
-    box-shadow: 0 0 12px rgba(132,204,22,0.12), inset 0 1px 0 rgba(132,204,22,0.15);
+    color: #d9ff9d;
+    background: linear-gradient(145deg,rgba(132,204,22,0.22),rgba(132,204,22,0.1));
+    border-color: rgba(163,230,53,0.62);
+    box-shadow: 0 0 14px rgba(132,204,22,0.16), inset 0 1px 0 rgba(217,249,157,0.16);
     transform: translateY(-0.5px);
   }
   /* News tab active — uses blue accent */
   .dh-nav-tab[aria-label="News"].dh-nav-tab--active {
-    color: #60a5fa;
-    background: rgba(59,130,246,0.13);
-    border-color: rgba(59,130,246,0.32);
-    box-shadow: 0 0 12px rgba(59,130,246,0.12), inset 0 1px 0 rgba(59,130,246,0.15);
+    color: #bfdbfe;
+    background: linear-gradient(145deg,rgba(59,130,246,0.22),rgba(59,130,246,0.1));
+    border-color: rgba(96,165,250,0.62);
+    box-shadow: 0 0 14px rgba(59,130,246,0.16), inset 0 1px 0 rgba(191,219,254,0.16);
   }
-  .dh-nav-tab--active:hover { background: rgba(132,204,22,0.18); border-color: rgba(132,204,22,0.45); }
+  .dh-nav-tab--active:hover { background: linear-gradient(145deg,rgba(132,204,22,0.27),rgba(132,204,22,0.13)); border-color: rgba(163,230,53,0.72); }
+  .dh-nav-tab[aria-label="News"].dh-nav-tab--active:hover { background: linear-gradient(145deg,rgba(59,130,246,0.27),rgba(59,130,246,0.13)); border-color: rgba(96,165,250,0.72); }
+  .dh-nav-tab:focus-visible,.dh-action-btn:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
   .dh-tab-icon { display: flex; align-items: center; flex-shrink: 0; }
   .dh-tab-label { line-height: 1; }
 
   .dh-action-btn {
     position: relative;
     display: flex; align-items: center; gap: 6px;
-    padding: 6px 12px;
-    background: var(--surface-muted);
-    border: 1px solid var(--surface-border);
-    border-radius: 9px;
-    font-size: calc((12.5px) + 1px); font-weight: 600;
+    min-height: 38px; padding: 7px 13px;
+    background: rgba(255,255,255,0.065);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    font-size: calc((12.5px) + 1px); font-weight: 700;
     cursor: pointer; transition: all 0.18s;
     white-space: nowrap; font-family: inherit;
   }
-  .dh-action-btn.messages     { color: #a3e635; }
-  .dh-action-btn.notification { color: #84cc16; }
-  .dh-action-btn.support      { color: #60a5fa; }
-  .dh-action-btn.messages:hover     { background: rgba(163,230,53,0.08);  border-color: rgba(163,230,53,0.25); transform: translateY(-1px); }
-  .dh-action-btn.notification:hover { background: rgba(132,204,22,0.08);  border-color: rgba(132,204,22,0.25); transform: translateY(-1px); }
-  .dh-action-btn.support:hover      { background: rgba(96,165,250,0.08);  border-color: rgba(96,165,250,0.25); transform: translateY(-1px); }
+  .dh-action-btn.messages     { color: #d9ff9d; }
+  .dh-action-btn.notification { color: #c7f77a; }
+  .dh-action-btn.support      { color: #bfdbfe; }
+  .dh-action-btn.messages:hover     { background: rgba(163,230,53,0.14);  border-color: rgba(163,230,53,0.55); transform: translateY(-1px); }
+  .dh-action-btn.notification:hover { background: rgba(132,204,22,0.14);  border-color: rgba(132,204,22,0.55); transform: translateY(-1px); }
+  .dh-action-btn.support:hover      { background: rgba(96,165,250,0.14);  border-color: rgba(96,165,250,0.55); transform: translateY(-1px); }
   .dh-action-btn:active { transform: scale(0.97); }
 
   .dh-badge {

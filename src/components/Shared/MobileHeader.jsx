@@ -14,6 +14,7 @@ import MobileTrendingModal from "./MobileTrendingModal";
 import DMMessagesView from "../Messages/DMMessagesView";
 import AvatarDropdown from "../Shared/AvatarDropdown";
 import { supabase } from "../../services/config/supabase";
+import mediaUrlService from "../../services/shared/mediaUrlService";
 import { getBoostNameDesign } from "../../services/boost/boostThemes";
 import useTrinitylens from "../../hooks/useTrinitylens";
 
@@ -166,13 +167,15 @@ const MobileHeader = ({
 
   useEffect(() => { showMessagesRef.current = showMessages; }, [showMessages]);
 
-  let avatarUrl = profile?.avatar;
-  if (avatarUrl && typeof avatarUrl === "string") {
-    const cleanUrl = avatarUrl.split("?")[0];
-    if (cleanUrl.includes("supabase"))
-      avatarUrl = `${cleanUrl}?quality=100&width=400&height=400&resize=cover&format=webp`;
+  const avatarMetadata = profile?.avatar_metadata || profile?.avatarMetadata || currentUser?.avatar_metadata || currentUser?.avatarMetadata || {};
+  let avatarUrl = profile?.avatar_url || profile?.avatarUrl || profile?.avatar || avatarMetadata.url || avatarMetadata.publicUrl || avatarMetadata.avatar_url || currentUser?.avatar_url || currentUser?.avatarUrl || currentUser?.avatar;
+  const avatarId = profile?.avatar_id || profile?.avatarId || currentUser?.avatar_id || currentUser?.avatarId;
+  if (avatarId) {
+    avatarUrl = mediaUrlService.resolveAvatarUrl(avatarId, 480) || avatarUrl;
+  } else if (avatarUrl && typeof avatarUrl === "string") {
+    avatarUrl = mediaUrlService.getOptimizedImageUrl(avatarUrl, { width: 480, height: 480, quality: "100", format: "webp", crop: "fill", gravity: "face" }) || avatarUrl;
   }
-  const fallbackLetter = profile?.fullName?.charAt(0)?.toUpperCase() || "U";
+  const fallbackLetter = (profile?.fullName || profile?.full_name || currentUser?.fullName || currentUser?.name)?.charAt(0)?.toUpperCase() || "U";
   const isValidAvatar  =
     avatarUrl && typeof avatarUrl === "string" && !imageError &&
     (avatarUrl.startsWith("http") || avatarUrl.startsWith("blob:"));
@@ -328,27 +331,27 @@ const MobileHeader = ({
           </div>
 
           <div className="mh-actions">
-            <button className="mh-btn trending" onClick={() => setShowTrendingModal(true)} aria-label="Trending">
-              <TrendingUp size={18} strokeWidth={2.6} />
+            <button className="mh-btn support" onClick={onSupportClick} aria-label="Support">
+              <HeadsetIcon size={22} strokeWidth={2.7} />
             </button>
-            <button className="mh-btn messages" onClick={handleMessagesClick} aria-label="Messages">
-              <MessengerIcon size={18} color="#a3e635" />
-              {unreadMessages > 0 && (
-                <span className="mh-badge mh-badge--msg">
-                  {unreadMessages > 99 ? "99+" : unreadMessages}
-                </span>
-              )}
+            <button className="mh-btn trending" onClick={() => setShowTrendingModal(true)} aria-label="Trending">
+              <TrendingUp size={22} strokeWidth={2.7} />
             </button>
             <button className="mh-btn notification" onClick={handleNotificationClick} aria-label="Notifications">
-              <Bell size={18} strokeWidth={2.6} />
+              <Bell size={22} strokeWidth={2.7} />
               {badgeCount > 0 && (
                 <span className="mh-badge mh-badge--notif">
                   {badgeCount > 99 ? "99+" : badgeCount}
                 </span>
               )}
             </button>
-            <button className="mh-btn support" onClick={onSupportClick} aria-label="Support">
-              <HeadsetIcon size={18} strokeWidth={2.6} />
+            <button className="mh-btn messages" onClick={handleMessagesClick} aria-label="Messages">
+              <MessengerIcon size={22} color="#a3e635" />
+              {unreadMessages > 0 && (
+                <span className="mh-badge mh-badge--msg">
+                  {unreadMessages > 99 ? "99+" : unreadMessages}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -389,7 +392,7 @@ const MobileHeader = ({
             fullName: currentUser?.fullName || currentUser?.name     || "User",
             username: currentUser?.username || profile?.username     || "user",
             avatar:   avatarUrl             || currentUser?.avatar,
-            avatarId: profile?.id           || currentUser?.avatarId,
+            avatarId: profile?.avatar_id    || currentUser?.avatarId,
             verified: currentUser?.verified || profile?.verified     || false,
           }}
           onClose={() => setShowMessages(false)}
@@ -418,13 +421,14 @@ const mobileHeaderStyles = (isTyping, displayedText, tierColor, hasBoosted, isOn
     .mh-greeting-text::after { content: ""; position: absolute; right: -5px; top: 50%; transform: translateY(-50%); width: 1.5px; height: 85%; background: ${cursorColor}; border-radius: 1px; animation: ${isTyping ? "mhBlink 0.9s ease-in-out infinite" : "none"}; }
     @keyframes mhBlink { 0%,45%{opacity:1} 50%,95%{opacity:0} 100%{opacity:1} }
 
-    .mh-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-    .mh-btn { position: relative; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s cubic-bezier(0.34,1.56,0.64,1); border: 1px solid color-mix(in srgb, var(--text) 25%, var(--bg-strong)); background: color-mix(in srgb, var(--text) 8%, var(--bg-strong)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent), 0 2px 5px rgba(0,0,0,0.18); color: #e5e7eb; willChange: "transform, opacity"; }
-    .mh-btn.trending     { border-color: color-mix(in srgb, #84cc16 48%, var(--bg-strong)); background: color-mix(in srgb, #84cc16 14%, var(--bg-strong)); color: #84cc16; }
-    .mh-btn.messages     { border-color: color-mix(in srgb, #a3e635 46%, var(--bg-strong)); background: color-mix(in srgb, #a3e635 13%, var(--bg-strong)); }
-    .mh-btn.notification { border-color: color-mix(in srgb, #84cc16 40%, var(--bg-strong)); background: color-mix(in srgb, #84cc16 10%, var(--bg-strong)); color: #84cc16; }
-    .mh-btn.support      { color: #60a5fa; border-color: color-mix(in srgb, #60a5fa 48%, var(--bg-strong)); background: color-mix(in srgb, #60a5fa 13%, var(--bg-strong)); }
-    .mh-btn:active       { transform: scale(0.94); }
+    .mh-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .mh-btn { position: relative; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: transparent; box-shadow: none; cursor: pointer; transition: color 0.16s ease, transform 0.16s cubic-bezier(0.34,1.56,0.64,1); color: #e5e7eb; }
+    .mh-btn.trending     { color: #b7ee63; }
+    .mh-btn.messages     { color: #c6f879; }
+    .mh-btn.notification { color: #b7ee63; }
+    .mh-btn.support      { color: #8bc4ff; }
+    .mh-btn:hover        { filter: brightness(1.22); }
+    .mh-btn:active       { transform: scale(0.92); }
     .mh-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
     .mh-badge { position: absolute; top: -7px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; font-size: calc((9.5px) + 1px); font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2.5px solid var(--bg-strong); line-height: 1; z-index: 2; letter-spacing: -0.2px; animation: mhBadgePop 0.35s cubic-bezier(.34,1.56,.64,1), mhBadgePulse 2.5s ease-in-out 0.35s infinite; }
@@ -434,15 +438,15 @@ const mobileHeaderStyles = (isTyping, displayedText, tierColor, hasBoosted, isOn
     @keyframes mhBadgePulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
 
     /* [4-TAB] Tab bar */
-    .mh-tab-bar { display: flex; border-top: 0; background: #000; }
-    .mh-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; height: 38px; background: transparent; border: none; color: var(--text-muted); font-size: calc((11px) + 1px); font-weight: 700; cursor: pointer; transition: color 0.06s cubic-bezier(0.34,1.56,0.64,1), background 0.06s cubic-bezier(0.34,1.56,0.64,1), border-bottom-color 0.06s cubic-bezier(0.34,1.56,0.64,1); border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; willChange: "color, transform"; }
-    .mh-tab:hover { color: var(--text-secondary); }
-    .mh-tab--active { color: #84cc16; border-bottom-color: #84cc16; background: rgba(132,204,22,0.04); }
+    .mh-tab-bar { display: flex; border-top: 1px solid rgba(255,255,255,0.12); background: linear-gradient(180deg,#080a08,#000); }
+    .mh-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; background: transparent; border: none; color: #b6bec9; font-size: calc((11px) + 1px); font-weight: 750; cursor: pointer; transition: color 0.16s ease, background 0.16s ease, border-bottom-color 0.16s ease; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; willChange: "color, transform"; }
+    .mh-tab:hover { color: #fff; background: rgba(255,255,255,0.035); }
+    .mh-tab--active { color: #c7f77a; border-bottom-color: #a3e635; background: linear-gradient(180deg,rgba(132,204,22,0.12),rgba(132,204,22,0.035)); }
     /* News tab uses blue accent */
-    .mh-tab--news.mh-tab--active { color: #60a5fa; border-bottom-color: #60a5fa; background: rgba(59,130,246,0.06); }
+    .mh-tab--news.mh-tab--active { color: #93c5fd; border-bottom-color: #60a5fa; background: linear-gradient(180deg,rgba(59,130,246,0.14),rgba(59,130,246,0.04)); }
 
     @media (min-width: 769px) { .mh-header { display: none; } }
-    @media (max-width: 360px) { .mh-greeting-text { font-size: calc((9px) + 1px); } .mh-content { padding: 6px 10px; } .mh-btn { width: 30px; height: 30px; } .mh-tab { font-size: calc((10px) + 1px); } }
+    @media (max-width: 360px) { .mh-greeting-text { font-size: calc((9px) + 1px); } .mh-content { padding: 6px 10px; } .mh-actions { gap: 4px; } .mh-btn { width: 36px; height: 36px; } .mh-tab { font-size: calc((10px) + 1px); } }
   `;
 };
 

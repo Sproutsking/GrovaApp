@@ -524,7 +524,7 @@ const AvatarDropdown = ({
   };
 
   const canAddMore = savedAccounts.length < MAX_ACCOUNTS;
-  const sz  = isMobile ? 38 : 52;
+  const sz  = isMobile ? 44 : 56;
   const fSz = isMobile ? 16 : 19;
 
   return (

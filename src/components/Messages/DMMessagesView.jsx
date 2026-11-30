@@ -33,6 +33,7 @@ import GroupChatView from "./GroupChatView";
 import IncomingCallPopup from "./IncomingCallPopup";
 import { shouldRenderIncomingCallPopup } from "./callUiState";
 import { getLastOpenedChat, saveLastOpenedChat } from "../../services/messages/lastOpenedChat";
+import mediaUrlService from "../../services/shared/mediaUrlService";
 
 /* ─── Icons ─── */
 const IChat = ({ a }) => (
@@ -268,6 +269,9 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
   const uid   = currentUser?.id       || "";
   const uName = currentUser?.fullName || currentUser?.full_name || currentUser?.name || "User";
   const uAvId = currentUser?.avatarId || currentUser?.avatar_id || null;
+  const uAvatarMetadata = currentUser?.avatar_metadata || currentUser?.avatarMetadata || {};
+  const uAvatarSource = currentUser?.avatar_url || currentUser?.avatarUrl || currentUser?.avatar || uAvId || uAvatarMetadata.url || uAvatarMetadata.publicUrl || uAvatarMetadata.avatar_url;
+  const uAvatarUrl = uAvatarSource ? mediaUrlService.resolveAvatarUrl(uAvatarSource, 200) : null;
   const callsUnreadKey = `dm_calls_unread_${uid}`;
 
   useEffect(() => {
@@ -657,7 +661,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
         {/* Desktop sidebar rail */}
         {(!isDetail || view === "chat" || view === "group") && (
           <nav className="dmh-rail">
-            <div className="dmh-rail-logo"><div className="dmh-rail-dot"/></div>
+            <button className="dmh-rail-btn dmh-rail-close" onClick={onClose} aria-label="Close messages" title="Close messages">
+              <IClose/>
+            </button>
+            <div className="dmh-rail-divider" aria-hidden="true"/>
             {NAV.map(({ id, label, Icon }) => {
               const badge = id === "chats" ? chatsBadge : id === "updates" ? updatesBadge : callsBadge;
               return (
@@ -671,9 +678,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
               );
             })}
             <div style={{ flex: 1 }}/>
-            <button className="dmh-rail-btn dmh-rail-close" onClick={onClose} aria-label="Close messages" title="Close messages">
-              <IClose/><span className="dmh-rail-lbl">Close</span>
-            </button>
+            <div className="dmh-rail-profile" title={uName} aria-label={`${uName} profile`}>
+              <span>{uName.charAt(0).toUpperCase()}</span>
+              {uAvatarUrl && <img src={uAvatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }}/>}
+            </div>
           </nav>
         )}
 
@@ -850,13 +858,13 @@ const CSS = `
 
 /* ── Rail ── */
 .dmh-rail{display:none;flex-direction:column;align-items:center;padding:16px 6px;border-right:1px solid rgba(132,204,22,.1);background:rgba(4,4,4,.99);width:70px;flex-shrink:0;gap:2px;}
-.dmh-rail-logo{width:38px;height:38px;border-radius:12px;background:rgba(132,204,22,.12);border:1px solid rgba(132,204,22,.25);display:flex;align-items:center;justify-content:center;margin-bottom:16px;}
-.dmh-rail-dot{width:11px;height:11px;border-radius:50%;background:#84cc16;box-shadow:0 0 10px rgba(132,204,22,.7);}
-.dmh-rail-btn{display:flex;flex-direction:column;align-items:center;gap:4px;width:56px;padding:9px 4px;border-radius:12px;background:transparent;border:none;color:#444;cursor:pointer;transition:background .15s,color .15s;}
-.dmh-rail-btn:hover{background:rgba(255,255,255,.04);color:#777;}
-.dmh-rail-on{background:rgba(132,204,22,.1)!important;color:#84cc16!important;}
+.dmh-rail-btn{display:flex;flex-direction:column;align-items:center;gap:4px;width:56px;padding:9px 4px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aab3bd;cursor:pointer;transition:background .16s,border-color .16s,color .16s,box-shadow .16s;}
+.dmh-rail-btn:hover{background:rgba(255,255,255,.055);color:#fff;}
+.dmh-rail-on{border-color:rgba(163,230,53,.5)!important;background:linear-gradient(145deg,rgba(132,204,22,.2),rgba(132,204,22,.075))!important;color:#d9ff9d!important;box-shadow:0 0 14px rgba(132,204,22,.09),inset 0 1px rgba(255,255,255,.07);}
+.dmh-rail-btn:focus-visible,.dmh-bnav-btn:focus-visible{outline:2px solid rgba(163,230,53,.85);outline-offset:2px;}
 .dmh-rail-lbl{font-size:calc((9px) + 1px);font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
 .dmh-rail-iw{position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:24px;}
+.dmh-rail-divider{width:44px;height:1px;flex:none;margin:9px 0 8px;background:linear-gradient(90deg,transparent,rgba(132,204,22,.22) 18%,rgba(163,230,53,.7) 50%,rgba(132,204,22,.22) 82%,transparent);box-shadow:0 0 5px rgba(132,204,22,.22);}
 
 /* ── Rail badge ── */
 .dmh-rail-badge{
@@ -892,7 +900,9 @@ const CSS = `
   100%{transform:scale(1) rotate(0deg);opacity:1}
 }
 
-.dmh-rail-close{color:#fb7185;background:rgba(244,63,94,.09);border:1px solid rgba(244,63,94,.22);min-height:54px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}.dmh-rail-close:hover{color:#fff;background:rgba(244,63,94,.2)!important;border-color:rgba(251,113,133,.5);box-shadow:0 0 18px rgba(244,63,94,.14);}
+.dmh-rail-close{display:flex;align-items:center;justify-content:center;width:38px;height:38px;min-height:38px;padding:0;border-radius:12px;color:#f87171;background:rgba(0,0,0,.72);border:1px solid rgba(248,113,113,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}.dmh-rail-close svg{display:block;width:18px;height:18px;flex:none;}.dmh-rail-close:hover{color:#fff;background:#dc2626!important;border-color:#ef4444;box-shadow:0 0 14px rgba(239,68,68,.22);}
+.dmh-rail-profile{position:relative;display:grid;place-items:center;width:56px;height:56px;box-sizing:border-box;flex-shrink:0;overflow:hidden;border:2px solid rgba(163,230,53,.42);border-radius:50%;background:rgba(132,204,22,.12);color:#d9ff9d;font-size:18px;font-weight:800;}
+.dmh-rail-profile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .dmh-body{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;position:relative;}
 .dmh-welcome{display:none;}
 .dmh-desktop-list{display:none;flex:0 0 auto;min-width:260px;max-width:46vw;height:100%;overflow:hidden;background:#080a0b;border-right:1px solid rgba(255,255,255,.06);}
@@ -914,9 +924,10 @@ const CSS = `
 
 /* ── Bottom nav ── */
 .dmh-bnav{display:flex;border-top:1px solid rgba(132,204,22,.1);background:rgba(4,4,4,.99);padding-bottom:env(safe-area-inset-bottom,0px);flex-shrink:0;}
-.dmh-bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 6px;background:transparent;border:none;color:#444;cursor:pointer;transition:color .15s;position:relative;}
-.dmh-bnav-on{color:#84cc16;}
-.dmh-bnav-on::after{content:'';position:absolute;top:0;left:20%;right:20%;height:2.5px;border-radius:0 0 4px 4px;background:#84cc16;}
+.dmh-bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin:4px 2px 6px;padding:8px 6px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aab3bd;cursor:pointer;transition:color .16s,background .16s,border-color .16s,box-shadow .16s;position:relative;}
+.dmh-bnav-btn:hover{background:rgba(255,255,255,.045);color:#fff;}
+.dmh-bnav-on{border-color:rgba(163,230,53,.42);background:linear-gradient(145deg,rgba(132,204,22,.17),rgba(132,204,22,.055));color:#d9ff9d;box-shadow:inset 0 1px rgba(255,255,255,.06);}
+.dmh-bnav-on::after{content:'';position:absolute;top:-1px;left:22%;right:22%;height:2.5px;border-radius:0 0 4px 4px;background:#a3e635;box-shadow:0 0 9px rgba(163,230,53,.55);}
 .dmh-bnav-iw{position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:24px;}
 .dmh-bnav-lbl{font-size:calc((9px) + 1px);font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
 
