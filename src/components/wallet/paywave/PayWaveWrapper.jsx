@@ -10,6 +10,11 @@ const WRAPPER_CSS = `
   body.paywave-open .mbn,
   body.paywave-open .mbn-fab { display:none !important; }
 
+  @media (max-width:768px) {
+    body.paywave-open { overflow:hidden; }
+    body.paywave-open .mh-header { display:none !important; }
+  }
+
   .pw-layout {
     position:fixed;
     top:56px;
@@ -27,9 +32,11 @@ const WRAPPER_CSS = `
   }
   @media (max-width:768px) {
     .pw-layout {
-      top:44px; left:0; right:0; bottom:0;
-      height:calc(100dvh - 44px);
-      z-index:49; align-items:stretch;
+      top:0; left:0; right:0; bottom:0;
+      height:100dvh;
+      z-index:10000; align-items:stretch;
+      padding-top:env(safe-area-inset-top,0px);
+      padding-bottom:env(safe-area-inset-bottom,0px);
     }
   }
 

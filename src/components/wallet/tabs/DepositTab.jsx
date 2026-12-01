@@ -73,13 +73,12 @@ const CSS = `
   padding: 12px 16px;
   border: 1px solid rgba(163,230,53,.16);
   border-radius: 14px;
-  background: linear-gradient(110deg,rgba(163,230,53,.075),rgba(255,255,255,.025) 58%,rgba(255,255,255,.012));
+  background: linear-gradient(110deg,rgba(163,230,53,.075),rgba(255,255,255,.025) 58%,rgba(255,255,255,.012)), #080a08;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
   margin: 10px 0 14px;
   position: sticky;
   top: 0;
   z-index: 10;
-  backdrop-filter: blur(20px);
 }
 .dt-header::before{content:"";position:absolute;top:12px;bottom:12px;left:0;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,#bef264,#65a30d);box-shadow:0 0 14px rgba(163,230,53,.25);}
 .dt-back {

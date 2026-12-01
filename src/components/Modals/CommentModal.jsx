@@ -539,6 +539,16 @@ const CommentModal = ({
           box-shadow: none;
           background: transparent;
         }
+        .comment-modal-embedded.comment-modal-fullscreen {
+          position: fixed;
+          inset: 0;
+          width: 100vw;
+          height: 100dvh;
+          max-height: 100dvh;
+          border-radius: 0;
+          background: #0a0a0a;
+          z-index: 100101;
+        }
         .comment-modal-mobile {
           bottom: 0;
           left: 0;

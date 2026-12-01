@@ -554,6 +554,7 @@ export default function OverviewTab({
 
   // ── Primary action definitions ─────────────────────────────────
   const primaryActions = [
+    { icon: WalletCards, label: "Assets", tab: "assets", variant: "default" },
     { icon: ArrowUpRight,  label: "Send",     tab: "send",     variant: "primary"  },
     { icon: ArrowDownLeft, label: "Receive",  tab: "receive",  variant: "default"  },
     { icon: Download,      label: "Deposit",  tab: "deposit",  variant: "default"  },
@@ -562,7 +563,6 @@ export default function OverviewTab({
 
   // ── Secondary action definitions ───────────────────────────────
   const secondaryActions = [
-    { icon: WalletCards, label: "Assets", tab: "assets", variant: "default" },
     ...(showPayWave ? [{ icon: Wifi, label: "PayWave", tab: "paywave", variant: "paywave" }] : []),
     { icon: Settings, label: "Settings", tab: "settings", variant: "default" },
   ];

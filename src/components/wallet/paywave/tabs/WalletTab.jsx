@@ -2,11 +2,10 @@
 // Send ₦, Receive ₦, Cards. Pure UI redesign. No backend changes.
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Send, Download, CreditCard, Plus, Link,
+  Send, Download, CreditCard, Plus, Link, Zap, Building2,
   ChevronRight, X,
 } from "lucide-react";
 import { Header, CopyField, PlainField } from "../components/UI";
-import { SendTypeModal } from "../modals/index";
 import TransactionPinModal from "../../../Modals/TransactionPinModal";
 import TwoFAModal from "../../../Modals/TwoFAModal";
 import { supabase } from "../../../../services/config/supabase";
@@ -22,7 +21,6 @@ function SendView({ pwBalance, onBack, onSuccess, userId, onRefresh }) {
   const [recipient, setRecipient] = useState("");
   const [amount,    setAmount]    = useState("");
   const [sendTo,    setSendTo]    = useState(null);
-  const [typeModal, setTypeModal] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
   const [show2FAModal, setShow2FAModal] = useState(false);
   const [loading,   setLoading]   = useState(false);
@@ -83,6 +81,47 @@ function SendView({ pwBalance, onBack, onSuccess, userId, onRefresh }) {
 
   return (
     <div className="pw-scroll">
+      <style>{`
+        .pw-transfer-type {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px;
+          padding: 5px;
+          border: 1px solid rgba(255,255,255,.1);
+          border-radius: 12px;
+          background: rgba(255,255,255,.025);
+        }
+        .pw-transfer-option {
+          display: inline-flex;
+          min-width: 0;
+          min-height: 42px;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          padding: 7px 8px;
+          border: 1px solid transparent;
+          border-radius: 9px;
+          background: transparent;
+          color: rgba(255,255,255,.58);
+          font: 700 12px var(--fb);
+          cursor: pointer;
+          transition: background .16s, border-color .16s, color .16s;
+        }
+        .pw-transfer-option:focus-visible {
+          outline: 2px solid #bef264;
+          outline-offset: 2px;
+        }
+        .pw-transfer-option.internal.active {
+          border-color: rgba(163,230,53,.28);
+          background: rgba(163,230,53,.1);
+          color: #bef264;
+        }
+        .pw-transfer-option.external.active {
+          border-color: rgba(16,185,129,.3);
+          background: rgba(16,185,129,.1);
+          color: #6ee7b7;
+        }
+      `}</style>
       <Header title="Send Money" onBack={onBack} />
       <div className="xf-section xf-stack">
         {/* Balance */}
@@ -92,11 +131,24 @@ function SendView({ pwBalance, onBack, onSuccess, userId, onRefresh }) {
         </div>
 
         {/* Transfer type */}
-        <button className="btn-p full" onClick={() => setTypeModal(true)}>
-          {sendTo === "paywave" ? "✓ To Xeevia User (Free)"
-            : sendTo === "opay" ? "✓ Send via OPay (External)"
-            : "Choose Transfer Type"}
-        </button>
+        <div className="pw-transfer-type" role="group" aria-label="Transfer type">
+          <button
+            type="button"
+            className={`pw-transfer-option internal${sendTo === "paywave" ? " active" : ""}`}
+            aria-pressed={sendTo === "paywave"}
+            onClick={() => setSendTo("paywave")}
+          >
+            <Zap size={14} /> Xeevia · Free
+          </button>
+          <button
+            type="button"
+            className={`pw-transfer-option external${sendTo === "opay" ? " active" : ""}`}
+            aria-pressed={sendTo === "opay"}
+            onClick={() => setSendTo("opay")}
+          >
+            <Building2 size={14} /> Bank · OPay
+          </button>
+        </div>
 
         {sendTo === "opay" && (
           <div className="info-gold" style={{ fontSize: 12.5, display: "flex", alignItems: "center", gap: 7 }}>
@@ -151,9 +203,6 @@ function SendView({ pwBalance, onBack, onSuccess, userId, onRefresh }) {
         </button>
       </div>
 
-      {typeModal && (
-        <SendTypeModal onClose={() => setTypeModal(false)} onSelect={t => { setSendTo(t); setTypeModal(false); }} />
-      )}
       {showPinModal && (
         <TransactionPinModal
           amount={parsedAmt}

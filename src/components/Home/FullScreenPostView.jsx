@@ -240,7 +240,7 @@ const FullScreenPostView = ({
       >
         <div className={`fspv-mobile-card${!isNews && showComments ? " with-comments" : ""}`} onClick={(e) => e.stopPropagation()}>
           {postContent}
-          {!isNews && showComments && <PostComments post={post} currentUser={currentUser} onClose={() => setShowComments(false)} />}
+          {!isNews && showComments && <PostComments post={post} currentUser={currentUser} onClose={() => setShowComments(false)} isMobile />}
         </div>
 
         {!isNews && showShare && (
@@ -263,10 +263,10 @@ const FullScreenPostView = ({
   );
 };
 
-const PostComments = ({ post, currentUser, onClose }) => (
+const PostComments = ({ post, currentUser, onClose, isMobile = false }) => (
   <section className="fspv-post-comments">
     <div className="fspv-comments-body">
-      <CommentModal content={{ ...post, type: "post" }} currentUser={currentUser} onClose={onClose} embedded={true} />
+      <CommentModal content={{ ...post, type: "post" }} currentUser={currentUser} onClose={onClose} embedded={true} isMobile={isMobile} />
     </div>
   </section>
 );
@@ -386,12 +386,24 @@ const CSS = `
 }
 .fspv-comments-body { flex:1; min-height:0; overflow:hidden; }
 .fspv-post-comments .comment-modal-embedded .comment-modal-header {
-  padding:16px 18px;
+  padding:10px 12px;
   border-bottom-color:rgba(255,255,255,0.1);
-  background:rgba(255,255,255,0.025);
+  background:#0a0c0a;
 }
 .fspv-post-comments .comment-modal-embedded { min-height:0; }
 .fspv-post-comments .comments-list { min-height:0; }
+.fspv-post-comments .comment-input-area {
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));
+  background:#080908;
+}
+.fspv-post-comments .comment-input-wrapper textarea {
+  height:40px;
+  min-height:40px;
+  padding:8px 13px;
+  border-radius:22px;
+}
+.fspv-post-comments .send-btn { width:38px; height:38px; border-radius:50%; }
+.fspv-post-comments .comment-footer-hint { margin-top:4px; }
 .fspv-comments-body::-webkit-scrollbar { width:4px; }
 .fspv-comments-body::-webkit-scrollbar-thumb { background:rgba(132,204,22,0.3); border-radius:3px; }
 .fspv-mobile-back-btn {
@@ -418,7 +430,8 @@ const CSS = `
   .fspv-mobile-card.with-comments { overflow:hidden; }
   .fspv-mobile-card .fspv-post-comments {
     position:absolute; z-index:5; inset:auto 0 0;
-    width:100%; min-width:0; height:min(76dvh, 680px);
+    width:100%; min-width:0; height:min(74dvh, 640px);
+    max-height:calc(100dvh - env(safe-area-inset-top,0px) - 44px);
     border:1px solid rgba(132,204,22,0.16); border-bottom:0;
     border-radius:18px 18px 0 0;
     box-shadow:0 -24px 70px rgba(0,0,0,.62);
