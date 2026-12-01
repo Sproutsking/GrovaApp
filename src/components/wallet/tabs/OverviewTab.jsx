@@ -283,6 +283,38 @@ const CSS = `
     margin: 8px 0 0;
   }
 
+  @media(max-width:767px) {
+    .ov-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .ov-actions .ov-act-btn {
+      width: 100%;
+      min-width: 0;
+      gap: 5px;
+      padding: 5px 6px;
+      font-size: 11px;
+    }
+    .ov-actions .ov-act-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+    }
+    .ov-actions .ov-act-icon svg { width: 15px; height: 15px; }
+    .ov-actions .ov-act-label { font-size: 11px; }
+    .ov-act-btn[data-action="assets"] { grid-area: 1 / 1; }
+    .ov-act-btn[data-action="send"] { grid-area: 1 / 2; }
+    .ov-act-btn[data-action="receive"] { grid-area: 1 / 3; }
+    .ov-act-btn[data-action="deposit"] { grid-area: 2 / 1; }
+    .ov-act-btn[data-action="withdraw"] { grid-area: 2 / 2; }
+    .ov-act-btn[data-action="settings"] { grid-area: 2 / 3; }
+    .ov-act-btn[data-action="paywave"] {
+      grid-column: 1 / -1;
+      grid-row: 3;
+    }
+  }
+
   /* ── Button base ─────────────────────────────────────────────── */
   .ov-act-btn {
     display: inline-flex;
@@ -514,6 +546,7 @@ function ActionBtn({ icon: Icon, label, tab, variant = "default", onClick }) {
     <button
       type="button"
       className={`ov-act-btn ${variant}`}
+      data-action={tab}
       onClick={() => onClick(tab)}
       aria-label={label}
     >
