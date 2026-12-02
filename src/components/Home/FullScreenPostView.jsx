@@ -57,13 +57,10 @@ const FullScreenPostView = ({
   const [mobile,        setMobile]        = useState(isMobileWidth);
   const [showComments,  setShowComments]  = useState(false);
   const [showShare,     setShowShare]     = useState(false);
-  const [commentSlideX, setCommentSlideX] = useState(0);
 
   const isNews = Boolean(newsArticleUrl || post?._isNews);
 
-  const touchStartX = useRef(null);
-  const isDragging  = useRef(false);
-  const sidebarRef  = useRef(null);
+  const commentsRef = useRef(null);
 
   useEffect(() => {
     const onResize = () => setMobile(isMobileWidth());
@@ -83,33 +80,13 @@ const FullScreenPostView = ({
     };
   }, [onClose]);
 
-  const handleTouchStart = useCallback((e) => {
-    if (!mobile) return;
-    const touch = e.touches[0];
-    if (showComments || touch.clientX > window.innerWidth * 0.8) {
-      touchStartX.current = touch.clientX;
-      isDragging.current  = true;
+  const scrollToComments = useCallback(() => {
+    if (mobile) {
+      commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
     }
-  }, [mobile, showComments]);
-
-  const handleTouchMove = useCallback((e) => {
-    if (!isDragging.current || touchStartX.current === null) return;
-    const delta = e.touches[0].clientX - touchStartX.current;
-    if (delta < 0) setCommentSlideX(Math.max(delta, -400));
-  }, []);
-
-  const handleTouchEnd = useCallback(() => {
-    if (!isDragging.current) return;
-    if (showComments) {
-      if (commentSlideX < -80) { setShowComments(false); setCommentSlideX(0); }
-      else                      { setCommentSlideX(0); }
-    } else {
-      if (commentSlideX < -40) { setShowComments(true);  setCommentSlideX(0); }
-      else                      { setCommentSlideX(0); }
-    }
-    isDragging.current  = false;
-    touchStartX.current = null;
-  }, [showComments, commentSlideX]);
+    setShowComments(true);
+  }, [mobile]);
 
   // ── Shared content ─────────────────────────────────────────────────────
   // Determine effective image URL (news passes newsImageUrl; posts use their own)
@@ -193,7 +170,7 @@ const FullScreenPostView = ({
           <ReactionPanel
             content={{ ...post, type: "post" }}
             currentUser={currentUser}
-            onComment={() => setShowComments(true)}
+            onComment={scrollToComments}
             onShare={() => setShowShare(true)}
             layout="horizontal"
           />
@@ -230,17 +207,18 @@ const FullScreenPostView = ({
     }
 
     return (
-      <div
-        className="fspv-root fspv-mobile"
-        role="dialog"
-        aria-modal="true"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
-        <div className={`fspv-mobile-card${!isNews && showComments ? " with-comments" : ""}`} onClick={(e) => e.stopPropagation()}>
+      <div className="fspv-root fspv-mobile" role="dialog" aria-modal="true">
+        <div className="fspv-mobile-card" onClick={(e) => e.stopPropagation()}>
           {postContent}
-          {!isNews && showComments && <PostComments post={post} currentUser={currentUser} onClose={() => setShowComments(false)} isMobile />}
+          {!isNews && (
+            <PostComments
+              ref={commentsRef}
+              post={post}
+              currentUser={currentUser}
+              isMobile
+              inlineThread
+            />
+          )}
         </div>
 
         {!isNews && showShare && (
@@ -263,13 +241,22 @@ const FullScreenPostView = ({
   );
 };
 
-const PostComments = ({ post, currentUser, onClose, isMobile = false }) => (
-  <section className="fspv-post-comments">
+const PostComments = React.forwardRef(({ post, currentUser, onClose, isMobile = false, inlineThread = false }, ref) => (
+  <section className="fspv-post-comments" ref={ref}>
     <div className="fspv-comments-body">
-      <CommentModal content={{ ...post, type: "post" }} currentUser={currentUser} onClose={onClose} embedded={true} isMobile={isMobile} />
+      <CommentModal
+        content={{ ...post, type: "post" }}
+        currentUser={currentUser}
+        onClose={onClose}
+        embedded
+        isMobile={isMobile}
+        inlineThread={inlineThread}
+        showEngagementPanel
+      />
     </div>
   </section>
-);
+));
+PostComments.displayName = "PostComments";
 
 // ═════════════════════════════════════════════════════════════════════════════
 // CSS
@@ -320,7 +307,7 @@ const CSS = `
   animation: fspvFadeIn 0.18s ease both;
 }
 .fspv-mobile-card {
-  position:relative; flex:1; display:flex; flex-direction:column; background:#000; overflow-y:auto; overflow-x:hidden; min-width:0;
+  position:relative; flex:1; display:flex; flex-direction:column; background:#000; overflow-y:auto; overflow-x:hidden; min-width:0; overscroll-behavior:contain;
 }
 .fspv-mobile-sidebar {
   position:absolute; top:0; right:0; bottom:0; width:min(100%,400px);
@@ -372,6 +359,11 @@ const CSS = `
   flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; padding:20px 22px; color:#f0f0f0; font-size:calc((17px) + 1px); line-height:1.85;
   scrollbar-width:thin; scrollbar-color:rgba(132,204,22,0.4) rgba(255,255,255,0.03);
 }
+.fspv-mobile .fspv-body {
+  flex:0 0 auto;
+  overflow:visible;
+  padding:12px 14px 10px;
+}
 .fspv-post-media {
   display:block; width:100%; max-height:56vh; object-fit:contain; background:#000; margin:0 0 18px;
 }
@@ -415,28 +407,30 @@ const CSS = `
 .fspv-mobile-back-btn:hover { background:rgba(132,204,22,0.08); color:#84cc16; }
 .fspv-mobile .fspv-header {
   position:sticky; top:0; z-index:2;
-  background:rgba(0,0,0,0.9); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  background:#000;
   padding:12px 14px;
 }
 .fspv-mobile .fspv-footer {
-  position:sticky; bottom:0;
-  background:rgba(0,0,0,0.9); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  position:relative;
+  background:#000;
+  border-bottom:1px solid rgba(255,255,255,.1);
   padding:12px 14px;
 }
+.fspv-mobile .fspv-post-media { max-height:62dvh; }
+.fspv-mobile .fspv-post-comments {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  flex:none;
+  border:0;
+  background:#000;
+}
+.fspv-mobile .fspv-comments-body { flex:none; min-height:0; overflow:visible; }
 @media (max-width: 768px) {
   .fspv-desktop-card { flex-direction:column; width:min(820px, 96vw); height:auto; }
   .fspv-desktop-card.with-comments { width:min(820px, 96vw); height:auto; }
   .fspv-desktop-card .fspv-post-comments { display:none; }
-  .fspv-mobile-card.with-comments { overflow:hidden; }
-  .fspv-mobile-card .fspv-post-comments {
-    position:absolute; z-index:5; inset:auto 0 0;
-    width:100%; min-width:0; height:min(74dvh, 640px);
-    max-height:calc(100dvh - env(safe-area-inset-top,0px) - 44px);
-    border:1px solid rgba(132,204,22,0.16); border-bottom:0;
-    border-radius:18px 18px 0 0;
-    box-shadow:0 -24px 70px rgba(0,0,0,.62);
-    animation:fspvSlideUp .22s cubic-bezier(.22,1,.36,1) both;
-  }
 }
 @keyframes fspvFadeIn { from{opacity:0} to{opacity:1} }
 @keyframes fspvSlideUp { from{opacity:0;transform:translateY(20px) scale(0.98)} to{opacity:1;transform:translateY(0) scale(1)} }

@@ -1,0 +1,128 @@
+import React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import FullScreenPostView from "./FullScreenPostView";
+import CommentModel from "../../models/CommentModel";
+
+jest.mock("../Shared/ProfilePreview", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock("../Shared/ReactionPanel", () => ({
+  __esModule: true,
+  default: ({ onComment }) => require("react").createElement(
+    "button",
+    { type: "button", onClick: onComment, "data-testid": "open-comments" },
+    "Comments",
+  ),
+}));
+
+jest.mock("../../models/CommentModel", () => ({
+  __esModule: true,
+  default: {
+    getComments: jest.fn(),
+    addComment: jest.fn(),
+  },
+}));
+
+jest.mock("../../services/economy/epEconomyService", () => ({
+  processEngagement: jest.fn().mockResolvedValue({ success: true }),
+}));
+
+jest.mock("../Modals/ShareModal", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock("../Shared/ParsedText", () => ({
+  __esModule: true,
+  default: ({ text }) => require("react").createElement("p", null, text),
+}));
+
+jest.mock("../Shared/LinkifiedText", () => ({
+  __esModule: true,
+  default: () => null,
+  getExternalUrls: () => [],
+}));
+
+jest.mock("../MediaUploader/CardPostDisplay", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock("../../services/shared/mediaUrlService", () => ({
+  __esModule: true,
+  default: {
+    preloadMediaUrl: jest.fn(),
+    getVideoUrl: jest.fn(),
+    getImageUrl: jest.fn(),
+  },
+}));
+
+describe("FullScreenPostView mobile thread", () => {
+  beforeEach(() => {
+    window.innerWidth = 390;
+    HTMLElement.prototype.scrollIntoView = jest.fn();
+    window.scrollTo = jest.fn();
+    CommentModel.getComments.mockResolvedValue([]);
+  });
+
+  it("keeps the post and inline thread in one scroll container", async () => {
+    render(
+      <FullScreenPostView
+        post={{ id: "post-1", content: "Post body", image_ids: [], video_ids: [] }}
+        profile={{ id: "author-1" }}
+        currentUser={null}
+        onClose={jest.fn()}
+      />,
+    );
+
+    const scrollContainer = document.body.querySelector(".fspv-mobile-card");
+    const thread = document.body.querySelector(".fspv-post-comments");
+
+    expect(scrollContainer).toContainElement(document.body.querySelector(".fspv-header"));
+    expect(scrollContainer).toContainElement(document.body.querySelector(".fspv-footer"));
+    expect(scrollContainer).toContainElement(thread);
+    await waitFor(() => {
+      expect(thread.querySelector(".comment-modal-inline-thread")).toBeInTheDocument();
+    });
+    expect(getComputedStyle(thread.querySelector(".comments-list")).overflowY).toBe("visible");
+    expect(getComputedStyle(thread.querySelector(".comment-input-area")).position).toBe("sticky");
+
+    fireEvent.click(screen.getByTestId("open-comments"));
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "start",
+    });
+  });
+
+  it("shows engagement views in the desktop side-panel comments layout", async () => {
+    window.innerWidth = 1024;
+    CommentModel.getComments.mockResolvedValue([
+      {
+        id: "desktop-comment",
+        author: "Ada",
+        text: "Desktop comment",
+        created_at: "2026-12-01T10:00:00.000Z",
+        views: 7,
+        likes: 1,
+        parent_id: null,
+        profiles: { full_name: "Ada", username: "ada" },
+      },
+    ]);
+
+    render(
+      <FullScreenPostView
+        post={{ id: "post-1", content: "Post body", image_ids: [], video_ids: [] }}
+        profile={{ id: "author-1" }}
+        currentUser={null}
+        onClose={jest.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("open-comments"));
+    expect(await screen.findByText("Desktop comment")).toBeInTheDocument();
+    expect(screen.getByLabelText("7 views")).toBeInTheDocument();
+  });
+});

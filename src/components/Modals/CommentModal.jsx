@@ -8,6 +8,7 @@ import {
   X,
   Heart,
   MessageCircle,
+  Eye,
   Send,
   ChevronDown,
   ChevronUp,
@@ -35,15 +36,19 @@ const CommentItem = ({
   onReply,
   level = 0,
   maxLevel = 3,
+  fullEngagementPanel = false,
 }) => {
   const [showReplies, setShowReplies] = useState(true);
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(comment.likes || 0);
+  const [viewCount, setViewCount] = useState(Number(comment.views) || 0);
   const [epErr, setEpErr] = useState(null);
   const [likeBurst, setLikeBurst] = useState(null);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const errTimer = useRef(null);
   const likeBurstId = useRef(0);
+  const viewRef = useRef(null);
+  const viewStarted = useRef(false);
 
   useEffect(() => {
     if (currentUser?.id) {
@@ -55,6 +60,32 @@ const CommentItem = ({
   }, [comment.id, currentUser?.id]);
 
   useEffect(() => setAvatarFailed(false), [comment.avatar]);
+
+  useEffect(() => {
+    if (!currentUser?.id || !viewRef.current || !("IntersectionObserver" in window)) return undefined;
+    let dwellTimer;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.6 && !viewStarted.current) {
+        dwellTimer = window.setTimeout(async () => {
+          viewStarted.current = true;
+          try {
+            setViewCount(await CommentModel.recordView(comment.id));
+          } catch (error) {
+            viewStarted.current = false;
+            console.warn("[CommentModal] Failed to record comment view:", error);
+          }
+        }, 2000);
+      } else {
+        window.clearTimeout(dwellTimer);
+      }
+    }, { threshold: [0.6] });
+
+    observer.observe(viewRef.current);
+    return () => {
+      window.clearTimeout(dwellTimer);
+      observer.disconnect();
+    };
+  }, [comment.id, currentUser?.id]);
 
   const showErr = (m) => {
     setEpErr(m);
@@ -116,7 +147,7 @@ const CommentItem = ({
   const canNest = level < maxLevel;
 
   return (
-    <div className="comment-thread" style={{ marginLeft: `${level * 18}px` }}>
+    <div className="comment-thread" ref={viewRef} style={{ marginLeft: `${level * 18}px` }}>
       {likeBurst && <LikeBurst key={likeBurst.id} x={likeBurst.x} y={likeBurst.y} onDone={() => setLikeBurst(null)} />}
       {epErr && <div className="ci-ep-err">⚡ {epErr}</div>}
       <div className="comment-item">
@@ -144,24 +175,63 @@ const CommentItem = ({
             <span className="comment-time">{comment.timeAgo}</span>
           </div>
           <p className="comment-text">{comment.text}</p>
-          <div className="comment-actions">
+          <div className={`comment-actions${fullEngagementPanel ? " full-engagement-panel" : ""}`}>
+            {fullEngagementPanel && (
+              <button
+                type="button"
+                className="comment-action"
+                onClick={() => onReply(comment)}
+                aria-label={`Reply to ${comment.author || "comment"}${comment.totalReplies ? `, ${comment.totalReplies} replies` : ""}`}
+              >
+                <MessageCircle size={16} />
+                <span>Reply</span>
+                {comment.totalReplies > 0 && <span>{comment.totalReplies}</span>}
+              </button>
+            )}
             <button
+              type="button"
               className={`comment-action${liked ? " active" : ""}`}
               onClick={handleLikeComment}
+              aria-label={`${liked ? "Unlike" : "Like"} comment${likeCount > 0 ? `, ${likeCount} likes` : ""}`}
             >
-              <Heart size={13} fill={liked ? "#ef4444" : "none"} />
+              <Heart size={fullEngagementPanel ? 16 : 13} fill={liked ? "#ef4444" : "none"} />
               {likeCount > 0 && <span>{likeCount}</span>}
-              <span className="ep-hint">{EP_COSTS.comment_like}EP</span>
+              {!fullEngagementPanel && <span className="ep-hint">{EP_COSTS.comment_like}EP</span>}
             </button>
-            <button className="comment-action" onClick={() => onReply(comment)}>
-              <MessageCircle size={13} />
-              <span>Reply</span>
-              <span className="ep-hint">{EP_COSTS.reply}EP</span>
-            </button>
-            {hasReplies && (
+            {fullEngagementPanel && (
+              <span
+                className="comment-view-count"
+                aria-label={`${viewCount} ${viewCount === 1 ? "view" : "views"}`}
+                title="Unique viewers who opened this comment or reply"
+              >
+                <Eye size={16} aria-hidden="true" />
+                <span>{viewCount}</span>
+              </span>
+            )}
+            {!fullEngagementPanel && (
+              <button type="button" className="comment-action" onClick={() => onReply(comment)}>
+                <MessageCircle size={13} />
+                <span>Reply</span>
+                <span className="ep-hint">{EP_COSTS.reply}EP</span>
+              </button>
+            )}
+            {fullEngagementPanel && hasReplies && (
               <button
+                type="button"
                 className="comment-action"
                 onClick={() => setShowReplies(!showReplies)}
+                aria-label={`${showReplies ? "Collapse" : "Expand"} ${comment.totalReplies} replies`}
+              >
+                {showReplies ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                <span>{comment.totalReplies}</span>
+              </button>
+            )}
+            {!fullEngagementPanel && hasReplies && (
+              <button
+                type="button"
+                className="comment-action"
+                onClick={() => setShowReplies(!showReplies)}
+                aria-label={`${showReplies ? "Collapse" : "Expand"} ${comment.totalReplies} replies`}
               >
                 {showReplies ? (
                   <ChevronUp size={13} />
@@ -187,6 +257,7 @@ const CommentItem = ({
               currentUser={currentUser}
               onReply={onReply}
               onProfileClick={onProfileClick}
+              fullEngagementPanel={fullEngagementPanel}
               level={level + 1}
               maxLevel={maxLevel}
             />
@@ -205,6 +276,8 @@ const CommentModal = ({
   onProfileClick,
   isMobile = false,
   embedded = false,
+  inlineThread = false,
+  showEngagementPanel = false,
   onCommentPosted, // (delta: number) => void — fires instantly so count updates in feed
 }) => {
   const [comments, setComments] = useState([]);
@@ -332,11 +405,14 @@ const CommentModal = ({
       {!embedded && <div className="comment-modal-overlay" onClick={onClose} />}
 
       <div
-        className={`comment-modal${isMobile && !isFullscreen ? " comment-modal-mobile" : " comment-modal-desktop"}${embedded ? " comment-modal-embedded" : ""}${isFullscreen ? " comment-modal-fullscreen" : ""}`}
+        className={`comment-modal${isMobile && !isFullscreen ? " comment-modal-mobile" : " comment-modal-desktop"}${embedded ? " comment-modal-embedded" : ""}${isFullscreen ? " comment-modal-fullscreen" : ""}${inlineThread ? " comment-modal-inline-thread" : ""}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="comment-modal-header">
+        <div
+          className="comment-modal-header"
+          style={inlineThread ? { position: "relative" } : undefined}
+        >
           <div className="comment-modal-title">
             <h3>Comments</h3>
             <span className="comment-count">{comments.length}</span>
@@ -403,7 +479,10 @@ const CommentModal = ({
         </div>
 
         {/* Comments list */}
-        <div className="comments-list">
+        <div
+          className="comments-list"
+          style={inlineThread ? { flex: "none", overflowX: "visible", overflowY: "visible" } : undefined}
+        >
           {loading ? (
             <div className="comments-loading">
               <div className="comments-spinner" />
@@ -426,13 +505,17 @@ const CommentModal = ({
                 currentUser={currentUser}
                 onReply={setReplyTo}
                 onProfileClick={onProfileClick}
+                fullEngagementPanel={inlineThread || showEngagementPanel}
               />
             ))
           )}
         </div>
 
         {/* Input area */}
-        <div className="comment-input-area">
+        <div
+          className="comment-input-area"
+          style={inlineThread ? { position: "sticky", bottom: 0, zIndex: 4 } : undefined}
+        >
           {epErr && <div className="comment-ep-banner">⚡ {epErr}</div>}
           {replyTo && (
             <div className="reply-indicator">
@@ -483,7 +566,7 @@ const CommentModal = ({
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         /* ── OVERLAY: nearly invisible — just a very faint tint ── */
         .comment-modal-overlay {
           position: fixed;
@@ -538,6 +621,55 @@ const CommentModal = ({
           border-radius: 0;
           box-shadow: none;
           background: transparent;
+        }
+        .comment-modal-inline-thread {
+          position: relative;
+          width: 100%;
+          height: auto;
+          max-height: none;
+          min-height: 0;
+          overflow: visible;
+          border: 0;
+          border-radius: 0;
+          box-shadow: none;
+          background: #000;
+        }
+        .comment-modal-inline-thread .comment-modal-header {
+          position: relative;
+          min-height: 48px;
+          padding: 8px 12px;
+          background: #080908;
+        }
+        .comment-modal-inline-thread .comment-close-btn,
+        .comment-modal-inline-thread .comment-fullscreen-btn {
+          display: none;
+        }
+        .comment-modal-inline-thread .comments-list {
+          flex: none;
+          overflow: visible;
+          padding: 8px 12px 14px;
+        }
+        .comment-modal-inline-thread .comment-input-area {
+          position: sticky;
+          bottom: 0;
+          z-index: 4;
+          padding: 8px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+          border-top: 1px solid rgba(255, 255, 255, 0.12);
+          background: #090a09;
+        }
+        .comment-modal-inline-thread .comment-input-wrapper textarea {
+          height: 40px;
+          min-height: 40px;
+          padding: 8px 13px;
+          border-radius: 22px;
+        }
+        .comment-modal-inline-thread .send-btn {
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+        }
+        .comment-modal-inline-thread .comment-footer-hint {
+          margin-top: 3px;
         }
         .comment-modal-embedded.comment-modal-fullscreen {
           position: fixed;
@@ -918,6 +1050,42 @@ const CommentModal = ({
         .comment-action:hover,
         .comment-action.active {
           color: #84cc16;
+        }
+        .full-engagement-panel {
+          justify-content: space-between;
+          gap: 8px;
+          width: 100%;
+          padding: 5px 2px 0;
+          border-top: 1px solid rgba(255,255,255,.07);
+        }
+        .full-engagement-panel .comment-action {
+          justify-content: center;
+          min-width: 44px;
+          min-height: 36px;
+          padding: 5px 8px;
+          gap: 6px;
+          border-radius: 18px;
+          font-size: 12px;
+          transition:color .16s ease,background-color .16s ease;
+        }
+        .full-engagement-panel .comment-action:hover {
+          background:rgba(255,255,255,.06);
+        }
+        .full-engagement-panel .comment-action.active {
+          color: #ef4444;
+        }
+        .comment-view-count {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          min-width: 44px;
+          min-height: 36px;
+          padding: 5px 8px;
+          color: #777b73;
+          font-size: 12px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
         }
         .ep-hint {
           color: rgba(200, 245, 66, 0.45);
