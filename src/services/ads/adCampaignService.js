@@ -107,6 +107,20 @@ const adCampaignService = {
     if (error) throw error;
     return data;
   },
+
+  async getCampaignDossier(campaignId) {
+    const { data, error } = await supabase.rpc("get_ad_campaign_dossier", {
+      p_campaign_id: campaignId,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  async listMyCampaignRecords() {
+    const { data, error } = await supabase.rpc("get_my_ad_campaign_records");
+    if (error) throw error;
+    return data || [];
+  },
 };
 
 export default adCampaignService;

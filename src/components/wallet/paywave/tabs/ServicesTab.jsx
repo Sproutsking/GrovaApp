@@ -278,17 +278,14 @@ export function ScholarshipsView({ pwBalance, onBack }) {
       <Header2 title="Scholarships" onBack={onBack} />
       <div className="xf-section xf-stack">
         <div style={{ borderRadius:13, padding:"14px 13px",
-          background:"linear-gradient(140deg,rgba(59,130,246,0.09),rgba(168,85,247,0.06))",
+          background:"#111722",
           border:"1px solid rgba(59,130,246,0.18)", position:"relative", overflow:"hidden" }}>
-          <div style={{ position:"absolute", top:-15, right:-15, width:80, height:80,
-            background:"radial-gradient(circle,rgba(168,85,247,0.1),transparent 70%)",
-            borderRadius:"50%", filter:"blur(12px)" }} />
           <div style={{ position:"relative" }}>
             <div style={{ display:"flex", alignItems:"center", gap:9, marginBottom:8 }}>
               <div style={{ width:38, height:38, borderRadius:10,
                 background:"linear-gradient(135deg,#3b82f6,#6366f1)",
                 display:"flex", alignItems:"center", justifyContent:"center",
-                boxShadow:"0 3px 12px rgba(59,130,246,0.28)" }}>
+                border:"1px solid rgba(255,255,255,0.14)" }}>
                 <GraduationCap size={18} color="#fff" />
               </div>
               <div>

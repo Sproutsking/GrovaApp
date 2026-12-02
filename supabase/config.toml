@@ -496,3 +496,8 @@ verify_jwt = true
 [functions.community-bot-inbound]
 enabled = true
 verify_jwt = false
+
+[functions.xrd-institution-response]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/xrd-institution-response/index.ts"

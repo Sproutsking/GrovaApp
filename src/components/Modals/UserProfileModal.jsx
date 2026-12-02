@@ -721,8 +721,26 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
     setShowXRCOracle(false);
     setXrcInitialSection(resolveXrcInitialSection(selectedSection || (selectedRecordId ? "Records" : "Overview")));
     setXrcRecordId(selectedRecordId);
+    setXrcNotice("");
+    if (!isOwn) {
+      setShowDashboard(true);
+      setPublicXrdLoading(true);
+      setPublicXrdError("");
+      setPublicXrdShare(null);
+      try {
+        if (!profile?.username) throw new Error("This profile does not have a public username.");
+        const share = await getPublicXrdShare(profile.username);
+        if (!share) throw new Error("This profile does not have a public XRD share available.");
+        setPublicXrdShare(share);
+      } catch (error) {
+        console.error("[XRC] Could not load the visitor's public XRD snapshot:", error);
+        setXrcNotice(error?.message || "The public XRD snapshot could not be loaded.");
+      } finally {
+        setPublicXrdLoading(false);
+        setShowDashboard(false);
+      }
+    }
     setShowXRCProfile(true);
-    await reconcileXRCConnections();
   };
   const openXRD = () => {
     setShowXRCProfile(false);
@@ -780,6 +798,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
       }}
       currentUser={isOwn ? currentUser || { id: targetId } : currentUser}
       targetId={targetId}
+      isOwner={isOwn}
       verificationItems={isOwn ? dashboardEvidenceItems : publicXrdShare?.evidenceItems || []}
       publicSnapshot={isOwn ? null : publicXrdShare}
       forcePublicView={!isOwn}
@@ -1701,6 +1720,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                 verificationItems={verificationItems}
                 initialSection={xrcInitialSection}
                 xrdRecordId={xrcRecordId}
+                publicSnapshot={isOwn ? null : publicXrdShare}
                 notice={xrcNotice}
                 onClose={() => setShowXRCProfile(false)}
               />

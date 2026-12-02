@@ -14,7 +14,7 @@ The equation is a system model, not a marketing slogan:
 - **Economic cost**: actions carry a small EP cost that makes mass automated behavior less attractive while preserving normal use.
 - **Reputation**: contribution quality and verified participation accumulate over time.
 - **Behavioral consistency**: repeated behavior is evaluated for relevance, authenticity, and manipulation patterns.
-- **Attributable history**: campaign evidence and settlement are linked in the campaign ledger; XRC integration remains future work.
+- **Attributable history**: campaign events and settlements are captured in XTRC and presented in a permission-checked campaign record.
 
 No single factor is sufficient. EP cost alone is not proof of trust; identity alone is not proof of contribution.
 
@@ -48,11 +48,20 @@ Migration `107_creator_ads_marketplace.sql` and the Ads Centre implement a contr
 - Campaign creation and escrow debit are atomic. Matching is limited to creators who opted in and selected matching topics; invitations do not publish ads.
 - Creators can review the creative, terms, and campaign pool, then accept or decline. Only accepted campaigns can appear in the Home feed, and only to followers of participating creators.
 - Sponsored feed cards are labeled, have hide/report controls, and are limited to three placements per feed request and one impression per campaign/creator/viewer per UTC day.
+- The Home feed displays an eligible sponsored placement. Once an impression or action is recorded, the viewer can open the ad record and later reopen it from **My ad records**.
 - Clicks require a recorded viewable impression. Follow and community-join outcomes are attributed only when the viewer clicked the campaign and performs the action within seven days. Settlement waits until this attribution window closes.
 - Settlement is an owner-authorized, idempotent database operation. It pays creators, credits the configured platform treasury commission, refunds unused escrow, and records the settlement rule version.
 - Age targeting remains disabled. No age or inferred demographic data is used for eligibility.
 
 The impression event is a client-reported viewability signal (at least 50% visibility for one second), not proof of attention or a fraud-proof view. The current delivery surface is the unified Home feed; Reels, community promotion, Discovery/live inventory, and the creative-editor marketplace remain staged until they have equivalent policy, attribution, and reporting coverage.
+
+## Campaign Record and Attribution
+
+The campaign dossier is available to the advertiser, accepted creators, and authenticated viewers with a recorded campaign event. Viewers see their own event history and anonymized campaign totals; the advertiser and accepted creators can inspect creator-level attribution. The database enforces these access rules through `get_ad_campaign_dossier` and `get_my_ad_campaign_records`; clients do not receive other viewers' identities or raw event rows.
+
+Viewer percentages are calculated separately for impressions, clicks, follows, and community joins: the viewer's recorded events of that type divided by all campaign events of the same type. This is a share of tracked activity, not a blended score or causal measure of ad effectiveness. Creator event shares use the same per-type denominator. After settlement, payout shares compare actual creator EP against the applicable original 70% reach pool, 30% outcome pool, and total creator pool.
+
+XRC event-to-record coverage is shown separately from those activity and payout percentages. Campaign events and settlement rows are captured in XTRC; a matching XRC record confirms capture, not human attention, fraud-free behavior, or the truth of an action. The dossier does not claim that the full XTRC stream has been cryptographically verified.
 
 ## Engine Sequence
 
@@ -74,7 +83,7 @@ Xeevia must compare campaigns against an advertiser's existing channel using:
 - Attribution completeness.
 - Advertiser return.
 
-The architecture is a foundation, not a claim of market superiority. Before broad production rollout, add campaign-content moderation and advertiser policy review, live fraud monitoring, privacy/legal review, external-link risk controls, and measurement against advertiser alternatives. Apply migration 107 before enabling the marketplace in a deployed environment.
+The architecture is a foundation, not a claim of market superiority. Before broad production rollout, add campaign-content moderation and advertiser policy review, live fraud monitoring, privacy/legal review, external-link risk controls, and measurement against advertiser alternatives. Apply migrations 107, 122, and 147 before enabling campaign delivery and its XRC record dossier in a deployed environment.
 
 ## Engine Graph
 

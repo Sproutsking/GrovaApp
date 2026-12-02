@@ -275,11 +275,11 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
     }
   };
 
-  const openXRC = async () => {
+  const openXRC = () => {
+    setXrcNotice("");
     setShowXRD(false);
     setShowXRCOracle(false);
     setShowXRC(true);
-    await reconcileXRCConnections();
   };
 
   const openXRD = () => {

@@ -11,6 +11,11 @@ const isPublicClaim = (claim) => (
   && String(claim?.visibility || "").toLowerCase() === "public"
 );
 
+const safeEducationLevel = (claim) => {
+  const level = claim?.education_level || claim?.structured_claim?.educationLevel;
+  return ["primary", "secondary", "tertiary"].includes(level) ? level : null;
+};
+
 const isPublicEdge = (edge) => {
   const visibility = edge?.visibility ?? edge?.metadata?.visibility;
   return visibility == null || String(visibility).toLowerCase() === "public";
@@ -67,6 +72,7 @@ export const projectXrdPublicView = (data = {}, isPublicView = true) => {
     .map((claim) => ({
       id: claim.id,
       record_type: claim.record_type,
+      ...(claim.record_type === "education" ? { education_level: safeEducationLevel(claim) } : {}),
       title: claim.title,
       claim_text: claim.claim_text,
       structured_claim: claim.structured_claim,

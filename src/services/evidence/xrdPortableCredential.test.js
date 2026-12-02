@@ -119,6 +119,38 @@ describe("portable XRD credential", () => {
     expect(portable.credentialSubject.recordLifecycleStatus).toBe("withdrawn");
   });
 
+  it("preserves the education category and stage fields in portable records", () => {
+    const portable = buildPortableXrdCredential({
+      claim: {
+        ...claim,
+        record_type: "education",
+        education_level: "secondary",
+        structured_claim: {
+          educationLevel: "secondary",
+          institution: "North Valley High School",
+          schoolsAttended: ["North Valley High School"],
+          examBoard: "Example Examination Board",
+          examYear: "2025",
+          resultStatus: "Pass",
+        },
+      },
+      profile,
+    });
+
+    expect(portable.credentialSubject).toMatchObject({
+      recordType: "education",
+      educationLevel: "secondary",
+      structuredClaim: {
+        educationLevel: "secondary",
+        institution: "North Valley High School",
+        schoolsAttended: ["North Valley High School"],
+        examBoard: "Example Examination Board",
+        examYear: "2025",
+        resultStatus: "Pass",
+      },
+    });
+  });
+
   it("rejects incomplete claims and profiles rather than emitting malformed records", () => {
     expect(() => buildPortableXrdCredential({ claim: {}, profile })).toThrow(/saved XRD claim/i);
     expect(() => buildPortableXrdCredential({ claim, profile: {} })).toThrow(/profile ID/i);

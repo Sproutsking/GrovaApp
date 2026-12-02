@@ -12,9 +12,11 @@ import {
   X, Search, Loader, ArrowLeft, Copy, Check,
   Clock, Link2, Zap, CheckCircle,
   AlertTriangle, RefreshCw, ChevronRight,
-  GitBranch, Layers,
+  GitBranch, Layers, Sparkles,
 } from "lucide-react";
 import UserProfileModal from "../Modals/UserProfileModal";
+import AdRecordDashboard from "../Ads/AdRecordDashboard";
+import XrdRecordDossier from "./XrdRecordDossier";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 
 // ── Stream visual identity ─────────────────────────────────────────────────
@@ -128,6 +130,33 @@ export const resolveProfileTargetFromRecord = (record) => {
     verified: Boolean(profile.verified ?? payload.verified ?? false),
     verificationRecord: record,
   };
+};
+
+const AD_CAMPAIGN_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isAdCampaignRecord = (record) => {
+  const payload = record?.payload || {};
+  const event = String(payload.event || "").toLowerCase();
+  return Boolean(payload.campaign_id || payload.ad_campaign_id)
+    || event.startsWith("ad_")
+    || String(payload.entity_type || "").startsWith("ad_campaign");
+};
+
+export const resolveOracleResultDestination = (record) => {
+  if (!record) return { type: "record", record: null };
+  const payload = record.payload || {};
+  const campaignId = payload.campaign_id || payload.ad_campaign_id;
+
+  if (isAdCampaignRecord(record)) {
+    return {
+      type: "ad",
+      campaignId: AD_CAMPAIGN_ID_RE.test(String(campaignId || "")) ? String(campaignId) : null,
+    };
+  }
+
+  const profileTarget = resolveProfileTargetFromRecord(record);
+  if (profileTarget) return { type: "profile", profileTarget };
+  return { type: "record", record };
 };
 
 const CopyBtn = ({ text }) => {
@@ -553,10 +582,22 @@ const CSS = `
 
 /* ═══════════ IDLE ═══════════ */
 .xo3-idle {
-  flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+  position: relative; flex: 1; overflow-y: auto; display: flex; flex-direction: column;
   align-items: center; padding: 28px 20px 36px;
   scrollbar-width: thin; scrollbar-color: rgba(132,204,22,.1) transparent;
 }
+.xo3-idle::after {
+  content: ''; position: absolute; z-index: 0; pointer-events: none;
+  left: -20%; right: -20%; bottom: -34%; height: 66%;
+  transform: perspective(360px) rotateX(64deg);
+  transform-origin: center top;
+  background-image:
+    linear-gradient(rgba(132,204,22,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(132,204,22,.07) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.7), transparent 78%);
+}
+.xo3-idle > * { position: relative; z-index: 1; }
 .xo3-idle::-webkit-scrollbar { width: 3px; }
 .xo3-idle::-webkit-scrollbar-thumb { background: rgba(132,204,22,.1); border-radius: 2px; }
 
@@ -566,10 +607,24 @@ const CSS = `
   position: relative; width: 90px; height: 90px;
   display: flex; align-items: center; justify-content: center; margin-bottom: 22px;
 }
+.xo3-hero-orb::before {
+  content: ''; position: absolute; inset: -55px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(132,204,22,.13), rgba(16,185,129,.055) 34%, transparent 68%);
+}
+.xo3-hero-orb::after {
+  content: ''; position: absolute; inset: -45px; border-radius: 50%;
+  border: 1px dotted rgba(163,230,53,.28);
+  background: repeating-conic-gradient(from 2deg, rgba(163,230,53,.55) 0deg 1deg, transparent 1deg 12deg);
+  mask: radial-gradient(transparent 65%, #000 66%, #000 67%, transparent 68%);
+  animation: xo3-orb2 32s linear infinite;
+}
 .xo3-hero-core {
-  font-size: calc((32px) + 1px); z-index: 3; position: relative;
+  width: 46px; height: 46px; display: grid; place-items: center;
+  z-index: 3; position: relative;
+  border: 1px solid rgba(163,230,53,.72); border-radius: 15px;
+  background: radial-gradient(circle at 50% 30%, rgba(163,230,53,.2), rgba(2,8,4,.98) 72%);
   animation: xo3-glw 3s ease-in-out infinite;
-  filter: drop-shadow(0 0 18px rgba(132,204,22,.5));
+  filter: drop-shadow(0 0 18px rgba(132,204,22,.5)); box-shadow: inset 0 0 15px rgba(16,185,129,.16);
 }
 .xo3-hero-ring {
   position: absolute; border-radius: 50%; border: 1px solid;
@@ -891,6 +946,7 @@ const CSS = `
 const NodeCard = React.forwardRef(({ record, role, onClick, delay = 0, compact = false }, ref) => {
   const s = sv(record?.stream_type);
   if (!record) return null;
+  const restrictedAd = isAdCampaignRecord(record);
   const roleLabels = { prev:"← Precedes", next:"Follows →", actor:"Same Actor", related:"Linked" };
   return (
     <div
@@ -906,12 +962,13 @@ const NodeCard = React.forwardRef(({ record, role, onClick, delay = 0, compact =
       </div>
       <div className="xo3-node-glyph">{s.glyph}</div>
       <div className="xo3-node-ev">
-        <span className="xo3-node-em">{eventIcon(record.payload)}</span>
-        <span className="xo3-node-name">{humanEvent(record.payload)}</span>
+        <span className="xo3-node-em">{restrictedAd ? "◈" : eventIcon(record.payload)}</span>
+        <span className="xo3-node-name">{restrictedAd ? "Restricted campaign record" : humanEvent(record.payload)}</span>
       </div>
       <div className="xo3-node-meta">
-        <span className="xo3-node-time"><Clock size={8}/> {fmtAgo(record.timestamp)}</span>
-        <span className="xo3-node-hash">{trunc(record.record_hash, 6)}</span>
+        {restrictedAd
+          ? <span className="xo3-node-time">Access controlled</span>
+          : <><span className="xo3-node-time"><Clock size={8}/> {fmtAgo(record.timestamp)}</span><span className="xo3-node-hash">{trunc(record.record_hash, 6)}</span></>}
       </div>
       {role === "center" && <>
         <div className="xo3-node-pulse"/>
@@ -945,6 +1002,7 @@ const ChainThread = ({ chain, centerIdx, onSelect }) => {
         {chain.map((rec, i) => {
           const s = sv(rec.stream_type);
           const isC = i === centerIdx;
+          const restrictedAd = isAdCampaignRecord(rec);
           return (
             <React.Fragment key={rec.record_id}>
               {i > 0 && <div className="xo3-thread-seg" style={{ "--c": s.color }}/>}
@@ -952,7 +1010,7 @@ const ChainThread = ({ chain, centerIdx, onSelect }) => {
                 style={{ "--c": s.color, "--g": s.glow }} onClick={() => onSelect(rec)}>
                 <div className="xo3-thread-dot"/>
                 {isC && <div className="xo3-thread-ring"/>}
-                <div className="xo3-thread-tip">{humanEvent(rec.payload)}</div>
+                <div className="xo3-thread-tip">{restrictedAd ? "Restricted campaign record" : humanEvent(rec.payload)}</div>
               </div>
             </React.Fragment>
           );
@@ -963,7 +1021,7 @@ const ChainThread = ({ chain, centerIdx, onSelect }) => {
 };
 
 // ── Detail Panel ──────────────────────────────────────────────────────────
-const DetailPanel = ({ record, onClose, onExpand, onTrace }) => {
+const DetailPanel = ({ record, onClose, onExpand, onTrace, onOpenDossier }) => {
   if (!record) return null;
   const s = sv(record.stream_type);
   const data = Object.entries(record.payload || {}).filter(([k]) => k !== "event");
@@ -1009,6 +1067,7 @@ const DetailPanel = ({ record, onClose, onExpand, onTrace }) => {
       )}
       <div className="xo3-detail-footer">
         <button className="xo3-detail-action" onClick={() => onTrace(record.record_id)}><GitBranch size={11}/> Trace</button>
+        <button className="xo3-detail-action" onClick={() => onOpenDossier(record)}><Sparkles size={11}/> XRD</button>
         <button className="xo3-detail-action xo3-detail-action--hi" onClick={() => onExpand(record)}><Zap size={11}/> Expand</button>
       </div>
     </div>
@@ -1029,6 +1088,7 @@ const TraceView = ({ chain, loading, onNodeClick }) => {
       {chain.map((rec, i) => {
         const s = sv(rec.stream_type);
         const isLast = i === chain.length - 1;
+        const restrictedAd = isAdCampaignRecord(rec);
         return (
           <div key={rec.record_id} className="xo3-trace-item">
             <div className="xo3-trace-left">
@@ -1041,9 +1101,9 @@ const TraceView = ({ chain, loading, onNodeClick }) => {
                 <span className="xo3-trace-bdepth">#{rec._depth ?? i}</span>
                 {rec._hashValid !== false ? <CheckCircle size={11} color="#84cc16"/> : <AlertTriangle size={11} color="#f87171"/>}
               </div>
-              <div className="xo3-trace-bevent">{eventIcon(rec.payload)} {humanEvent(rec.payload)}</div>
-              <div className="xo3-trace-bhash">{trunc(rec.record_hash, 14)}</div>
-              <div className="xo3-trace-btime">{fmtFull(rec.timestamp)}</div>
+              <div className="xo3-trace-bevent">{restrictedAd ? "◈ Restricted campaign record" : `${eventIcon(rec.payload)} ${humanEvent(rec.payload)}`}</div>
+              <div className="xo3-trace-bhash">{restrictedAd ? "Access controlled" : trunc(rec.record_hash, 14)}</div>
+              <div className="xo3-trace-btime">{restrictedAd ? "Access controlled" : fmtFull(rec.timestamp)}</div>
             </div>
           </div>
         );
@@ -1071,7 +1131,7 @@ const IdleView = ({ feed, stats, error, onEnterRecord, onQuickSearch, onClose })
     <div className="xo3-idle">
       <div className="xo3-hero">
         <div className="xo3-hero-orb">
-          <div className="xo3-hero-core">⛓</div>
+          <div className="xo3-hero-core"><Sparkles size={25} strokeWidth={1.7}/></div>
           <div className="xo3-hero-ring xo3-hero-ring-1"/>
           <div className="xo3-hero-ring xo3-hero-ring-2"/>
           <div className="xo3-hero-ring xo3-hero-ring-3"/>
@@ -1127,12 +1187,13 @@ const IdleView = ({ feed, stats, error, onEnterRecord, onQuickSearch, onClose })
           <div className="xo3-feed-grid">
             {feed.slice(0, 9).map(rec => {
               const s = sv(rec.stream_type);
+              const restrictedAd = isAdCampaignRecord(rec);
               return (
                 <div key={rec.record_id} className="xo3-feed-item"
                   style={{ "--fc": s.color, "--fd": s.dim }} onClick={() => onEnterRecord(rec)}>
                   <span className="xo3-feed-stream" style={{ color: s.color }}>{s.glyph} {rec.stream_type}</span>
-                  <span className="xo3-feed-ev">{eventIcon(rec.payload)} {humanEvent(rec.payload)}</span>
-                  <span className="xo3-feed-time">{fmtAgo(rec.timestamp)}</span>
+                  <span className="xo3-feed-ev">{restrictedAd ? "◈ Restricted campaign record" : `${eventIcon(rec.payload)} ${humanEvent(rec.payload)}`}</span>
+                  <span className="xo3-feed-time">{restrictedAd ? "Access controlled" : fmtAgo(rec.timestamp)}</span>
                 </div>
               );
             })}
@@ -1144,13 +1205,13 @@ const IdleView = ({ feed, stats, error, onEnterRecord, onQuickSearch, onClose })
 };
 
 // ── Network View ──────────────────────────────────────────────────────────
-const NetworkView = ({ centerRecord, network, loading, onNodeClick, onChainSelect, chain, chainCenterIdx, showDetail, selectedNode, onDetailClose, onExpand, onTrace }) => {
+const NetworkView = ({ centerRecord, network, loading, onNodeClick, onChainSelect, chain, chainCenterIdx, showDetail, selectedNode, onDetailClose, onExpand, onTrace, onOpenDossier }) => {
   const { prev, next, actorEvents, relatedEvents } = network;
   const cs = sv(centerRecord?.stream_type);
   return (
     <div className="xo3-net">
       {showDetail && selectedNode && (
-        <DetailPanel record={selectedNode} onClose={onDetailClose} onExpand={onExpand} onTrace={onTrace}/>
+        <DetailPanel record={selectedNode} onClose={onDetailClose} onExpand={onExpand} onTrace={onTrace} onOpenDossier={onOpenDossier}/>
       )}
       <div className="xo3-net-canvas">
         {loading && (
@@ -1294,7 +1355,7 @@ const OracleHeader = ({ stats, feed, phase, onBack, onClose, onRefresh, searchin
                     <span className="xo3-ticker-glyph" style={{ color: s.color }}>{s.glyph}</span>
                     <span className="xo3-ticker-name" style={{ color: s.color }}>{rec.stream_type}</span>
                     {!rec._placeholder && (
-                      <span className="xo3-ticker-ev">{humanEvent(rec.payload)}</span>
+                      <span className="xo3-ticker-ev">{isAdCampaignRecord(rec) ? "Restricted campaign record" : humanEvent(rec.payload)}</span>
                     )}
                   </div>
                   <span className="xo3-ticker-sep">·</span>
@@ -1309,7 +1370,7 @@ const OracleHeader = ({ stats, feed, phase, onBack, onClose, onRefresh, searchin
 };
 
 // ── Search Zone Component ─────────────────────────────────────────────────
-const SearchZone = ({ query, setQuery, onSearch, searching, inputRef, liveResults = [] }) => {
+const SearchZone = ({ query, setQuery, onSearch, onSelectResult, searching, inputRef, liveResults = [] }) => {
   const [focused, setFocused] = useState(false);
 
   const SEARCH_OPTIONS = [
@@ -1369,9 +1430,11 @@ const SearchZone = ({ query, setQuery, onSearch, searching, inputRef, liveResult
         {focused && (liveResults.length > 0 || eventSuggestions.length > 0) && (
           <div className="xo3-search-suggestions">
             {liveResults.slice(0, 6).map((record) => (
-              <button key={record.record_id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onSearch(query.trim())}>
-                <span>{record._profile?.full_name || record._profile?.username || record.payload?.text || "Platform match"}</span>
-                <code>{record._matchType || record.payload?.event}</code>
+              <button key={record.record_id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onSelectResult(record)}>
+                <span>{isAdCampaignRecord(record)
+                  ? "Campaign record"
+                  : record._profile?.full_name || record._profile?.username || record.payload?.text || "Platform match"}</span>
+                <code>{isAdCampaignRecord(record) ? "restricted" : record._matchType || record.payload?.event}</code>
               </button>
             ))}
             {eventSuggestions.map((item) => (
@@ -1416,14 +1479,15 @@ const OracleResultCards = ({ records, onSelect }) => {
       {records.slice(0, 24).map((record, index) => {
         const style = sv(record.stream_type);
         const profile = record._profile;
-        const label = profile?.full_name || profile?.username || humanEvent(record.payload);
-        const subject = record.payload?.post_id || record.payload?.profile_id || record.payload?.transaction_id || record.payload?.tx_id || record.actor_id;
-        const imageUrl = resultImageUrl(record);
+        const restrictedAd = isAdCampaignRecord(record);
+        const label = restrictedAd ? "Campaign record" : profile?.full_name || profile?.username || humanEvent(record.payload);
+        const subject = restrictedAd ? null : record.payload?.post_id || record.payload?.profile_id || record.payload?.transaction_id || record.payload?.tx_id || record.actor_id;
+        const imageUrl = restrictedAd ? null : resultImageUrl(record);
         return (
           <button
             key={`${record.record_id || index}`}
             type="button"
-            aria-label={`Open verification result ${label}`}
+            aria-label={`Open XRD record ${label}`}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -1436,7 +1500,7 @@ const OracleResultCards = ({ records, onSelect }) => {
             </span>
             <span style={{ minWidth: 0, flex: 1 }}>
               <strong style={{ display: "block", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</strong>
-              <span style={{ display: "block", marginTop: 4, color: "rgba(255,255,255,.48)", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{humanEvent(record.payload)} · {record.stream_type} · {trunc(subject, 22)}</span>
+              <span style={{ display: "block", marginTop: 4, color: "rgba(255,255,255,.48)", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{restrictedAd ? "Restricted ad record · open to check access" : `${humanEvent(record.payload)} · ${record.stream_type} · ${trunc(subject, 22)}`}</span>
             </span>
             <ChevronRight size={16} color={style.color} />
           </button>
@@ -1464,17 +1528,19 @@ const XRCOracleExplorer = ({ onClose, xrcService, currentUser, notice = "" }) =>
   const [searchResults, setSearchResults] = useState([]);
   const [liveResults, setLiveResults] = useState([]);
   const [profileTarget, setProfileTarget] = useState(null);
+  const [recordTarget, setRecordTarget] = useState(null);
+  const [adCampaignTarget, setAdCampaignTarget] = useState(null);
   const [stats,         setStats]         = useState(null);
   const [feed,          setFeed]          = useState([]);
   const inputRef = useRef(null);
 
   useEffect(() => {
     const handleEscape = (event) => {
-      if (event.key === "Escape") onClose?.();
+      if (event.key === "Escape" && !profileTarget && !recordTarget && !adCampaignTarget) onClose?.();
     };
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [onClose]);
+  }, [onClose, profileTarget, recordTarget, adCampaignTarget]);
 
   const loadOverview = useCallback(async () => {
     if (!xrcService) return;
@@ -1562,14 +1628,28 @@ const XRCOracleExplorer = ({ onClose, xrcService, currentUser, notice = "" }) =>
     finally { setNetLoading(false); }
   }, [xrcService]);
 
-  const selectSearchResult = useCallback(async (record) => {
-    const profileTargetFromRecord = resolveProfileTargetFromRecord(record);
-    if (profileTargetFromRecord) {
-      setProfileTarget(profileTargetFromRecord);
+  const selectSearchResult = useCallback((record) => {
+    const destination = resolveOracleResultDestination(record);
+    if (destination.type === "profile") {
+      setProfileTarget(destination.profileTarget);
       return;
     }
-    await expandNetwork(record);
-  }, [expandNetwork]);
+    if (destination.type === "ad") {
+      if (destination.campaignId) {
+        setRecordTarget(null);
+        setAdCampaignTarget(destination.campaignId);
+      } else {
+        setAdCampaignTarget(null);
+        setRecordTarget({
+          record: null,
+          accessError: "This ad record is unavailable because its campaign reference is missing or invalid.",
+        });
+      }
+      return;
+    }
+    setAdCampaignTarget(null);
+    setRecordTarget({ record: destination.record });
+  }, []);
 
   const traceToGenesis = useCallback(async (recordId) => {
     if (!xrcService) return;
@@ -1612,6 +1692,7 @@ const XRCOracleExplorer = ({ onClose, xrcService, currentUser, notice = "" }) =>
           query={query}
           setQuery={setQuery}
           onSearch={oracleSearch}
+          onSelectResult={selectSearchResult}
           searching={searching}
           inputRef={inputRef}
           liveResults={liveResults}
@@ -1621,7 +1702,7 @@ const XRCOracleExplorer = ({ onClose, xrcService, currentUser, notice = "" }) =>
         <div className="xo3-stage">
           {phase === "idle" && (
             <IdleView feed={feed} stats={stats} error={error}
-              onEnterRecord={expandNetwork}
+              onEnterRecord={selectSearchResult}
               onQuickSearch={q => { setQuery(q); oracleSearch(q); }}
               onClose={onClose}/>
           )}
@@ -1638,15 +1719,24 @@ const XRCOracleExplorer = ({ onClose, xrcService, currentUser, notice = "" }) =>
           {phase === "network" && centerRecord && (
             <NetworkView
               centerRecord={centerRecord} network={network} loading={netLoading}
-              onNodeClick={rec => { setSelectedNode(rec); setShowDetail(true); }}
-              onChainSelect={rec => { setQuery(trunc(rec.record_id, 18)); expandNetwork(rec); }}
+              onNodeClick={rec => {
+                if (isAdCampaignRecord(rec)) selectSearchResult(rec);
+                else { setSelectedNode(rec); setShowDetail(true); }
+              }}
+              onChainSelect={rec => {
+                if (isAdCampaignRecord(rec)) selectSearchResult(rec);
+                else { setQuery(trunc(rec.record_id, 18)); expandNetwork(rec); }
+              }}
               chain={chain} chainCenterIdx={chainIdx}
               showDetail={showDetail} selectedNode={selectedNode}
-              onDetailClose={() => setShowDetail(false)} onExpand={rec => { setShowDetail(false); setQuery(trunc(rec.record_id, 18)); expandNetwork(rec); }} onTrace={traceToGenesis}
+              onDetailClose={() => setShowDetail(false)}
+              onExpand={rec => { setShowDetail(false); setQuery(trunc(rec.record_id, 18)); expandNetwork(rec); }}
+              onTrace={traceToGenesis}
+              onOpenDossier={selectSearchResult}
             />
           )}
           {phase === "trace" && (
-            <TraceView chain={traceChain} loading={traceLoading} onNodeClick={rec => { setQuery(trunc(rec.record_id, 18)); expandNetwork(rec); }}/>
+            <TraceView chain={traceChain} loading={traceLoading} onNodeClick={selectSearchResult}/>
           )}
         </div>
       </div>
@@ -1658,6 +1748,17 @@ const XRCOracleExplorer = ({ onClose, xrcService, currentUser, notice = "" }) =>
             verificationRecord={profileTarget.verificationRecord}
           onClose={() => setProfileTarget(null)}
         />
+      )}
+      {recordTarget && (
+        <XrdRecordDossier
+          record={recordTarget.record}
+          accessError={recordTarget.accessError}
+          xrcService={xrcService}
+          onClose={() => setRecordTarget(null)}
+        />
+      )}
+      {adCampaignTarget && (
+        <AdRecordDashboard campaignId={adCampaignTarget} onClose={() => setAdCampaignTarget(null)} />
       )}
     </>,
     document.body

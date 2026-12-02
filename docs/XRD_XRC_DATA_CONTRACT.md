@@ -22,6 +22,8 @@ The product has three distinct surfaces over a shared evidence and event model:
 
 Evidence connectors and the XRD evidence graph supply source observations and typed relationships to XRD. The XRC protocol may record important changes to those entities, but an XRC event does not replace the entity or its source evidence. XRD’s Evidence Q&A is likewise distinct from XRC Oracle: it searches XRD evidence, not the integrity ledger.
 
+In the current Oracle, profile search results open the profile XRD, stored XRC results open a record dossier with an on-demand hash-integrity check, and synthetic platform-content matches are explicitly shown as source matches rather than chain records. Ad-campaign-associated results open the campaign dossier through `get_ad_campaign_dossier`; there is no generic-record fallback when the campaign reference is missing or the server denies access. Search-result cards avoid displaying campaign event details, but presentation logic is not an authorization boundary: deployed XRC row policies and the dossier RPC remain authoritative.
+
 The prototype in `public/xrd.jsx` is a valuable interaction reference: it makes Owner/Public mode explicit, keeps visibility on individual records, gives verification outcomes provenance, and lets a viewer follow a record through evidence and authority. Its sample records, source attestations, Oracle results, and activity are fixtures; they are not live verifications. Its embedded “XRC Oracle” destination is a prototype-era shortcut, not the current product boundary.
 
 ### Published product direction
@@ -46,7 +48,7 @@ The Oracle's published query areas are Trust, Identity, Business, Reputation, Kn
 
 An owner view is the management surface for claims, evidence, bindings, grants, and settings. Public view is a projection of only the records and fields the server authorizes for that audience. An owner-facing “Preview public view” control is useful, but it must render the same projection as an actual public viewer; it must not merely hide owner controls while leaving private data in the displayed graph, counts, search results, or Oracle context.
 
-The public XRD is a selected record about a person, not a social feed: it should foreground owner-published identity context and records with clear source/evidence provenance. It must not expose likes, post comments, or record remarks, nor reduce a person to an engagement or verification percentage. A linked source observation is context for a claim, not automatic confirmation.
+The public XRD is a selected record about a person, not a social feed: it should foreground owner-published identity context and records with clear source/evidence provenance. Internal XERC events and record remarks remain private. Imported external engagement evidence can appear only when it is verified and the owner explicitly sets that item to public; it must not be inferred from a connected account. XRD must not reduce a person to an engagement or verification percentage. A linked source observation is context for a claim, not automatic confirmation.
 
 Visibility is per entity and relationship. Publishing a claim does not publish its evidence, identity binding, source connection, raw payload, or XRC event. A public graph must omit an edge if either endpoint or the edge itself is not visible. Aggregate counts and empty-state messages must also avoid revealing hidden records. Server-side authorization is authoritative; a UI preview is not an access-control boundary.
 
@@ -234,7 +236,7 @@ The migration disables the legacy client-hash append RPC. The client append path
 
 Coverage limits remain material:
 
-- Migration `107_creator_ads_marketplace.sql` provides campaign event and settlement tables. Their XRC capture is defined by migration 121 and is only effective after that migration is applied; it records events accepted by those tables and their deduplication rules, not every ad render or external conversion. Verify impression, click, follow/community conversion, settlement, and refund flows against the deployed database.
+- Migration `107_creator_ads_marketplace.sql` provides campaign event and settlement tables. Their XRC capture is defined by migration `122_xrc_engagement_and_ad_event_capture.sql`; it records events accepted by those tables and their deduplication rules, not every ad render or external conversion. Migration `147_ad_campaign_record_dossier.sql` adds the permission-checked campaign dossier and private viewer history. The dossier reports event-to-record coverage but does not independently verify the full XTRC chain or prove human attention. Verify impression, click, follow/community conversion, settlement, and refund flows against the deployed database.
 - Content version hashes are commitments, not saved snapshots; they can detect a mismatch when the original version is available, but cannot restore or replay deleted content.
 - Trigger coverage is only effective after all relevant migrations are applied to the deployed database. Repository presence, tests, and a successful build do not prove deployment.
 - XRC has no public receipt projection, global checkpoint, external blockchain anchor, or proof of event truth/completeness. Do not describe it as on-chain or independently notarized.

@@ -1,18 +1,21 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { buildXrdIdentityDetailRows, getXrdIdentityBindings, getXrdIdentityDetails, getXrdIdentityRowStatus, getXrcRecordSummary, getXrdPhotoSources, getXrdProfileAvatarCandidates, resolveXrdInitialSection, resolveXrcInitialSection, SOURCE_PLATFORMS, XRC_NAV_GROUPS, XrdEvidenceGraph } from "./EvidenceProfileWorkspace";
+import { buildXrdIdentityDetailRows, getXrdIdentityBindings, getXrdIdentityDetails, getXrdIdentityRowStatus, getXrcRecordSummary, getXrdPhotoSources, getXrdProfileAvatarCandidates, resolveXrdInitialSection, SOURCE_PLATFORMS, XrdEvidenceGraph } from "./EvidenceProfileWorkspace";
 import ProfileEvidenceWorkspace from "./EvidenceProfileWorkspace";
-import XRCProfileDashboard from "./XRCProfileDashboard";
+import XRCProfileDashboard, { resolveXrcInitialSection, XRC_NAV_GROUPS } from "./XRCProfileDashboard";
+import { Settings } from "../xrd/sections/Settings";
 import xrdRecordService from "../../services/evidence/xrdRecordService";
 import { supabase } from "../../services/config/supabase";
 
 const mockXrcRows = [];
 const mockPublicXrcRows = [];
+const mockXrdLinkInsert = jest.fn();
 
 jest.mock("../../services/config/supabase", () => {
   const createQuery = (table) => {
     const result = { data: table === "xrc_records" ? mockXrcRows : [], error: null };
+    let updated = false;
     const query = {
       select: () => query,
       eq: () => query,
@@ -20,11 +23,14 @@ jest.mock("../../services/config/supabase", () => {
       limit: () => query,
       in: () => query,
       upsert: () => query,
-      insert: () => query,
-      update: () => query,
+      insert: (values) => { if (table === "xrd_public_links") mockXrdLinkInsert(values); return query; },
+      update: () => { updated = true; return query; },
       delete: () => query,
-      maybeSingle: () => Promise.resolve({ data: null, error: null }),
-      single: () => Promise.resolve({ data: null, error: null }),
+      maybeSingle: () => Promise.resolve({
+        data: table === "profiles" && updated ? { id: "owner-1" } : null,
+        error: null,
+      }),
+      single: () => Promise.resolve({ data: table === "xrd_public_links" ? { id: "saved-portfolio-link" } : null, error: null }),
       then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
     };
     return query;
@@ -50,7 +56,17 @@ jest.mock("../../services/xrc", () => ({
 
 jest.mock("../../services/evidence/evidenceService", () => ({
   __esModule: true,
-  default: { getEvidenceEdgesForItemIds: () => Promise.resolve([]) },
+  default: {
+    getEvidenceEdgesForItemIds: () => Promise.resolve([]),
+    getEvidenceForProfile: () => Promise.resolve([]),
+  },
+}));
+
+jest.mock("../../services/identity/connectionsService", () => ({
+  __esModule: true,
+  default: {
+    listConnections: jest.fn(() => Promise.resolve([])),
+  },
 }));
 
 jest.mock("../../services/evidence/xrdRecordService", () => ({
@@ -58,6 +74,9 @@ jest.mock("../../services/evidence/xrdRecordService", () => ({
   default: {
     listClaims: jest.fn(() => Promise.resolve([])),
     listIdentityBindings: jest.fn(() => Promise.resolve([])),
+    createClaim: jest.fn(() => Promise.resolve({ id: "created-record" })),
+    linkEvidence: jest.fn(() => Promise.resolve({ id: "created-evidence-link" })),
+    updateClaimVisibility: jest.fn(() => Promise.resolve({ id: "updated-record" })),
   },
   compareEvidenceSnapshot: jest.fn(),
 }));
@@ -237,15 +256,19 @@ it("lists Apple as an XRD source supported by the connection service", () => {
 });
 
 it("keeps the XRC navigation broad and opens at its overview", () => {
-  expect(XRC_NAV_GROUPS.flatMap(([, sections]) => sections)).toEqual([
-    "Overview", "Identity", "Records", "Evidence", "Graph", "Chains", "Activity", "Verification", "Sources",
+  expect(XRC_NAV_GROUPS).toEqual([
+    ["CORE", ["Overview", "Identity"]],
+    ["GRAPH", ["Records", "Evidence", "Graph", "Chains", "Remarks", "Verification", "Sources"]],
+    ["COLLECTIONS", ["Projects", "Credentials", "Achievements"]],
+    ["CONTROL", ["Activity", "Permissions", "Audit", "XRC Oracle", "Settings"]],
   ]);
   expect(resolveXrcInitialSection()).toBe("Overview");
   expect(resolveXrcInitialSection("Records")).toBe("Records");
+  expect(resolveXrcInitialSection("XRC Oracle")).toBe("XRC Oracle");
   expect(resolveXrcInitialSection("Oracle")).toBe("Overview");
 });
 
-it("renders XRC with its network overview and full desktop/mobile navigation", async () => {
+it("opens XRC directly in a full-screen workspace", async () => {
   render(
     <XRCProfileDashboard
       profile={{ id: "owner-1", fullName: "Ada Lovelace", username: "ada" }}
@@ -255,30 +278,22 @@ it("renders XRC with its network overview and full desktop/mobile navigation", a
     />,
   );
 
-  expect(await screen.findByRole("heading", { name: "XRC · Chain of Chains" })).not.toBeNull();
-  expect(screen.getByText("Xeevia Record Chain")).not.toBeNull();
-  expect(screen.getByRole("navigation", { name: "XRC sections" })).not.toBeNull();
-  expect(screen.getAllByRole("button", { name: "Overview" }).length).toBeGreaterThan(0);
+  expect(screen.getByRole("dialog", { name: "XRC workspace" })).toHaveAttribute("aria-modal", "true");
+  expect(await screen.findByText("What this record can answer")).not.toBeNull();
+  expect(screen.getByRole("navigation", { name: "XRD sections" })).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Open XRD" })).not.toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Records" }).length).toBeGreaterThan(0);
-  expect(screen.getAllByRole("button", { name: "Chains" }).length).toBeGreaterThan(0);
-  expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "XRC Oracle" }).length).toBeGreaterThan(0);
+  const sectionNav = screen.getByRole("navigation", { name: "XRD sections" });
+  for (const [, sections] of XRC_NAV_GROUPS) {
+    for (const section of sections) {
+      fireEvent.click(within(sectionNav).getByRole("button", { name: section }));
+      expect(within(sectionNav).getByRole("button", { name: section })).toHaveClass("on");
+    }
+  }
 });
 
-it("lets the owner make an individual XRC record public", async () => {
-  mockXrcRows.splice(0, mockXrcRows.length, {
-    record_id: "record-1",
-    stream_type: "XERC",
-    previous_hash: "parent-hash",
-    record_hash: "record-hash",
-    actor_id: "owner-1",
-    payload: { event: "reel_view_count_changed", outcome: "committed" },
-    timestamp: Date.now(),
-    stream_sequence: 4,
-    is_public: false,
-  });
-  mockPublicXrcRows.splice(0);
-  supabase.rpc.mockResolvedValue({ data: true, error: null });
-
+it("renders the owner XRD concept at the records section", async () => {
   render(
     <XRCProfileDashboard
       profile={{ id: "owner-1", fullName: "Ada Lovelace", username: "ada" }}
@@ -289,34 +304,113 @@ it("lets the owner make an individual XRC record public", async () => {
     />,
   );
 
-  const visibilitySwitch = await screen.findByRole("switch", { name: "Make public: reel view count changed" });
-  fireEvent.click(visibilitySwitch);
-
-  await waitFor(() => {
-    expect(supabase.rpc).toHaveBeenCalledWith("set_xrc_record_visibility", {
-      p_record_id: "record-1",
-      p_is_public: true,
-    });
-    expect(screen.getByRole("switch", { name: "Make private: reel view count changed" })).toHaveAttribute("aria-checked", "true");
-  });
+  expect(await screen.findByRole("heading", { name: "Records" })).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Owner" })).toBeInTheDocument();
+  expect(screen.queryByText("Full Transcript")).not.toBeInTheDocument();
 });
 
-it("loads another profile's explicitly shared XRC records without exposing owner controls", async () => {
-  mockXrcRows.splice(0);
-  mockPublicXrcRows.splice(0, mockPublicXrcRows.length, {
-    record_id: "shared-record",
-    stream_type: "XCRC",
-    previous_hash: "parent-hash",
-    record_hash: "shared-hash",
-    actor_id: "owner-1",
-    payload: { event: "post_created", outcome: "committed" },
-    timestamp: Date.now(),
-    stream_sequence: 2,
-    is_public: true,
-  });
-  supabase.rpc.mockClear();
-  supabase.rpc.mockImplementation(() => Promise.resolve({ data: mockPublicXrcRows, error: null }));
+it("renders a visitor XRD concept without owner controls", async () => {
+  render(
+    <XRCProfileDashboard
+      profile={{ id: "owner-1", fullName: "Ada Lovelace", username: "ada" }}
+      currentUser={{ id: "viewer-1" }}
+      targetId="owner-1"
+      initialSection="Records"
+      publicSnapshot={{ claims: [], evidenceItems: [], links: [] }}
+      onClose={jest.fn()}
+    />,
+  );
 
+  expect(await screen.findByRole("heading", { name: "Records" })).not.toBeNull();
+  expect(screen.getByText("Education and Project records the owner has made public.")).toBeInTheDocument();
+  expect(screen.queryByText("Full Transcript")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Owner" })).not.toBeInTheDocument();
+});
+
+it("renders public Education and Portfolio data from the sanitized snapshot", async () => {
+  const publicSnapshot = {
+    claims: [
+      {
+        id: "education-uuid",
+        record_type: "education",
+        title: "BSc Computer Science",
+        claim_text: "Completed a Bachelor of Science in Computer Science.",
+        structured_claim: { institution: "Example University" },
+        lifecycle_status: "published",
+        visibility: "public",
+        created_at: "2026-10-02T00:00:00.000Z",
+        evidence_links: [],
+      },
+      {
+        id: "project-uuid",
+        record_type: "project",
+        title: "Open source project",
+        claim_text: "Built an open source project.",
+        structured_claim: { organization: "Example Org" },
+        lifecycle_status: "published",
+        visibility: "public",
+        created_at: "2026-10-02T00:00:00.000Z",
+        evidence_links: [],
+      },
+    ],
+    evidenceItems: [],
+    links: [
+      { id: "public-link", category: "portfolio", label: "Public portfolio", url: "https://example.test/public", visibility: "public" },
+      { id: "private-link", category: "portfolio", label: "Private portfolio", url: "https://example.test/private", visibility: "private" },
+      { id: "public-social", category: "social", label: "GitHub", url: "https://github.com/ada", visibility: "public" },
+      { id: "private-social", category: "social", label: "Private social", url: "https://example.test/private-social", visibility: "private" },
+    ],
+    identityDetails: { headline: "Public profile headline", privateField: "Never display this" },
+  };
+  render(
+    <XRCProfileDashboard
+      profile={{ id: "owner-1", fullName: "Ada Lovelace", username: "ada" }}
+      currentUser={{ id: "viewer-1" }}
+      targetId="owner-1"
+      initialSection="Records"
+      publicSnapshot={publicSnapshot}
+      onClose={jest.fn()}
+    />,
+  );
+
+  expect(await screen.findByText("BSc Computer Science")).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "XRD sections" })).getByRole("button", { name: "Projects" }));
+  expect(await screen.findByText("Open source project")).toBeInTheDocument();
+  expect(screen.getByText("Public portfolio")).toBeInTheDocument();
+  expect(screen.queryByText("Private portfolio")).not.toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "XRD sections" })).getByRole("button", { name: "Identity" }));
+  expect(await screen.findByText("Public profile headline")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", "https://github.com/ada");
+  expect(screen.queryByText("Never display this")).not.toBeInTheDocument();
+  expect(screen.queryByText("Private social")).not.toBeInTheDocument();
+});
+
+it("loads another user's public XRC snapshot when opened from a local profile", async () => {
+  supabase.rpc.mockImplementation((name) => Promise.resolve({
+    data: name === "get_public_xrd_share" ? {
+      profile: { id: "owner-1", username: "ada" },
+      claims: [
+        {
+          id: "public-education",
+          record_type: "education",
+          title: "Public degree",
+          claim_text: "Completed a public degree.",
+          lifecycle_status: "published",
+          visibility: "public",
+        },
+        {
+          id: "private-education",
+          record_type: "education",
+          title: "Private degree",
+          claim_text: "This record must remain private.",
+          lifecycle_status: "published",
+          visibility: "private",
+        },
+      ],
+      evidenceItems: [],
+    } : [],
+    error: null,
+  }));
   render(
     <XRCProfileDashboard
       profile={{ id: "owner-1", fullName: "Ada Lovelace", username: "ada" }}
@@ -327,12 +421,67 @@ it("loads another profile's explicitly shared XRC records without exposing owner
     />,
   );
 
-  expect(await screen.findByText("post created")).toBeInTheDocument();
-  expect(supabase.rpc).toHaveBeenCalledWith("get_xrd_public_xrc_events", {
-    p_profile_id: "owner-1",
-    p_xrd_record_id: null,
-  });
-  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  expect(await screen.findByText("Public degree")).toBeInTheDocument();
+  expect(screen.queryByText("Private degree")).not.toBeInTheDocument();
+  expect(supabase.rpc).toHaveBeenCalledWith("get_public_xrd_share", { p_username: "ada" });
+});
+
+it("saves XRD preference switches to the profile", async () => {
+  render(<Settings own profileId="owner-1" />);
+  const toggle = await screen.findByRole("switch", { name: "Show record counts to visitors" });
+
+  expect(toggle).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(toggle);
+
+  await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));
+  expect(screen.getByText("Show record counts to visitors preference saved.")).toBeInTheDocument();
+});
+
+it("creates Education claims and Portfolio links through the live XRC workspace", async () => {
+  xrdRecordService.createClaim.mockClear();
+  mockXrdLinkInsert.mockClear();
+  render(
+    <XRCProfileDashboard
+      profile={{ id: "owner-1", fullName: "Ada Lovelace", username: "ada" }}
+      currentUser={{ id: "owner-1" }}
+      targetId="owner-1"
+      initialSection="Records"
+      onClose={jest.fn()}
+    />,
+  );
+  const sectionNav = within(screen.getByRole("navigation", { name: "XRD sections" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Education" }));
+  fireEvent.change(screen.getByLabelText("Education category"), { target: { value: "tertiary" } });
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: "BSc Mathematics" } });
+  fireEvent.change(screen.getByLabelText("College, university, or polytechnic"), { target: { value: "Example University" } });
+  fireEvent.change(screen.getByLabelText("Claim"), { target: { value: "Completed a mathematics degree." } });
+  fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+  await waitFor(() => expect(xrdRecordService.createClaim).toHaveBeenCalledWith(expect.objectContaining({
+    profileId: "owner-1",
+    actorId: "owner-1",
+    recordType: "education",
+    educationLevel: "tertiary",
+    title: "BSc Mathematics",
+    claimText: "Completed a mathematics degree.",
+    structuredClaim: { organization: "Example University", educationLevel: "tertiary" },
+    visibility: "private",
+  })));
+
+  fireEvent.click(sectionNav.getByRole("button", { name: "Projects" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add link" }));
+  fireEvent.change(screen.getByLabelText("Label"), { target: { value: "Project portfolio" } });
+  fireEvent.change(screen.getByLabelText("URL"), { target: { value: "https://example.test/portfolio" } });
+  fireEvent.click(within(screen.getByRole("form", { name: "Portfolio link form" })).getByRole("button", { name: "Add link" }));
+  await waitFor(() => expect(mockXrdLinkInsert).toHaveBeenCalledWith({
+    category: "portfolio",
+    label: "Project portfolio",
+    url: "https://example.test/portfolio",
+    visibility: "private",
+    profile_id: "owner-1",
+    updated_at: expect.any(String),
+  }));
+  expect(screen.getByRole("dialog", { name: "XRC workspace" })).toBeInTheDocument();
 });
 
 it("renders the evidence workspace in its default record-evidence mode", async () => {

@@ -40,7 +40,8 @@ const normalizeSectionItems = (items = [], sectionId) => {
 
   if (sectionId === "socials") {
     return normalized
-      .filter((item) => item.provider || item.evidence_type === "profile")
+      .filter((item) => (item.provider || item.evidence_type === "profile")
+        && !["comment", "reply", "like"].some((type) => isInteraction(item, type)))
       .sort((a, b) => Number(b.verified) - Number(a.verified));
   }
 
@@ -50,24 +51,29 @@ const normalizeSectionItems = (items = [], sectionId) => {
   });
 };
 
+const isInteraction = (item, type) => {
+  const evidenceType = String(item?.evidence_type || item?.type || "").toLowerCase();
+  const kind = String(item?.metadata?.kind || "").toLowerCase();
+  if (evidenceType === type || kind === type || kind.startsWith(`${type}_`)) return true;
+  return type === "like" && /_(liked|unliked)$/.test(kind);
+};
+
 export function buildVerificationDashboardSections(items = [], context = {}) {
   const allItems = Array.isArray(items) ? items : [];
   const isOwner = context.isOwner === true;
   const safeItems = isOwner
     ? allItems
     : allItems.filter((item) => item?.verified === true
-      && String(item?.metadata?.visibility || "PUBLIC").toUpperCase() === "PUBLIC"
-      && !["comment", "reply", "like"].includes(String(item?.evidence_type || item?.type || "").toLowerCase())
-      && !["comment", "reply", "like"].includes(String(item?.metadata?.kind || "").toLowerCase()));
+      && String(item?.metadata?.visibility || "PUBLIC").toUpperCase() === "PUBLIC");
   const profileItems = safeItems.filter((item) => {
     const type = item?.evidence_type || item?.type;
     return type === "profile" || type === "identity" || type === "verification";
   });
   const portfolioItems = safeItems.filter((item) => item?.metadata?.kind === "portfolio" || item?.evidence_type === "portfolio");
   const reportItems = safeItems.filter((item) => item?.evidence_type === "report" || item?.metadata?.kind === "report");
-  const commentItems = safeItems.filter((item) => item?.evidence_type === "comment" || item?.metadata?.kind === "comment");
-  const replyItems = safeItems.filter((item) => item?.evidence_type === "reply" || item?.metadata?.kind === "reply");
-  const likeItems = safeItems.filter((item) => item?.evidence_type === "like" || item?.metadata?.kind === "like");
+  const commentItems = safeItems.filter((item) => isInteraction(item, "comment"));
+  const replyItems = safeItems.filter((item) => isInteraction(item, "reply"));
+  const likeItems = safeItems.filter((item) => isInteraction(item, "like"));
 
   const sections = [
     {
@@ -102,21 +108,23 @@ export function buildVerificationDashboardSections(items = [], context = {}) {
       items: normalizeSectionItems(reportItems, "reports"),
       summary: reportItems.length ? "Accountability evidence and delivery reports" : "Reports section is ready for verifiable outcomes",
     },
-    ...(isOwner ? [{
+    ...(isOwner || commentItems.length ? [{
       id: "comments",
       title: "Comments",
       subtitle: "Conversation history and public commentary",
       accent: "#f472b6",
       items: normalizeSectionItems(commentItems, "comments"),
       summary: commentItems.length ? "Comment history aggregated from connected sources" : "Comments panel will populate when evidence is available",
-    }, {
+    }] : []),
+    ...(isOwner || replyItems.length ? [{
       id: "replies",
       title: "Replies",
       subtitle: "Responses, reactions, and follow-up interactions",
       accent: "#38bdf8",
       items: normalizeSectionItems(replyItems, "replies"),
       summary: replyItems.length ? "Replies connected to the broader evidence graph" : "Replies panel will populate with engagement evidence",
-    }, {
+    }] : []),
+    ...(isOwner || likeItems.length ? [{
       id: "likes",
       title: "Likes",
       subtitle: "Signals of interest and content affinity",

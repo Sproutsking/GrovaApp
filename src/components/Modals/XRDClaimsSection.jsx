@@ -5,6 +5,7 @@ import {
   LoaderCircle, Plus, RefreshCw, ShieldCheck, Unplug, WifiOff,
 } from "lucide-react";
 import { buildPortableXrdPortfolio, downloadPortableXrdPortfolio } from "../../services/evidence/xrdPortableCredential";
+import { XRD_EDUCATION_LEVELS } from "../../services/evidence/xrdEducationLevels";
 
 const RECORD_TYPES = [
   ["contribution", "Contribution"],
@@ -54,6 +55,7 @@ const XRDClaimsSection = ({
 }) => {
   const [composerOpen, setComposerOpen] = useState(false);
   const [recordType, setRecordType] = useState("contribution");
+  const [educationLevel, setEducationLevel] = useState("");
   const [title, setTitle] = useState("");
   const [claimText, setClaimText] = useState("");
   const [structuredClaim, setStructuredClaim] = useState({
@@ -74,10 +76,24 @@ const XRDClaimsSection = ({
   const [portfolioError, setPortfolioError] = useState("");
   const connected = connection?.auth_status === "active";
   const githubEvidence = evidenceItems.filter((item) => String(item.provider || "").toLowerCase() === "github");
+  const educationClaims = claims.filter((claim) => claim.record_type === "education" && claim.lifecycle_status === "published");
+  const existingEducationLevels = educationClaims.map((claim) => claim.education_level || claim.structured_claim?.educationLevel).filter(Boolean);
+  const hasUncategorizedEducation = educationClaims.some((claim) => !claim.education_level && !claim.structured_claim?.educationLevel);
 
   const submitClaim = async (event) => {
     event.preventDefault();
     if (!own || saving || title.trim().length < 2 || claimText.trim().length < 5) return;
+    if (recordType === "education" && !educationLevel) {
+      setFormError("Choose Primary, Secondary, or Tertiary for this Education record.");
+      return;
+    }
+    if (recordType === "education" && ["primary", "secondary"].includes(educationLevel)
+      && (existingEducationLevels.includes(educationLevel) || hasUncategorizedEducation)) {
+      setFormError(existingEducationLevels.includes(educationLevel)
+        ? `A ${educationLevel} education entry already exists. Update that entry instead of creating another.`
+        : "Categorize your existing Education record before adding a Primary or Secondary stage entry.");
+      return;
+    }
     if (evidenceId && !evidenceItems.some((item) => item.id === evidenceId)) {
       setFormError("Choose evidence that is currently available in your XRD.");
       return;
@@ -91,15 +107,20 @@ const XRDClaimsSection = ({
     try {
       await onCreateClaim({
         recordType,
+        ...(recordType === "education" ? { educationLevel } : {}),
         title: title.trim(),
         claimText: claimText.trim(),
-        structuredClaim: Object.fromEntries(Object.entries(structuredClaim).filter(([, value]) => value.trim())),
+        structuredClaim: {
+          ...Object.fromEntries(Object.entries(structuredClaim).filter(([, value]) => value.trim())),
+          ...(recordType === "education" ? { educationLevel } : {}),
+        },
         visibility,
         evidenceId,
         relation,
       });
       setTitle("");
       setClaimText("");
+      setEducationLevel("");
       setStructuredClaim({ role: "", organization: "", startDate: "", endDate: "", projectUrl: "" });
       setEvidenceId("");
       setComposerOpen(false);
@@ -220,9 +241,22 @@ const XRDClaimsSection = ({
       {composerOpen && own && <form className="xrd-claim-form" onSubmit={submitClaim}>
         <div className="xrd-section-heading"><div><span className="xrd-kicker">NEW XRD RECORD</span><h3>Write the claim first; attach evidence separately</h3></div></div>
         <div className="xrd-claim-form-grid">
-          <label>Record type<select value={recordType} onChange={(event) => setRecordType(event.target.value)}>{RECORD_TYPES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+          <label>Record type<select value={recordType} onChange={(event) => { setRecordType(event.target.value); setEducationLevel(""); }}>{RECORD_TYPES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
           <label>Title<input required minLength={2} maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Maintains the Atlas open-source library" /></label>
         </div>
+        {recordType === "education" && <>
+          <label>Education category<select required value={educationLevel} onChange={(event) => setEducationLevel(event.target.value)}>
+            <option value="">Choose an education category</option>
+            {XRD_EDUCATION_LEVELS.map(({ id, label, description }) => {
+              const unavailable = existingEducationLevels.includes(id)
+                || (hasUncategorizedEducation && ["primary", "secondary"].includes(id));
+              return <option key={id} value={id} disabled={unavailable}>
+                {label} · {description}{existingEducationLevels.includes(id) ? " · entry already exists" : ""}
+              </option>;
+            })}
+          </select></label>
+          {hasUncategorizedEducation && <p className="xrd-claim-notice">Categorize your older Education claim before adding a Primary or Secondary entry.</p>}
+        </>}
         <label>Claim<textarea required minLength={5} maxLength={4000} value={claimText} onChange={(event) => setClaimText(event.target.value)} placeholder="State the specific contribution, dates, and scope you want this record to represent." /></label>
         <div className="xrd-claim-form-grid">
           <label>Role<input maxLength={200} value={structuredClaim.role} onChange={(event) => setStructuredClaim((current) => ({ ...current, role: event.target.value }))} placeholder="Project lead, maintainer, researcher" /></label>
@@ -268,7 +302,7 @@ const XRDClaimsSection = ({
               <div className="xrd-claim-card-head">
                 <span className="xrd-claim-mark"><FileCheck2 size={16} /></span>
                 <div className="xrd-claim-main">
-                  <div className="xrd-claim-top"><div><h4>{claim.title}</h4><span className="xrd-claim-type">{String(claim.record_type || "other").replaceAll("_", " ")} · {claim.visibility}</span></div><span className="xrd-claim-state">{statusLabel(claim)}</span></div>
+                  <div className="xrd-claim-top"><div><h4>{claim.title}</h4><span className="xrd-claim-type">{String(claim.record_type || "other").replaceAll("_", " ")}{claim.record_type === "education" && (claim.education_level || details.educationLevel) ? ` · ${claim.education_level || details.educationLevel}` : ""} · {claim.visibility}</span></div><span className="xrd-claim-state">{statusLabel(claim)}</span></div>
                   <p className="xrd-claim-body">{claim.claim_text}</p>
                   {professionalDetails.length > 0 && <p className="xrd-claim-professional-details">{professionalDetails.join(" · ")}</p>}
                   <div className="xrd-claim-meta"><span><Clock3 size={10} />{new Date(claim.created_at).toLocaleDateString()}</span><span><FileText size={10} />{linkedEvidence.length} linked evidence</span><button type="button" className="xrd-claim-expand" aria-expanded={expanded} onClick={() => setExpandedId((current) => current === claim.id ? null : claim.id)}>{expanded ? "Hide provenance" : "Trace provenance"}<ChevronDown size={12} /></button></div>

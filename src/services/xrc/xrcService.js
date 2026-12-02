@@ -462,6 +462,26 @@ export function createXRCService(supabase) {
   const getActorHistory = (id, limit) =>
     verification.getActorHistory(id, limit);
   const getRecentActivity = (limit) => verification.getRecentActivity(limit);
+  const listAuthorizedEngagementRecords = async (profileId, limit = 500) => {
+    if (!STRICT_UUID_RE.test(profileId || "")) {
+      throw new Error("A valid profile is required to read XRC engagement records.");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw new Error("The XRC stream record limit must be between 1 and 500.");
+    }
+
+    const { data, error } = await supabase
+      .from("xrc_records")
+      .select("record_id,stream_type,actor_id,timestamp,created_at,stream_sequence,event:payload->>event,subject_id:payload->>subject_id,subject_ids:payload->subject_ids")
+      .eq("stream_type", STREAM_TYPES.XERC)
+      .or(`actor_id.eq.${profileId},payload->>subject_id.eq.${profileId},payload->subject_ids.cs.["${profileId}"]`)
+      .order("stream_sequence", { ascending: false, nullsFirst: false })
+      .order("timestamp", { ascending: false })
+      .limit(limit);
+
+    if (error) throw error;
+    return data || [];
+  };
 
   // ──────────────────────────────────────────────────────────────────────────
   // ROOT CHAIN API (passthroughs)
@@ -488,6 +508,7 @@ export function createXRCService(supabase) {
     searchByHash,
     getActorHistory,
     getRecentActivity,
+    listAuthorizedEngagementRecords,
 
     // Root Chain
     getStreamHead,

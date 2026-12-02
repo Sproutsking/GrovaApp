@@ -24,7 +24,7 @@ const WRAPPER_CSS = `
     z-index:49;
     display:flex;
     flex-direction:row;
-    background:#05070a;
+    background:#070a08;
     overflow:hidden;
   }
   @media (min-width:768px) and (max-width:1119px) {
@@ -56,20 +56,20 @@ const WRAPPER_CSS = `
     padding:18px 14px 24px;
     gap:8px;
     scrollbar-width:none;
-    background:linear-gradient(180deg,rgba(8,11,8,.99),rgba(5,6,5,.99));
-    border-left:1px solid rgba(198,255,0,.12);
+    background:#090c09;
+    border-left:1px solid rgba(198,255,0,.16);
   }
   .pw-right::-webkit-scrollbar { display:none; }
 
   /* Right sidebar cards */
   .rw-card {
     border-radius:12px; padding:12px; margin-bottom:10px;
-    border:1px solid rgba(255,255,255,0.14);
-    background:rgba(255,255,255,0.018); flex-shrink:0;
+    border:1px solid rgba(255,255,255,0.1);
+    background:#111511; flex-shrink:0;
   }
-  .rw-card.lime  { border-color:rgba(163,230,53,0.3);  background:rgba(163,230,53,0.025); }
-  .rw-card.gold  { border-color:rgba(212,168,71,0.3);  background:rgba(212,168,71,0.025); }
-  .rw-card.green { border-color:rgba(16,185,129,0.3);  background:rgba(16,185,129,0.025); }
+  .rw-card.lime  { border-color:rgba(163,230,53,0.3);  background:#131a10; }
+  .rw-card.gold  { border-color:rgba(212,168,71,0.3);  background:#19160f; }
+  .rw-card.green { border-color:rgba(16,185,129,0.3);  background:#101814; }
 
   .rw-title {
     font-family:'Syne',sans-serif;
@@ -98,20 +98,20 @@ const WRAPPER_CSS = `
     background:rgba(16,185,129,0.09);
     border:1px solid rgba(16,185,129,0.32);
     font-size:calc((9.5px) + 1px); color:#10b981;
-    font-family:'DM Sans',sans-serif; font-weight:600;
+    font-family:'Manrope',sans-serif; font-weight:600;
   }
 
   .srv-mini-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:4px; }
   .srv-mini {
     padding:6px 8px;
-    background:rgba(255,255,255,0.02);
-    border:1px solid rgba(255,255,255,0.13);
+    background:#171b17;
+    border:1px solid rgba(255,255,255,0.1);
     border-radius:7px; cursor:pointer; transition:all .13s;
   }
-  .srv-mini:hover { border-color:rgba(16,185,129,0.22); background:rgba(16,185,129,0.06); }
+  .srv-mini:hover { border-color:rgba(16,185,129,0.32); background:#172019; }
   .srv-mini-ico { font-size:calc((12px) + 1px); margin-bottom:2px; }
-  .srv-mini-nm  { font-family:'DM Sans',sans-serif; font-size:calc((10px) + 1px); font-weight:600; color:rgba(255,255,255,0.6); }
-  .srv-mini-sub { font-family:'DM Sans',sans-serif; font-size:calc((8.5px) + 1px); color:rgba(255,255,255,0.24); }
+  .srv-mini-nm  { font-family:'Manrope',sans-serif; font-size:calc((10px) + 1px); font-weight:600; color:rgba(255,255,255,0.6); }
+  .srv-mini-sub { font-family:'Manrope',sans-serif; font-size:calc((8.5px) + 1px); color:rgba(255,255,255,0.38); }
 
   .bank-row-r {
     display:flex; align-items:center; justify-content:space-between;
@@ -270,7 +270,6 @@ export default function PayWaveWrapper({ onBack, userId }) {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap');
         ${WRAPPER_CSS}
       `}</style>
 
@@ -292,7 +291,7 @@ export default function PayWaveWrapper({ onBack, userId }) {
               OPay Ecosystem
             </div>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:7 }}>
-              <span style={{ fontSize:"calc((10px) + 1px)", color:"rgba(255,255,255,0.35)", fontFamily:"DM Sans,sans-serif" }}>Status</span>
+              <span style={{ fontSize:"calc((10px) + 1px)", color:"rgba(255,255,255,0.35)", fontFamily:"Manrope,sans-serif" }}>Status</span>
               <span className="opay-badge">● Connected</span>
             </div>
             <div className="srv-mini-grid">
@@ -336,7 +335,7 @@ export default function PayWaveWrapper({ onBack, userId }) {
             ))}
             {rateLastFetch && (
               <div style={{ fontSize:"calc((8.5px) + 1px)", color:"rgba(255,255,255,0.14)",
-                fontFamily:"DM Sans,sans-serif", marginTop:5, textAlign:"right" }}>
+                fontFamily:"Manrope,sans-serif", marginTop:5, textAlign:"right" }}>
                 {rateLastFetch.toLocaleTimeString("en-NG",{hour:"2-digit",minute:"2-digit"})} · auto 1min
               </div>
             )}
@@ -360,7 +359,7 @@ export default function PayWaveWrapper({ onBack, userId }) {
             ].map(({label,val,color}) => (
               <div key={label} className="stat-row">
                 <span style={{ fontSize:"calc((10.5px) + 1px)", color:"rgba(255,255,255,0.24)",
-                  fontFamily:"DM Sans,sans-serif" }}>{label}</span>
+                  fontFamily:"Manrope,sans-serif" }}>{label}</span>
                 <span style={{ fontSize:"calc((11px) + 1px)", fontWeight:700, color,
                   fontFamily:"DM Mono,monospace" }}>
                   {actLoading ? "…" : val}
@@ -387,10 +386,10 @@ export default function PayWaveWrapper({ onBack, userId }) {
               <div key={b.name} className="bank-row-r">
                 <div style={{ display:"flex", alignItems:"center", gap:7 }}>
                   <div style={{ width:5, height:5, borderRadius:"50%", background:b.color }} />
-                  <span style={{ fontFamily:"DM Sans,sans-serif", fontSize:"calc((11px) + 1px)",
+                  <span style={{ fontFamily:"Manrope,sans-serif", fontSize:"calc((11px) + 1px)",
                     color:"rgba(255,255,255,0.46)" }}>{b.name}</span>
                 </div>
-                <span style={{ fontFamily:"DM Sans,sans-serif", fontSize:"calc((9.5px) + 1px)",
+                <span style={{ fontFamily:"Manrope,sans-serif", fontSize:"calc((9.5px) + 1px)",
                   color:"rgba(255,255,255,0.18)" }}>Send →</span>
               </div>
             ))}

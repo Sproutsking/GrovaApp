@@ -52,15 +52,17 @@ describe("buildVerificationDashboardSections", () => {
     expect(sections.find((section) => section.id === "comments").items[0].evidence_type).toBe("comment");
   });
 
-  it("keeps engagement private and only publishes explicitly visible verified evidence", () => {
+  it("publishes verified engagement only when explicitly visible", () => {
     const sections = buildVerificationDashboardSections([
       { id: "public-social", provider: "x", evidence_type: "profile", verified: true, metadata: { visibility: "PUBLIC" } },
       { id: "private-social", provider: "github", evidence_type: "profile", verified: true, metadata: { visibility: "PRIVATE" } },
       { id: "public-comment", provider: "x", evidence_type: "activity", verified: true, metadata: { kind: "comment", visibility: "PUBLIC" } },
+      { id: "private-comment", provider: "x", evidence_type: "activity", verified: true, metadata: { kind: "comment_added", visibility: "PRIVATE" } },
       { id: "public-like", provider: "x", evidence_type: "like", verified: true, metadata: { visibility: "PUBLIC" } },
     ], { isOwner: false });
 
-    expect(sections.map((section) => section.id)).not.toEqual(expect.arrayContaining(["comments", "replies", "likes"]));
+    expect(sections.map((section) => section.id)).toEqual(expect.arrayContaining(["comments", "likes"]));
+    expect(sections.find((section) => section.id === "comments").items.map((item) => item.id)).toEqual(["public-comment"]);
     expect(sections.find((section) => section.id === "socials").items.map((item) => item.id)).toEqual(["public-social"]);
   });
 

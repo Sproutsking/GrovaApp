@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import adCampaignService from "../../services/ads/adCampaignService";
 import { calculateCampaignEconomics } from "../../services/ads/adCampaignEconomics";
+import AdRecordDashboard from "./AdRecordDashboard";
 import uploadService from "../../services/upload/uploadService";
 import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
@@ -23,6 +24,9 @@ const localDateTime = (date) => {
   const offset = date.getTimezoneOffset() * 60000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 };
+const formatRecordEvents = (eventTypes) => (eventTypes || [])
+  .map((eventType) => eventType === "impression" ? "viewable impression" : eventType.replaceAll("_", " "))
+  .join(" · ");
 
 export default function AdsMarketplace({ onClose, userId, initialView = "overview" }) {
   const [view, setView] = useState(initialView);
@@ -30,6 +34,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
   const [balance, setBalance] = useState(0);
   const [offers, setOffers] = useState([]);
   const [preferences, setPreferences] = useState({ enabled: false, topics: [] });
+  const [myAdRecords, setMyAdRecords] = useState([]);
   const [form, setForm] = useState({
     name: "", objective: "awareness", budget: "", feeMode: "included",
     topics: [], creatorCount: "5", minFollowers: "0",
@@ -44,6 +49,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
   const [notice, setNotice] = useState("");
   const [reports, setReports] = useState({});
   const [openReport, setOpenReport] = useState(null);
+  const [recordCampaignId, setRecordCampaignId] = useState(null);
 
   const economics = useMemo(
     () => calculateCampaignEconomics(form.budget, form.feeMode),
@@ -54,16 +60,18 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
     if (!userId) return;
     setLoading(true);
     try {
-      const [nextCampaigns, nextBalance, nextOffers, nextPreferences] = await Promise.all([
+      const [nextCampaigns, nextBalance, nextOffers, nextPreferences, nextAdRecords] = await Promise.all([
         adCampaignService.listCampaigns(userId),
         adCampaignService.getWallet(userId),
         adCampaignService.listCreatorOffers(),
         adCampaignService.getCreatorPreferences(userId),
+        adCampaignService.listMyCampaignRecords(),
       ]);
       setCampaigns(nextCampaigns);
       setBalance(nextBalance);
       setOffers(nextOffers);
       setPreferences({ enabled: Boolean(nextPreferences.enabled), topics: nextPreferences.topics || [] });
+      setMyAdRecords(nextAdRecords);
       setError("");
     } catch (loadError) {
       setError(loadError?.message || "Ads Centre could not be loaded.");
@@ -216,7 +224,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         <button className="am-icon am-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </header>
       <nav className="am-nav" aria-label="Ads Centre sections">
-        {[["overview", "Overview"], ["create", "Create campaign"], ["offers", `Creator offers${offers.filter((offer) => offer.status === "pending").length ? ` · ${offers.filter((offer) => offer.status === "pending").length}` : ""}`], ["campaigns", "My campaigns"]].map(([key, label]) => (
+        {[["overview", "Overview"], ["create", "Create campaign"], ["offers", `Creator offers${offers.filter((offer) => offer.status === "pending").length ? ` · ${offers.filter((offer) => offer.status === "pending").length}` : ""}`], ["campaigns", "My campaigns"], ["records", "My ad records"]].map(([key, label]) => (
           <button key={key} className={view === key ? "active" : ""} onClick={() => setView(key)}>{label}</button>
         ))}
       </nav>
@@ -303,6 +311,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
                 <div className="am-offer-facts"><span><CircleDollarSign size={15} /> Campaign pool: {Number(offer.creator_pool_ep || 0).toLocaleString()} EP</span><span>10% commission: {Number(offer.commission_ep || 0).toLocaleString()} EP ({offer.fee_mode === "on_top" ? "on top" : "included"})</span><span><Clock3 size={15} /> {new Date(offer.starts_at).toLocaleDateString()} – {new Date(offer.ends_at).toLocaleDateString()}</span></div>
                 <p className="am-help">Your share depends on measured reach and outcomes.</p>
                 {offer.status === "pending" && <div className="am-offer-actions"><button className="am-secondary" disabled={saving} onClick={() => respond(offer, false)}>Decline</button><button className="am-primary" disabled={saving} onClick={() => respond(offer, true)}><Check size={15} /> Accept campaign</button></div>}
+                {offer.status === "accepted" && <div className="am-offer-actions"><button className="am-secondary" onClick={() => setRecordCampaignId(offer.campaign_id)}><ShieldCheck size={15} /> Open campaign record</button></div>}
               </article>
             ))}
           </div>
@@ -314,6 +323,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
             <article className="am-campaign" key={campaign.id}>
               <div><span className="am-eyebrow">{campaign.objective?.replaceAll("_", " ")}</span><h2>{campaign.name}</h2><p>{new Date(campaign.starts_at).toLocaleDateString()} – {new Date(campaign.ends_at).toLocaleDateString()}</p><small className="am-help">Creator pool {Number(campaign.audience_definition?.creator_pool_ep || 0).toLocaleString()} EP · commission {Number(campaign.audience_definition?.commission_ep || 0).toLocaleString()} EP ({campaign.audience_definition?.fee_mode === "on_top" ? "on top" : "included"})</small></div>
               <div className="am-campaign-meta"><strong>{Number(campaign.escrow_ep || 0).toLocaleString()} EP</strong><span className={`am-status ${campaign.status}`}>{campaign.status}</span></div>
+              <button className="am-secondary" onClick={() => setRecordCampaignId(campaign.id)}><ShieldCheck size={15} /> Ad record dashboard</button>
               <button className="am-secondary" onClick={() => toggleReport(campaign.id)}>{openReport === campaign.id ? "Hide report" : "View report"}</button>
               {["active", "funded", "paused"].includes(campaign.status) && (new Date(campaign.ends_at).getTime() + 7 * 86400000 <= Date.now()
                 ? <button className="am-secondary" disabled={saving} onClick={() => settle(campaign)}>Settle campaign</button>
@@ -332,7 +342,19 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
             </article>
           ))}</div>}
         </section>}
+
+        {view === "records" && !loading && <section>
+          <div className="am-heading"><span className="am-eyebrow">YOUR PARTICIPATION</span><h1>Ad records.</h1><p>Campaigns where you have a tracked ad event. Your event history stays private to your account.</p></div>
+          {!myAdRecords.length ? <div className="am-empty"><ShieldCheck size={22} /><strong>No ad records yet</strong><p>After a tracked impression or action, the campaign record will be saved here.</p></div> : <div className="am-campaigns">{myAdRecords.map((record) => (
+            <article className="am-campaign" key={record.campaign_id}>
+              <div><span className="am-eyebrow">{record.objective?.replaceAll("_", " ")}</span><h2>{record.campaign_name}</h2><p>{formatRecordEvents(record.event_types)} · {Number(record.event_count || 0).toLocaleString()} events</p><small className="am-help"><Clock3 size={13} /> Last recorded {new Date(record.last_event_at).toLocaleString()}</small></div>
+              <span className={`am-status ${record.campaign_status}`}>{record.campaign_status}</span>
+              <button className="am-secondary" onClick={() => setRecordCampaignId(record.campaign_id)}><ShieldCheck size={15} /> Open ad record</button>
+            </article>
+          ))}</div>}
+        </section>}
       </main>
+      {recordCampaignId && <AdRecordDashboard campaignId={recordCampaignId} onClose={() => setRecordCampaignId(null)} />}
       <style>{`
         .am-shell{position:fixed;inset:0;z-index:120000;background:#07100c;color:#f1f5ef;font-family:Manrope,Inter,system-ui,sans-serif;overflow:auto}
         .am-header{height:68px;display:flex;align-items:center;gap:14px;padding:0 clamp(16px,4vw,48px);border-bottom:1px solid #ffffff14;background:#09120eee;position:sticky;top:0;z-index:3;backdrop-filter:blur(16px)}

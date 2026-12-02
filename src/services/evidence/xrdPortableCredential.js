@@ -17,7 +17,21 @@ const safeSourceUrl = (value) => {
 
 const safeStructuredClaim = (value = {}) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const fields = ["role", "organization", "startDate", "endDate", "projectUrl", "project_url", "credentialIssuer", "credentialUrl"];
+  const fields = [
+    "role",
+    "organization",
+    "institution",
+    "educationLevel",
+    "examBoard",
+    "examYear",
+    "resultStatus",
+    "startDate",
+    "endDate",
+    "projectUrl",
+    "project_url",
+    "credentialIssuer",
+    "credentialUrl",
+  ];
   return fields.reduce((result, field) => {
     const fieldValue = value[field];
     if (typeof fieldValue !== "string" || !fieldValue.trim()) return result;
@@ -26,7 +40,19 @@ const safeStructuredClaim = (value = {}) => {
       : fieldValue.trim().slice(0, 500);
     if (normalized) result[field] = normalized;
     return result;
-  }, {});
+  }, {
+    ...(Array.isArray(value.schoolsAttended) ? {
+      schoolsAttended: value.schoolsAttended
+        .filter((school) => typeof school === "string" && school.trim())
+        .slice(0, 20)
+        .map((school) => school.trim().slice(0, 500)),
+    } : {}),
+  });
+};
+
+const safeEducationLevel = (claim) => {
+  const level = claim?.education_level || claim?.structured_claim?.educationLevel;
+  return ["primary", "secondary", "tertiary"].includes(level) ? level : undefined;
 };
 
 const portableEvidence = (link) => {
@@ -86,6 +112,7 @@ export function buildPortableXrdCredential({ claim, profile }) {
       id: profileUrl,
       recordId,
       recordType: claim.record_type || "other",
+      ...(safeEducationLevel(claim) ? { educationLevel: safeEducationLevel(claim) } : {}),
       claimTitle: claim.title,
       claimText: claim.claim_text,
       structuredClaim: safeStructuredClaim(claim.structured_claim),
@@ -137,6 +164,7 @@ export function buildPortableXrdPortfolio({
       id: recordUrn(claim.id),
       type: "XRDRecord",
       recordType: claim.record_type || "other",
+      ...(safeEducationLevel(claim) ? { educationLevel: safeEducationLevel(claim) } : {}),
       claimTitle: claim.title,
       claimText: claim.claim_text,
       structuredClaim: safeStructuredClaim(claim.structured_claim),

@@ -105,14 +105,14 @@ export default function AccountTab({ setPage, onSuccess }) {
           {profile?.avatar_metadata?.publicUrl ? (
             <img src={profile.avatar_metadata.publicUrl} alt={displayName}
               style={{ width:60, height:60, borderRadius:"50%", objectFit:"cover",
-                border:"2px solid rgba(163,230,53,0.28)", boxShadow:"0 5px 16px rgba(0,0,0,0.4)" }} />
+                border:"2px solid rgba(163,230,53,0.28)" }} />
           ) : (
             <div style={{
               width:60, height:60, borderRadius:"50%",
               background:"linear-gradient(135deg,#a3e635,#65a30d)",
               display:"flex", alignItems:"center", justifyContent:"center",
               fontFamily:"var(--fd)", fontSize:23, fontWeight:800, color:"#060e02",
-              boxShadow:"0 5px 16px rgba(163,230,53,0.26)", border:"2px solid rgba(163,230,53,0.28)",
+              border:"2px solid rgba(163,230,53,0.4)",
             }}>{initials}</div>
           )}
           <div style={{ textAlign:"center" }}>

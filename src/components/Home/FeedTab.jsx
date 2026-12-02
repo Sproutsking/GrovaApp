@@ -37,8 +37,10 @@ import ReactDOM from "react-dom";
 import { ArrowUp } from "lucide-react";
 import PostCard from "./PostCard";
 import ReelCard from "./ReelCard";
+import SponsoredAdCard from "../Ads/SponsoredAdCard";
 import { FeedPipeline, useFeedInjections } from "./FeedPipelines";
 import { rankItems, recordSignal } from "../../services/discovery/discoveryPersonalizationModel";
+import adCampaignService from "../../services/ads/adCampaignService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 
 const NewsVideoStrip = lazy(() => import("./NewsVideoStrip"));
@@ -461,6 +463,8 @@ const FeedTab = React.forwardRef(function FeedTab(
   
   const [pendingCount, setPendingCount] = useState(0);
   const [anchorIndex, setAnchorIndex] = useState(0);
+  const [sponsoredAd, setSponsoredAd] = useState(null);
+  const adUserId = currentUser?.id;
 
   const pendingRef   = useRef([]);
   const lastBatchLen = useRef(0);
@@ -473,6 +477,20 @@ const FeedTab = React.forwardRef(function FeedTab(
     ];
     setLocalItems(rankItems(merged));
   }, [initialPosts, initialReels]);
+
+  useEffect(() => {
+    let active = true;
+    setSponsoredAd(null);
+    if (!adUserId) return () => { active = false; };
+    adCampaignService.getSponsoredAds(1)
+      .then((ads) => {
+        if (active) setSponsoredAd(ads[0] || null);
+      })
+      .catch((error) => {
+        console.error("[Ads] Could not load a sponsored feed placement:", error);
+      });
+    return () => { active = false; };
+  }, [adUserId]);
 
   const injections = useFeedInjections(localItems.length);
 
@@ -558,6 +576,9 @@ const FeedTab = React.forwardRef(function FeedTab(
       <Suspense fallback={null}>
         <NewsVideoStrip />
       </Suspense>
+      {sponsoredAd && <div className="ft-sponsored-slot">
+        <SponsoredAdCard ad={sponsoredAd} onHidden={() => setSponsoredAd(null)} />
+      </div>}
       <VirtualFeed
         items={localItems}
         currentUser={currentUser}
@@ -577,6 +598,8 @@ const FeedTab = React.forwardRef(function FeedTab(
       <ScrollFAB />
       <style>{`
         .ft-root { position: relative; }
+        .ft-sponsored-slot{width:min(680px,100%);margin:0 auto 12px;padding:0 12px}
+        @media(max-width:768px){.ft-sponsored-slot{padding:0}}
       `}</style>
     </div>
   );
