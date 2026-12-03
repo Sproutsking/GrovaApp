@@ -49,6 +49,21 @@ describe("push permission failure messages", () => {
       "Push setup timed out while preparing this browser. Check your connection, reload the page, and try again.",
     );
   });
+
+  it("identifies missing server-side Firebase configuration", () => {
+    expect(
+      getPushEnableErrorMessage("granted", "Firebase public configuration is incomplete"),
+    ).toContain("not configured correctly on the server");
+  });
+
+  it("identifies when the browser token could not be saved to the account", () => {
+    expect(
+      getPushEnableErrorMessage(
+        "granted",
+        "Could not save this device's push subscription: database unavailable",
+      ),
+    ).toContain("could not be linked to your account");
+  });
 });
 
 describe("PushPermissionNudge enable flow", () => {
@@ -131,7 +146,7 @@ describe("PushPermissionNudge enable flow", () => {
       await Promise.resolve();
     });
     await act(async () => {
-      jest.advanceTimersByTime(20000);
+      jest.advanceTimersByTime(75000);
       await Promise.resolve();
     });
 

@@ -116,6 +116,41 @@ describe("firebaseService runtime configuration", () => {
     expect(window.firebase.initializeApp).not.toHaveBeenCalled();
   });
 
+  it("requests browser permission before starting asynchronous Firebase setup", async () => {
+    const { supabase } = require("../config/supabase");
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        firebase: {
+          apiKey: "public-api-key",
+          projectId: "xeevia-project",
+          messagingSenderId: "123456",
+          appId: "app-id",
+        },
+        vapidKey: "public-vapid-key",
+      },
+      error: null,
+    });
+
+    let grantPermission;
+    window.Notification.requestPermission = jest.fn(
+      () => new Promise((resolve) => {
+        grantPermission = resolve;
+      }),
+    );
+
+    const { requestPermission } = await import("./firebaseService");
+    const permissionRequest = requestPermission("user-1");
+
+    expect(window.Notification.requestPermission).toHaveBeenCalledTimes(1);
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+
+    grantPermission("granted");
+    await expect(permissionRequest).resolves.toBe(true);
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("get-push-config", {
+      body: {},
+    });
+  });
+
   it("fails FCM token generation instead of hanging when Firebase never returns a token", async () => {
     const { supabase } = require("../config/supabase");
     supabase.functions.invoke.mockResolvedValue({

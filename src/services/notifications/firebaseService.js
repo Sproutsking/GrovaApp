@@ -433,15 +433,17 @@ export async function initializeFirebase(userId = null) {
 export async function requestPermission(userId = null) {
   if (!isSupported()) return false;
 
-  const initialized = await _ensureInitialized(userId);
-  if (!initialized) return false;
-
   try {
-    if (Notification.permission === "granted") return true;
     if (Notification.permission === "denied") return false;
 
-    const result = await Notification.requestPermission();
-    return result === "granted";
+    const permissionRequest =
+      Notification.permission === "granted"
+        ? Promise.resolve("granted")
+        : Notification.requestPermission();
+    const result = await permissionRequest;
+    if (result !== "granted") return false;
+
+    return _ensureInitialized(userId);
   } catch (err) {
     console.error("[Firebase] Permission prompt failed:", err);
     return false;

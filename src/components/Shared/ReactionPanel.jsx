@@ -552,6 +552,9 @@ const ReactionPanel = ({
       <style>{`
         .rp-panel {
           width: 100%;
+          max-width: 100%;
+          min-width: 0;
+          box-sizing: border-box;
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -565,6 +568,7 @@ const ReactionPanel = ({
 
         .rp-btn {
           position: relative;
+          box-sizing: border-box;
           display: flex;
           align-items: center;
           gap: 5px;
@@ -580,7 +584,8 @@ const ReactionPanel = ({
           -webkit-tap-highlight-color: transparent;
           touch-action: manipulation;
           outline: none;
-          flex: 1;
+          flex: 1 1 0;
+          min-width: 0;
           justify-content: center;
         }
         .rp-panel--compact .rp-btn { padding: 5px 8px; font-size: calc((12px) + 1px); border-radius: 10px; }
@@ -635,7 +640,8 @@ const ReactionPanel = ({
           color: var(--text-muted);
           font-size: calc((12px) + 1px);
           font-weight: 600;
-          flex: 0 0 auto;
+          flex: 0 1 auto;
+          min-width: 0;
         }
 
         .rp-ep-toast {
@@ -664,11 +670,21 @@ const ReactionPanel = ({
         .rp-panel--horizontal > .rp-btn:nth-child(2),
         .rp-panel--horizontal > .rp-btn:nth-child(3) { flex: 1; }
         .rp-panel--horizontal > .rp-btn--saved,
-        .rp-panel--horizontal > .rp-stat { flex: 0 0 auto; }
+        .rp-panel--horizontal > .rp-stat { flex: 0 1 auto; }
 
         @media (max-width: 768px) {
           .rp-panel { padding: 5px 6px; }
           .rp-btn   { padding: 7px 6px; font-size: calc((12px) + 1px); }
+        }
+
+        @media (max-width: 420px) {
+          .rp-panel--horizontal .rp-btn {
+            gap: 3px;
+            padding-left: 4px;
+            padding-right: 4px;
+          }
+          .rp-panel--horizontal .rp-ep-label { display: none; }
+          .rp-panel--horizontal .rp-stat { padding-left: 4px; padding-right: 4px; }
         }
       `}</style>
     </>

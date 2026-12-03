@@ -17,12 +17,24 @@ import React, { useState, useEffect, useCallback, memo } from "react";
 import { pushService } from "../../services/notifications/pushService";
 import { isPromptDue, setPromptNever } from "../../services/notifications/appPromptManager";
 
-const PUSH_ENABLE_TIMEOUT_MS = 20000;
+const PUSH_ENABLE_TIMEOUT_MS = 75000;
 const PUSH_RESULT_DURATION_MS = 4500;
 
 export function getPushEnableErrorMessage(permission, firebaseError = "") {
   if (permission === "denied") {
     return "Notifications are blocked in your browser settings.";
+  }
+  if (/not configured|configuration is incomplete|projects do not match/i.test(firebaseError)) {
+    return "Push notifications are not configured correctly on the server. Please contact support.";
+  }
+  if (/failed to load Firebase SDK|Loading Firebase SDK script timed out/i.test(firebaseError)) {
+    return "Could not reach Firebase's push service. Check your connection or try another browser.";
+  }
+  if (/Could not save this device|Could not save the push subscription|authentication required|permission denied/i.test(firebaseError)) {
+    return "Your browser was reached, but this device could not be linked to your account. Sign in again and retry.";
+  }
+  if (/service worker registration|active push service worker/i.test(firebaseError)) {
+    return "This browser's notification service is not ready. Reload the app and try again.";
   }
   if (/registration failed - push service error/i.test(firebaseError)) {
     return "Your browser's push service rejected registration. Try Chrome, or in Brave enable “Use Google services for push messaging” in brave://settings/privacy, restart Brave, and try again.";
@@ -96,9 +108,12 @@ const PushPermissionNudge = memo(({ userId }) => {
     try {
       const permissionGranted = await pushService.requestPermission();
       if (!permissionGranted) {
-        const { firebaseLastError } = pushService.getStatus();
+        const { firebaseLastError, pushLastError } = pushService.getStatus();
         setErrorMessage(
-          getPushEnableErrorMessage(pushService.getPermission(), firebaseLastError),
+          getPushEnableErrorMessage(
+            pushService.getPermission(),
+            pushLastError || firebaseLastError,
+          ),
         );
         return;
       }
@@ -123,17 +138,23 @@ const PushPermissionNudge = memo(({ userId }) => {
       if (granted) {
         showSuccess();
       } else {
-        const { firebaseLastError } = pushService.getStatus();
+        const { firebaseLastError, pushLastError } = pushService.getStatus();
         setErrorMessage(
-          getPushEnableErrorMessage(pushService.getPermission(), firebaseLastError),
+          getPushEnableErrorMessage(
+            pushService.getPermission(),
+            pushLastError || firebaseLastError,
+          ),
         );
       }
     } catch (error) {
       console.error("[PushPermissionNudge] Could not enable notifications:", error);
-      const { firebaseLastError } = pushService.getStatus();
+      const { firebaseLastError, pushLastError } = pushService.getStatus();
       setErrorMessage(error?.name === "PushEnableTimeoutError"
         ? "Enabling notifications took too long. Check your connection and try again."
-        : getPushEnableErrorMessage(pushService.getPermission(), firebaseLastError));
+        : getPushEnableErrorMessage(
+          pushService.getPermission(),
+          pushLastError || firebaseLastError,
+        ));
     } finally {
       setRequesting(false);
     }
