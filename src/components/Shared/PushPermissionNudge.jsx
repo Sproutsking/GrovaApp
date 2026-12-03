@@ -27,6 +27,9 @@ export function getPushEnableErrorMessage(permission, firebaseError = "") {
   if (/registration failed - push service error/i.test(firebaseError)) {
     return "Your browser's push service rejected registration. Try Chrome, or in Brave enable “Use Google services for push messaging” in brave://settings/privacy, restart Brave, and try again.";
   }
+  if (/timed out|timeout/i.test(firebaseError)) {
+    return "Push setup timed out while preparing this browser. Check your connection, reload the page, and try again.";
+  }
   return "Push notifications could not be enabled. Please try again or use Settings.";
 }
 

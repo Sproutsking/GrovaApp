@@ -96,10 +96,18 @@ let _lastProvider = null;
 // ── SW registration ───────────────────────────────────────────────────────────
 async function _getReg() {
   if (!("serviceWorker" in navigator)) return null;
+  let timeoutId;
   try {
-    return await navigator.serviceWorker.ready;
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), 10000);
+      }),
+    ]);
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 

@@ -43,6 +43,12 @@ describe("push permission failure messages", () => {
       "Push notifications could not be enabled. Please try again or use Settings.",
     );
   });
+
+  it("explains how to recover from a push setup timeout", () => {
+    expect(getPushEnableErrorMessage("granted", "FCM token generation timed out")).toBe(
+      "Push setup timed out while preparing this browser. Check your connection, reload the page, and try again.",
+    );
+  });
 });
 
 describe("PushPermissionNudge enable flow", () => {

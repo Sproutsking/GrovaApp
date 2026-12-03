@@ -141,6 +141,8 @@ const MobileHeader = ({
   activeHomeTab,
   setActiveHomeTab,
   unreadCounts = {},
+  themeMode = "dark",
+  setThemeMode,
 }) => {
   const { activeTrinityLens } = useTrinitylens();
   // ── Instant trinity mode transition ────────────────────────────────────────
@@ -321,6 +323,8 @@ const MobileHeader = ({
               onSignOut={onSignOut} isMobile={true}
               boostTier={hasBoosted ? tier    : null}
               boostThemeId={hasBoosted ? themeId : null}
+              themeMode={themeMode}
+              setThemeMode={setThemeMode}
             />
             {showGreeting && (
               <div className="mh-greeting-box">

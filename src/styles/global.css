@@ -140,12 +140,12 @@ html *::-webkit-scrollbar {
 
   /* One bounded desktop frame with fluid, capped side columns. */
   --app-frame-left: 0px;
-  --sidebar-w: clamp(220px, 26vw, 320px);
+  --sidebar-w: 26vw;
   --trending-w: 0px;
   --layout-gutter: 0px;
   --main-content-min-w: 420px;
   --main-content-max-w: 800px;
-  --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
+  --layout-left: var(--sidebar-w);
   --layout-right: max(0px, calc(100vw - var(--layout-left) - var(--main-content-max-w)));
 
   /* ────────────────────────────────────────────────────────────────
@@ -537,12 +537,20 @@ img, video {
   }
 }
 
+@media (min-width: 769px) and (max-width: 846px) {
+  :root { --sidebar-w: 220px; }
+}
+
+@media (min-width: 1231px) {
+  :root { --sidebar-w: 320px; }
+}
+
 @media (min-width: 1440px) {
   :root {
     --app-frame-left: calc((100vw - 1440px) / 2);
     --sidebar-w: 320px;
     --trending-w: 360px;
-    --layout-left: calc((100vw - 1440px) / 2 + var(--sidebar-w) + var(--layout-gutter));
+    --layout-left: calc((100vw - 1440px) / 2 + var(--sidebar-w));
     --layout-right: calc((100vw - 1440px) / 2 + var(--trending-w) + var(--layout-gutter));
   }
 }

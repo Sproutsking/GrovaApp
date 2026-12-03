@@ -663,7 +663,7 @@ function startSignatureScene(container, tier, reduceMotion) {
 }
 
 // ── MAIN COMPONENT ────────────────────────────────────────────────────────
-const BoostProfileCard = ({ tier, themeId, backgroundColorId, style = {}, className = "", children, embedded = false }) => {
+const BoostProfileCard = ({ tier, themeId, backgroundColorId, style = {}, className = "", children, embedded = false, subdued = false }) => {
   const ambientRef = useRef(null);
   const cardFxRef = useRef(null);
   const avatarFxRef = useRef(null);
@@ -678,23 +678,23 @@ const BoostProfileCard = ({ tier, themeId, backgroundColorId, style = {}, classN
   }, [tier, themeId]);
 
   useEffect(() => {
-    if (!theme) return undefined;
+    if (!theme || subdued) return undefined;
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updateMotion = (event) => setReduceMotion(event.matches);
     setReduceMotion(mediaQuery.matches);
     mediaQuery.addEventListener?.("change", updateMotion);
     return () => mediaQuery.removeEventListener?.("change", updateMotion);
-  }, [theme]);
+  }, [theme, subdued]);
 
   useEffect(() => {
-    if (!theme) return undefined;
+    if (!theme || subdued) return undefined;
     const designId = theme.id.replace(`${tier}-`, "");
     buildShowcaseAmbient(ambientRef.current, tier, designId, reduceMotion);
     buildShowcaseAvatarBorder(avatarFxRef.current, tier, designId, reduceMotion);
     return buildShowcaseFx(cardFxRef.current, tier, reduceMotion);
-  }, [theme, tier, reduceMotion]);
+  }, [theme, tier, reduceMotion, subdued]);
 
-  if (!theme) return <div className={className} style={style}>{children}</div>;
+  if (subdued || !theme) return <div className={className} style={style}>{children}</div>;
 
   const legacyLayers = Array.isArray(theme.radials) ? theme.radials : [];
   const bgLayers = theme.card?.background

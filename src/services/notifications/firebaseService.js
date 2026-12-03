@@ -53,6 +53,21 @@ let _configLoaded = false;
 let _lastUserId = null;
 let _lastError = null;
 
+const PUSH_CONFIG_TIMEOUT_MS = 10000;
+const FIREBASE_SDK_TIMEOUT_MS = 15000;
+const SERVICE_WORKER_TIMEOUT_MS = 10000;
+const FCM_TOKEN_TIMEOUT_MS = 15000;
+
+function withTimeout(promise, timeoutMs, message) {
+  let timeoutId;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timeoutId));
+}
+
 function hasFirebaseConfig() {
   return (
     hasMeaningfulEnv(FIREBASE_CONFIG.apiKey) &&
@@ -69,9 +84,11 @@ async function loadFirebaseConfig() {
 
   _configPromise = (async () => {
     try {
-      const { data, error } = await supabase.functions.invoke("get-push-config", {
-        body: {},
-      });
+      const { data, error } = await withTimeout(
+        supabase.functions.invoke("get-push-config", { body: {} }),
+        PUSH_CONFIG_TIMEOUT_MS,
+        "Loading push configuration timed out",
+      );
 
       if (error) {
         throw new Error(error.message || "Could not load Firebase configuration");
@@ -138,6 +155,7 @@ function loadFirebaseScript(id, src, isReady) {
     }
 
     const cleanup = () => {
+      clearTimeout(timeoutId);
       script.removeEventListener("load", handleLoad);
       script.removeEventListener("error", handleError);
     };
@@ -155,6 +173,11 @@ function loadFirebaseScript(id, src, isReady) {
       script.remove();
       reject(new Error(`Failed to load Firebase SDK script: ${src}`));
     };
+    const timeoutId = setTimeout(() => {
+      cleanup();
+      script.remove();
+      reject(new Error(`Loading Firebase SDK script timed out: ${id}`));
+    }, FIREBASE_SDK_TIMEOUT_MS);
 
     script.addEventListener("load", handleLoad, { once: true });
     script.addEventListener("error", handleError, { once: true });
@@ -272,11 +295,19 @@ async function _readFcmTokenFromSdk() {
     // For web: use getToken() with VAPID key
     if (typeof messaging.getToken === "function") {
       try {
-        const serviceWorkerRegistration = await navigator.serviceWorker.ready;
-        const token = await messaging.getToken({
-          ...(VAPID_KEY ? { vapidKey: VAPID_KEY } : {}),
-          serviceWorkerRegistration,
-        });
+        const serviceWorkerRegistration = await withTimeout(
+          navigator.serviceWorker.ready,
+          SERVICE_WORKER_TIMEOUT_MS,
+          "Waiting for an active push service worker timed out",
+        );
+        const token = await withTimeout(
+          messaging.getToken({
+            ...(VAPID_KEY ? { vapidKey: VAPID_KEY } : {}),
+            serviceWorkerRegistration,
+          }),
+          FCM_TOKEN_TIMEOUT_MS,
+          "FCM token generation timed out",
+        );
         if (token) {
           _lastError = null;
           return token;
@@ -303,9 +334,20 @@ async function _waitForFcmToken(userId = null, timeoutMs = 20000) {
   let lastValue = null;
 
   while (Date.now() < deadline) {
-    lastValue = await getFcmToken(userId);
+    const remaining = deadline - Date.now();
+    try {
+      lastValue = await withTimeout(
+        getFcmToken(userId),
+        remaining,
+        "Waiting for an FCM token timed out",
+      );
+    } catch (err) {
+      _lastError = err?.message || String(err);
+      return null;
+    }
     if (lastValue) return lastValue;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    const waitMs = Math.min(500, deadline - Date.now());
+    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
   }
 
   return lastValue;

@@ -115,4 +115,39 @@ describe("firebaseService runtime configuration", () => {
     await expect(initializeFirebase("user-1")).resolves.toBe(false);
     expect(window.firebase.initializeApp).not.toHaveBeenCalled();
   });
+
+  it("fails FCM token generation instead of hanging when Firebase never returns a token", async () => {
+    const { supabase } = require("../config/supabase");
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        firebase: {
+          apiKey: "public-api-key",
+          projectId: "xeevia-project",
+          messagingSenderId: "123456",
+          appId: "app-id",
+        },
+        vapidKey: "public-vapid-key",
+      },
+      error: null,
+    });
+    window.firebase.messaging.mockReturnValue({
+      getToken: jest.fn(() => new Promise(() => {})),
+    });
+
+    const { getFcmToken, getFirebaseLastError, initializeFirebase } = await import("./firebaseService");
+    await expect(initializeFirebase("user-1")).resolves.toBe(true);
+
+    jest.useFakeTimers();
+    const tokenRequest = getFcmToken("user-1");
+    try {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      jest.advanceTimersByTime(15000);
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+
+      await expect(tokenRequest).resolves.toBeNull();
+      expect(getFirebaseLastError()).toMatch(/FCM token generation timed out/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

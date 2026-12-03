@@ -17,10 +17,11 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import ReactDOM from "react-dom";
 import {
   User, LogOut, ChevronDown, Crown, Shield,
-  Plus, Check, RefreshCw, Trash2, Sun,
+  Plus, Check, RefreshCw, Trash2, Sun, Moon,
   Gamepad2, Zap, Coins, Radio, X,
 } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
+import mediaUrlService from "../../services/shared/mediaUrlService";
 import BoostAvatarRing from "./BoostAvatarRing";
 import AddAccountOverlay, {
   loadAccounts,
@@ -76,14 +77,16 @@ const LogoutConfirm = ({ onConfirm, onCancel }) =>
   );
 
 // ── Account row inside switcher ───────────────────────────────────────────────
-const AccountRow = ({ account, isCurrent, onSwitch, onRemove, idx }) => (
+const AccountRow = ({ account, isCurrent, onSwitch, onRemove, idx }) => {
+  const resolvedAvatar = mediaUrlService.resolveAvatarUrl(account.avatar || account.avatarId, 80);
+  return (
   <div className="ad-acc-row" style={{ animationDelay: `${idx * 0.05}s` }}>
     <div
       className="ad-acc-avatar"
       style={{ background: "linear-gradient(135deg,#84cc16,#4d7c0f)" }}
     >
-      {account.avatar
-        ? <img src={account.avatar} alt="" crossOrigin="anonymous"/>
+      {resolvedAvatar
+        ? <img src={resolvedAvatar} alt="" crossOrigin="anonymous"/>
         : <span>{account.fullName?.charAt(0)?.toUpperCase() || "U"}</span>
       }
       {isCurrent && <div className="ad-acc-active-dot"/>}
@@ -104,7 +107,8 @@ const AccountRow = ({ account, isCurrent, onSwitch, onRemove, idx }) => (
       )}
     </div>
   </div>
-);
+  );
+};
 
 // ── Portalled Dropdown Panel ──────────────────────────────────────────────────
 const TrinitylensButton = ({ mode, label, icon, onAccount }) => {
@@ -248,13 +252,13 @@ const SwitchAccountModal = ({ accounts, currentUserId, onClose, onSwitchAccount 
 const DropdownPortal = ({
   anchorRef, profile, avatarUrl, imageLoaded, imageError,
   isValidAvatar, fallbackLetter, onAccount, onBoost, onLogout,
+  onImageLoad, onImageError, themeMode, setThemeMode,
   savedAccounts, currentUserId, onSwitchAccount, onRemoveAccount, onAddAccount,
   canAddMore,
   onOpenSwitchModal,
 }) => {
   const [pos,           setPos]           = useState({ top:0, left:0 });
   const [accordionOpen, setAccordionOpen] = useState(false);
-  const [themeNotice,   setThemeNotice]   = useState(false);
 
   const recalc = useCallback(() => {
     if (!anchorRef.current) return;
@@ -287,9 +291,16 @@ const DropdownPortal = ({
       >
         <div className="ad-mini-avatar">
           <span className="ad-mini-fallback">{fallbackLetter}</span>
-          {isValidAvatar && (
-            <img src={avatarUrl} alt="" crossOrigin="anonymous"
-              style={{ opacity: imageLoaded && !imageError ? 1 : 0 }}/>
+          {avatarUrl && typeof avatarUrl === "string" && (
+            <img
+              key={avatarUrl}
+              src={avatarUrl}
+              alt=""
+              crossOrigin="anonymous"
+              onLoad={(event) => { event.currentTarget.style.opacity = "1"; onImageLoad?.(); }}
+              onError={(event) => { event.currentTarget.style.display = "none"; onImageError?.(); }}
+              style={{ opacity: 0 }}
+            />
           )}
         </div>
         <div className="ad-mini-info">
@@ -361,9 +372,6 @@ const DropdownPortal = ({
         <p style={{ fontSize: "10px", fontWeight: 800, color: "#b7bcc3", padding: "0 2px 3px", textTransform: "uppercase", letterSpacing: "0.12em", margin: 0 }}>
           Experience Mode
         </p>
-        <p style={{ fontSize: "11px", color: "#737880", padding: "0 2px 10px", margin: 0 }}>
-          Active mode is marked. Choose an available mode to switch.
-        </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "7px" }}>
           <TrinitylensButton mode="everyday" label="Main" icon={<Zap size={11}/>} onAccount={onAccount}/>
           <TrinitylensButton mode="web3" label="Web3" icon={<Coins size={11}/>} onAccount={onAccount}/>
@@ -373,25 +381,40 @@ const DropdownPortal = ({
       </div>
 
       <div style={{ padding: "10px 8px", borderBottom: "1px solid var(--surface-border)" }}>
-        <button
-          onClick={() => setThemeNotice(true)}
-          style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", padding: "9px 10px", background: "var(--surface)", border: "1px solid var(--surface-border)", borderRadius: "10px", color: "var(--text-secondary)", cursor: "pointer", fontSize: "calc((12px) + 1px)", fontWeight: 700, fontFamily: "inherit" }}
-        >
-          <span style={{ display: "flex", alignItems: "center", gap: "8px" }}><Sun size={14} color="#fbbf24" /> Theme</span>
-          <span style={{ fontSize: "calc((10px) + 1px)", color: "var(--text-tertiary)" }}>Coming soon</span>
-        </button>
-        {themeNotice && <div style={{ padding: "7px 4px 0", color: "var(--text-tertiary)", fontSize: "calc((10px) + 1px)", textAlign: "center" }}>Theme preferences are coming soon.</div>}
+        <div role="group" aria-label="Color theme" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+          {[
+            { mode: "light", label: "Light", Icon: Sun, color: "#fbbf24" },
+            { mode: "dark", label: "Dark", Icon: Moon, color: "#a3e635" },
+          ].map(({ mode, label, Icon, color }) => {
+            const active = themeMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setThemeMode?.(mode)}
+                style={{
+                  minWidth: 0, display: "flex", alignItems: "center", gap: 7,
+                  padding: "9px 10px", borderRadius: 10,
+                  border: `1px solid ${active ? "rgba(132,204,22,0.55)" : "#303238"}`,
+                  background: active ? "rgba(132,204,22,0.12)" : "#101113",
+                  color: active ? "#d9f99d" : "#b7bcc3", cursor: "pointer",
+                  fontSize: 11, fontWeight: 750, fontFamily: "inherit",
+                }}
+              >
+                <Icon size={14} color={color} />
+                <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
+                <span style={{ fontSize: 9, fontWeight: 850, color: active ? "#a3e635" : "#737880" }}>{active ? "ON" : "OFF"}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="ad-menu">
         <button className="ad-item account" onClick={onAccount}>
           <div className="ad-item-icon ad-icon-account"><User size={15} color="#84cc16"/></div>
           <span className="ad-item-label">Account</span>
-          <span className="ad-item-arrow">›</span>
-        </button>
-        <button className="ad-item boost" onClick={onOpenSwitchModal}>
-          <div className="ad-item-icon ad-icon-boost"><RefreshCw size={15} color="#fbbf24"/></div>
-          <span className="ad-item-label">Switch Account</span>
           <span className="ad-item-arrow">›</span>
         </button>
         <button className="ad-item boost" onClick={onBoost}>
@@ -422,6 +445,7 @@ const AvatarDropdown = ({
   onImageLoad, onImageError,
   onOpenAccount, onOpenBoost, onSignOut,
   boostTier, boostThemeId,
+  themeMode = "dark", setThemeMode,
   isMobile = false,
 }) => {
   const [open,              setOpen]              = useState(false);
@@ -716,6 +740,10 @@ const AvatarDropdown = ({
             imageLoaded={imageLoaded}
             imageError={imageError}
             isValidAvatar={isValidAvatar}
+            onImageLoad={onImageLoad}
+            onImageError={onImageError}
+            themeMode={themeMode}
+            setThemeMode={setThemeMode}
             fallbackLetter={fallbackLetter}
             savedAccounts={savedAccounts}
             currentUserId={userId}

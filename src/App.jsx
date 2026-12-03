@@ -356,6 +356,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     if (stored === "light" || stored === "dark") return stored;
     return "dark";
   });
+  const hasStoredThemeChoice = useRef(
+    typeof window !== "undefined" && ["light", "dark"].includes(window.localStorage.getItem("xv_theme_mode")),
+  );
 
   // DM panel state
   const [showMessages,   setShowMessages]   = useState(false);
@@ -436,10 +439,17 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   useEffect(() => {
     const pref = profile?.preferences?.theme_mode || profile?.preferences?.themeMode;
     const normalized = pref === "light" ? "light" : pref === "dark" ? "dark" : null;
-    if (normalized && normalized !== themeMode) {
+    if (normalized && !hasStoredThemeChoice.current) {
+      hasStoredThemeChoice.current = true;
       setThemeMode(normalized);
     }
   }, [profile?.preferences, themeMode]);
+
+  const handleThemeModeChange = useCallback((mode) => {
+    if (mode !== "light" && mode !== "dark") return;
+    hasStoredThemeChoice.current = true;
+    setThemeMode(mode);
+  }, []);
 
   useEffect(() => {
     const openCommunityDm = (event) => {
@@ -1398,6 +1408,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <DesktopHeader
             activeTab={activeTab}
             setActiveTab={handleTabChange}
+            themeMode={themeMode}
+            setThemeMode={handleThemeModeChange}
             userBalance={userBalance}
             currentUser={currentUser}
             getGreeting={getGreeting}
@@ -1418,6 +1430,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <MobileHeader
             userBalance={userBalance}
             getGreeting={getGreeting}
+            themeMode={themeMode}
+            setThemeMode={handleThemeModeChange}
             setActiveTab={handleTabChange}
             onNotificationClick={() => setShowNotifications(true)}
             onSupportClick={() => setShowSupport(true)}

@@ -155,6 +155,8 @@ const DesktopHeader = ({
   activeHomeTab,
   setActiveHomeTab,
   unreadCounts = {},
+  themeMode = "dark",
+  setThemeMode,
 }) => {
   const isOnHome = activeTab === "home";
   const { activeTrinityLens } = useTrinitylens();
@@ -339,6 +341,8 @@ const DesktopHeader = ({
               onSignOut={onSignOut} isMobile={false}
               boostTier={hasBoosted ? tier    : null}
               boostThemeId={hasBoosted ? themeId : null}
+              themeMode={themeMode}
+              setThemeMode={setThemeMode}
             />
             {showGreeting && (
               <div className="dh-greeting-box">

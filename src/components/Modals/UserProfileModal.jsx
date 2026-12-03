@@ -25,8 +25,8 @@ import {
   X, UserPlus, UserCheck, Loader, Gift,
   Crown, Image, Film, BookOpen, Heart, Eye, Clock3,
   Bookmark, Settings, ExternalLink, UserRound, UsersRound, Globe2,
-  Home, Search, PlusSquare, Wallet, MapPin, Share2,
-  Flame, TrendingUp,
+  Home, Search, PlusSquare, Wallet, MapPin, Share2, Briefcase, CalendarDays, LockKeyhole,
+  Flame, TrendingUp, Camera, MoreHorizontal, Copy, Flag, Ban,
 } from "lucide-react";
 import { supabase }          from "../../services/config/supabase";
 import mediaUrlService       from "../../services/shared/mediaUrlService";
@@ -43,6 +43,11 @@ import { buildProfileRecordSummary, getPublicProfileEvidenceItems } from "../../
 import { buildPublicXrdLink, getPublicXrdShare } from "../../services/evidence/xrdPublicShareService";
 import { createFirstPartyXeeviaEvidence } from "../../services/evidence/evidenceNormalizer";
 import { formatProfileTag, normalizeProfileTags } from "../../services/account/profileTags";
+import {
+  createEmptyProfilePersonalDetails,
+  loadProfilePersonalDetails,
+  PROFILE_PERSONAL_DETAIL_FIELDS,
+} from "../../services/account/profilePersonalDetailsService";
 import ProfileEditModal from "../Account/ProfileEditModal";
 import trendingService from "../../services/feed/trendingService";
 import XRCProfileDashboard, { resolveXrcInitialSection } from "./XRCProfileDashboard";
@@ -50,11 +55,13 @@ import XRDProfileDashboard from "./XRDProfileDashboard";
 import xrcService from "../../services/xrc";
 import socialConnectService from "../../services/distribution/socialConnectService";
 import { pushService } from "../../services/notifications/pushService";
+import dmMessageService from "../../services/messages/dmMessageService";
+import { buildShareUrl } from "../../utils/shareLinks";
 import ShareModal from "./ShareModal";
 import TierBadgePill from "../Shared/TierBadgePill";
 import { VerifiedBadgeSeal } from "../Shared/VerifiedBadges";
 import {
-  MessageCircleReply, Sparkles, BadgeCheck, ShieldCheck, Users, MessageSquare, GitBranch,
+  MessageCircleReply, Sparkles, BadgeCheck, Users, MessageSquare, GitBranch,
   ChevronRight, Edit3,
 } from "lucide-react";
 
@@ -92,6 +99,12 @@ const fmt = (n) => {
   if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
   if (v >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
   return String(Math.floor(v));
+};
+const formatBirthDate = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return "";
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", { day: "numeric", month: "long", timeZone: "UTC" }).format(date);
 };
 const parseMediaIds = (value) => {
   if (!value) return [];
@@ -398,6 +411,55 @@ const ProfileSidebarAccordion = ({ id, title, isOpen, onToggle, actions, childre
   </section>
 );
 
+const PersonalDetailsCard = ({ isOwn, details, loading, error, onEdit, className = "" }) => (
+  <section className={`upm-sidebar-block upm-personal-details ${className}`.trim()}>
+    <div className="upm-sidebar-title">
+      <span className="upm-sidebar-label">Personal details</span>
+      {isOwn && (
+        <button
+          type="button"
+          className="upm-personal-edit"
+          onClick={onEdit}
+          aria-label="Edit personal details"
+          title="Edit personal details"
+        >
+          <Edit3 size={13} />
+        </button>
+      )}
+    </div>
+    <div className="upm-personal-details-list">
+      {loading ? (
+        <p className="upm-sidebar-muted" role="status">Loading personal details…</p>
+      ) : error ? (
+        <p className="upm-sidebar-muted" role="alert">Personal details are temporarily unavailable.</p>
+      ) : details.length ? (
+        details.map(({ key, text, visibility }) => (
+          <div className="upm-personal-detail-row" key={key}>
+            {key === "current_location" ? <MapPin size={13} />
+              : key === "hometown" ? <Home size={13} />
+                : key === "occupation" ? <Briefcase size={13} />
+                  : key === "birth_date" ? <CalendarDays size={13} />
+                    : <Heart size={13} />}
+            <span className="upm-personal-detail-value">{text}</span>
+            {isOwn && visibility === "private" && (
+              <span className="upm-personal-private"><LockKeyhole size={10} />Only you</span>
+            )}
+          </div>
+        ))
+      ) : (
+        <div className="upm-personal-empty">
+          <p className="upm-sidebar-muted">{isOwn ? "Add personal details to your profile." : "No personal details shared."}</p>
+          {isOwn && (
+            <button type="button" onClick={onEdit}>
+              Add details <ChevronRight size={12} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  </section>
+);
+
 const resolveMyId = (cu) =>
   cu?.id      ||
   cu?.uid     ||
@@ -433,6 +495,7 @@ const FullProfileContent = ({ item, type, profile, currentUser }) => {
 const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboard = false, verificationRecord = null, presentation = "modal" }) => {
   const [profile,        setProfile]        = useState(null);
   const [loading,        setLoading]        = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState("");
   const [isFollowing,    setIsFollowing]    = useState(false);
   const [followLoading,  setFollowLoading]  = useState(false);
   const [activeTab,      setActiveTab]      = useState("posts");
@@ -442,6 +505,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
   const [stories,        setStories]        = useState([]);
   const [replies,        setReplies]        = useState([]);
   const [contentLoading, setContentLoading] = useState(false);
+  const [contentError, setContentError] = useState("");
   const [verificationItems, setVerificationItems] = useState([]);
   const [profileRecordSummary, setProfileRecordSummary] = useState(null);
   const [profileRecordSummaryError, setProfileRecordSummaryError] = useState(false);
@@ -477,11 +541,39 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
   const [creatorRailLoading, setCreatorRailLoading] = useState(true);
   const [selectedRailProfile, setSelectedRailProfile] = useState(null);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
+  const [profileEditorInitialSection, setProfileEditorInitialSection] = useState(null);
+  const [showProfileOptions, setShowProfileOptions] = useState(false);
+  const [profileOptionsPosition, setProfileOptionsPosition] = useState({ top: 0, left: 0 });
+  const [profileActionStatus, setProfileActionStatus] = useState("");
+  const [profileActionBusy, setProfileActionBusy] = useState(false);
   const [expandedSidebarCard, setExpandedSidebarCard] = useState(null);
+  const [personalDetails, setPersonalDetails] = useState(createEmptyProfilePersonalDetails);
+  const [personalDetailsLoading, setPersonalDetailsLoading] = useState(true);
+  const [personalDetailsError, setPersonalDetailsError] = useState("");
 
   const mounted = useRef(true);
   const profileLoadSequence = useRef(0);
   const profileViewAttempted = useRef(null);
+  const profileOptionsRef = useRef(null);
+  const profileOptionsMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!showProfileOptions) return undefined;
+    const handlePointerDown = (event) => {
+      if (!profileOptionsRef.current?.contains(event.target) && !profileOptionsMenuRef.current?.contains(event.target)) {
+        setShowProfileOptions(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setShowProfileOptions(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showProfileOptions]);
 
   useEffect(() => {
     let active = true;
@@ -501,6 +593,31 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
   // ── ID resolution ─────────────────────────────────────────────────────────
   const targetId = resolveTargetId(user);
   const myId     = resolveMyId(currentUser);
+
+  useEffect(() => {
+    let active = true;
+    setPersonalDetails(createEmptyProfilePersonalDetails());
+    setPersonalDetailsError("");
+    if (!targetId) {
+      setPersonalDetailsLoading(false);
+      return () => { active = false; };
+    }
+
+    setPersonalDetailsLoading(true);
+    loadProfilePersonalDetails(targetId)
+      .then((details) => {
+        if (active) setPersonalDetails(details);
+      })
+      .catch((error) => {
+        console.error("[UserProfileModal] Could not load personal details:", error);
+        if (active) setPersonalDetailsError(error?.message || "Personal details could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setPersonalDetailsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [targetId, myId]);
 
   useEffect(() => {
     if (!targetId || !myId || targetId === myId) return;
@@ -605,6 +722,20 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
   // String-compare — never rely on reference equality for UUIDs
   const isOwn        = !!(myId && targetId && String(myId) === String(targetId));
   const showFollowBtn = !!myId && !isOwn;
+  const visiblePersonalDetails = PROFILE_PERSONAL_DETAIL_FIELDS.map(({ key }) => {
+    const detail = personalDetails[key];
+    if (!detail?.value || (!isOwn && detail.visibility !== "public")) return null;
+    if (key === "birth_date") {
+      const date = formatBirthDate(detail.value);
+      return date ? { key, text: `Born ${date}`, visibility: detail.visibility } : null;
+    }
+    if (key === "current_location") return { key, text: `Lives in ${detail.value}`, visibility: detail.visibility };
+    if (key === "hometown") return { key, text: `From ${detail.value}`, visibility: detail.visibility };
+    return { key, text: detail.value, visibility: detail.visibility };
+  }).filter(Boolean);
+  const publicLocation = personalDetails.current_location?.visibility === "public"
+    ? personalDetails.current_location.value
+    : "";
 
   const loadPublicXrd = useCallback(async () => {
     setShowDashboard(true);
@@ -761,9 +892,64 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable in this browser.");
       await navigator.clipboard.writeText(buildPublicXrdLink(profile.username, window.location.origin));
       setXrdShareStatus("Public XRD link copied.");
+      return true;
     } catch (error) {
       console.error("[XRD] Could not copy the public profile link:", error);
       setXrdShareStatus(error?.message || "Could not copy the public XRD link.");
+      return false;
+    }
+  };
+  const copyProfileLink = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable in this browser.");
+      await navigator.clipboard.writeText(buildShareUrl("profile", profile?.username || targetId));
+      setProfileActionStatus("Profile link copied.");
+    } catch (error) {
+      console.error("[UserProfileModal] Could not copy the profile link:", error);
+      setProfileActionStatus(error?.message || "Could not copy the profile link.");
+    }
+  };
+  const openProfileEditor = (initialSection = null) => {
+    setShowProfileOptions(false);
+    setProfileEditorInitialSection(initialSection);
+    setShowProfileEditor(true);
+  };
+  const reportProfile = async () => {
+    if (!myId || !targetId || isOwn || profileActionBusy) return;
+    const details = window.prompt("Please tell us why you're reporting this profile.");
+    if (details === null) return;
+    if (!details.trim()) {
+      setProfileActionStatus("Add a brief reason before submitting your report.");
+      return;
+    }
+    setProfileActionBusy(true);
+    try {
+      await dmMessageService.reportUser({
+        reporterId: myId,
+        reportedUserId: targetId,
+        reason: "other",
+        details: details.trim(),
+      });
+      setProfileActionStatus("Report submitted. Thank you for letting us know.");
+    } catch (error) {
+      console.error("[UserProfileModal] Could not report this profile:", error);
+      setProfileActionStatus(error?.message || "Could not submit the report. Please try again.");
+    } finally {
+      setProfileActionBusy(false);
+    }
+  };
+  const blockProfile = async () => {
+    if (!myId || !targetId || isOwn || profileActionBusy) return;
+    if (!window.confirm(`Block @${profile?.username || "this user"}? They won't be able to message you.`)) return;
+    setProfileActionBusy(true);
+    try {
+      await dmMessageService.blockUser(myId, targetId);
+      setProfileActionStatus("Profile blocked. You won't receive messages from this person.");
+    } catch (error) {
+      console.error("[UserProfileModal] Could not block this profile:", error);
+      setProfileActionStatus(error?.message || "Could not block this profile. Please try again.");
+    } finally {
+      setProfileActionBusy(false);
     }
   };
   const xrcExplorer = showXRCOracle && (
@@ -816,28 +1002,28 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
             background: `${nameColor}24`,
             border:     `1.5px solid ${nameColor}A0`,
             color:      nameColor,
-            boxShadow:  `0 4px 16px ${nameColor}30`,
+            boxShadow:  `0 5px 14px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.13), inset 0 -2px 0 rgba(0,0,0,.2)`,
           }
         : {
             background: "linear-gradient(135deg,rgba(132,204,22,.22),rgba(16,185,129,.13))",
             border:     "1.5px solid rgba(163,230,53,.72)",
             color:      "#d9f99d",
-            boxShadow:  "0 4px 16px rgba(132,204,22,.18)",
+            boxShadow:  "0 5px 14px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.2)",
           };
     }
     if (hasBoosted && v?.grad) {
       return {
         background: `linear-gradient(135deg, ${v.grad[0]}, ${v.grad[1]})`,
-        border:     "none",
+        border:     `1px solid ${nameColor}90`,
         color:      "#000",
-        boxShadow:  `0 6px 24px ${v.glow ?? nameColor + "55"}`,
+        boxShadow:  `0 5px 15px ${v.glow ?? nameColor + "28"},inset 0 1px 0 rgba(255,255,255,.38),inset 0 -2px 0 rgba(0,0,0,.18)`,
       };
     }
     return {
       background: "linear-gradient(135deg,#84cc16,#65a30d)",
-      border:     "none",
+      border:     "1px solid rgba(217,249,157,.9)",
       color:      "#000",
-      boxShadow:  "0 6px 24px rgba(132,204,22,0.38)",
+      boxShadow:  "0 5px 15px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.48),inset 0 -2px 0 rgba(54,83,9,.2)",
     };
   })();
 
@@ -850,6 +1036,8 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
     setProfileRecordSummary(null);
     setProfileRecordSummaryError(false);
     setShowShareModal(false);
+    setProfileLoadError("");
+    setContentError("");
     setVerificationLoading(Boolean(targetId));
     setIsFollowing(false);
     setStats({ posts: 0, reels: 0, stories: 0, followers: 0, following: 0 });
@@ -974,11 +1162,12 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
   const loadProfile = async (requestId) => {
     setLoading(true);
     try {
-      const { data: p } = await supabase
+      const { data: p, error: profileError } = await supabase
         .from("profiles")
         .select("id,full_name,username,avatar_id,avatar_metadata,banner_image_id,bio,profile_tags,social_links,verified,is_pro,payment_status,created_at,email,phone,show_email,show_phone")
         .eq("id", targetId)
         .maybeSingle();
+      if (profileError) throw profileError;
       if (!mounted.current || profileLoadSequence.current !== requestId) return;
 
       const raw = p || {};
@@ -1028,7 +1217,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
           bannerImageId: raw.banner_image_id || null,
           bio:           raw.bio       || null,
           profileTags:   normalizeProfileTags(raw.profile_tags),
-          location:      user?.location || null,
+          location:      null,
           verified:      raw.verified  || user?.verified  || false,
           isPro:         raw.is_pro    || false,
           joinDate:      raw.created_at
@@ -1137,6 +1326,9 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
 
     } catch (e) {
       console.warn("[UserProfileModal]", e?.message);
+      if (mounted.current && profileLoadSequence.current === requestId) {
+        setProfileLoadError("Check your connection and try again.");
+      }
       setProfileRecordSummaryError(true);
     } finally {
       if (mounted.current && profileLoadSequence.current === requestId) {
@@ -1146,43 +1338,58 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
     }
   };
 
+  const retryProfileLoad = () => {
+    const requestId = ++profileLoadSequence.current;
+    setProfileLoadError("");
+    setProfileRecordSummaryError(false);
+    setLoading(true);
+    loadProfile(requestId);
+  };
+
   const loadContent = async (tab) => {
     const requestId = profileLoadSequence.current;
     setContentLoading(true);
+    setContentError("");
     try {
       if (tab === "posts") {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("posts")
           .select("id,user_id,content,image_ids,image_metadata,video_ids,video_metadata,is_text_card,text_card_metadata,card_caption,category,likes,views,comments_count,shares,created_at,updated_at,profiles:user_id(id,full_name,username,avatar_id,verified)")
           .eq("user_id", targetId).is("deleted_at", null)
           .order("created_at", { ascending: false }).limit(12);
+        if (error) throw error;
         if (mounted.current && profileLoadSequence.current === requestId) setPosts(data || []);
       } else if (tab === "reels") {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("reels")
           .select("id,user_id,caption,music,category,duration,thumbnail_id,video_id,video_metadata,likes,views,comments_count,shares,created_at,profiles:user_id(id,full_name,username,avatar_id,verified)")
           .eq("user_id", targetId).is("deleted_at", null)
           .order("created_at", { ascending: false }).limit(12);
+        if (error) throw error;
         if (mounted.current && profileLoadSequence.current === requestId) setReels(data || []);
       } else if (tab === "stories") {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("stories")
           .select("id,user_id,title,preview,full_content,cover_image_id,cover_image_metadata,category,unlock_cost,max_accesses,current_accesses,likes,views,comments_count,created_at,profiles:user_id(id,full_name,username,avatar_id,verified)")
           .eq("user_id", targetId).is("deleted_at", null)
           .order("created_at", { ascending: false }).limit(12);
+        if (error) throw error;
         if (mounted.current && profileLoadSequence.current === requestId) setStories(data || []);
       } else {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("comments")
           .select("id,content,created_at,likes,reply_count,parent_id")
           .eq("user_id", targetId)
           .order("created_at", { ascending: false })
           .limit(12);
+          if (error) throw error;
         if (mounted.current && profileLoadSequence.current === requestId) setReplies(data || []);
       }
     } catch (e) {
       console.warn("[UserProfileModal] content:", e?.message);
-      if (tab === "replies" && mounted.current && profileLoadSequence.current === requestId) setReplies([]);
+        if (mounted.current && profileLoadSequence.current === requestId) {
+          setContentError("Check your connection and try again.");
+        }
     } finally {
       if (mounted.current && profileLoadSequence.current === requestId) setContentLoading(false);
     }
@@ -1190,6 +1397,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
+    setContentError("");
     if (tab !== "replies") setContentFilter("momentum");
     loadContent(tab);
   };
@@ -1362,6 +1570,12 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
             <div className="upm-spin" />
             <span>Loading…</span>
           </div>
+        ) : profileLoadError ? (
+          <div className="upm-load upm-load-error" role="alert">
+            <strong>Profile unavailable</strong>
+            <span>{profileLoadError}</span>
+            <button type="button" onClick={retryProfileLoad}>Try again</button>
+          </div>
         ) : (
           <>
             <nav className="upm-app-rail" aria-label="Xeevia navigation">
@@ -1391,21 +1605,13 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
             </nav>
 
             <aside className="upm-profile-sidebar" aria-label="Profile details and shortcuts">
-              <ProfileSidebarAccordion
-                id="about"
-                title={isOwn ? "Your profile" : "About"}
-                isOpen={expandedSidebarCard === "about"}
-                onToggle={() => setExpandedSidebarCard((current) => current === "about" ? null : "about")}
-              >
-                {profile?.bio && <p className="upm-sidebar-bio upm-sidebar-accordion-item">{profile.bio}</p>}
-                {profile?.location && <div className="upm-sidebar-detail upm-sidebar-accordion-item"><MapPin size={13} /><span>{profile.location}</span></div>}
-                {profile?.joinDate && <div className="upm-sidebar-detail upm-sidebar-accordion-item"><Clock3 size={13} /><span>Joined {profile.joinDate}</span></div>}
-                {profile?.email && <div className="upm-sidebar-detail upm-sidebar-accordion-item"><span className="upm-sidebar-detail-dot" /><span>{profile.email}</span></div>}
-                {profile?.phone && <div className="upm-sidebar-detail upm-sidebar-accordion-item"><span className="upm-sidebar-detail-dot" /><span>{profile.phone}</span></div>}
-                {!profile?.bio && !profile?.location && !profile?.joinDate && !profile?.email && !profile?.phone && (
-                  <p className="upm-sidebar-muted upm-sidebar-accordion-item">No additional profile details shared.</p>
-                )}
-              </ProfileSidebarAccordion>
+              <PersonalDetailsCard
+                isOwn={isOwn}
+                details={visiblePersonalDetails}
+                loading={personalDetailsLoading}
+                error={personalDetailsError}
+                onEdit={() => setShowProfileEditor(true)}
+              />
 
               {isOwn && (
                 <>
@@ -1503,6 +1709,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                   themeId={themeId}
                   backgroundColorId={backgroundColorId}
                   embedded
+                  subdued
                   className="upm-boost-profile"
                   style={{ minHeight: 0, borderRadius: 18, width: "100%" }}
                 >
@@ -1516,9 +1723,6 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                       {!profile?.bannerImageUrl && (
                         <>
                           <div className="upm-cover-grid" />
-                          <div className="upm-cover-copy">
-                            <strong>{profile?.fullName || "Xeevia profile"}</strong>
-                          </div>
                           <div className="upm-cover-brand">
                             <img src={`${process.env.PUBLIC_URL || ""}/logo192.png`} alt="Xeevia" />
                           </div>
@@ -1528,11 +1732,12 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                         <button
                           type="button"
                           className="upm-cover-edit"
-                          onClick={() => setShowProfileEditor(true)}
+                          onClick={() => openProfileEditor()}
                           aria-label="Update profile banner"
                           title="Update your banner"
                         >
-                          <Edit3 size={15} />
+                          <Camera size={15} />
+                          <span>Edit cover</span>
                         </button>
                       )}
                     </div>
@@ -1554,20 +1759,81 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                   <div className="upm-profile-action-row" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
                     {showFollowBtn && (
                       <>
-                        <button type="button" className={`upm-fbtn${isFollowing ? " upm-fbtn--following" : ""}`} onClick={handleFollow} disabled={followLoading} style={followBtnStyle} aria-label={isFollowing ? "Unfollow user" : "Follow user"}>
+                        <button type="button" className={`upm-fbtn${isFollowing ? " upm-fbtn--following" : ""}`} onClick={handleFollow} disabled={followLoading} style={followBtnStyle} aria-label={isFollowing ? "Unfollow user" : "Follow user"} title={isFollowing ? "Unfollow user" : "Follow user"}>
                           {followLoading ? <Loader size={16} className="upm-spin-icon" /> : isFollowing ? <><UserCheck size={16} /><span>Following</span></> : <><UserPlus size={16} /><span>Follow</span></>}
                         </button>
-                        <button className="upm-fbtn upm-message-btn" onClick={handleMessage} type="button" aria-label="Message user">
+                        <button className="upm-fbtn upm-message-btn" onClick={handleMessage} type="button" aria-label="Message user" title="Message user">
                           <MessageSquare size={16} /><span>Message</span>
                         </button>
-                        <button className="upm-fbtn upm-gift-btn" onClick={handleGift} type="button" aria-label="Send user a gift">
-                          <Gift size={16} /><span>Gift</span>
+                        <button className="upm-fbtn upm-gift-btn" onClick={handleGift} type="button" aria-label="Send user a gift" title="Send a gift">
+                          <Gift size={21} strokeWidth={2.7} /><span>Gift</span>
                         </button>
                       </>
                     )}
-                    <button type="button" className="upm-xrd-btn" onClick={openXRD} aria-label="Open Xeevia Record dashboard">
-                      <ShieldCheck size={16} /><span>XRD</span>
-                    </button>
+                    <div className="upm-profile-options" ref={profileOptionsRef}>
+                      <button
+                        type="button"
+                        className="upm-fbtn upm-owner-action upm-options-trigger"
+                        onClick={(event) => {
+                          setProfileActionStatus("");
+                          if (!showProfileOptions) {
+                            const bounds = event.currentTarget.getBoundingClientRect();
+                            const menuWidth = Math.min(248, window.innerWidth - 32);
+                            setProfileOptionsPosition({
+                              top: Math.min(bounds.bottom + 9, Math.max(12, window.innerHeight - Math.min(440, window.innerHeight * 0.65) - 12)),
+                              left: Math.max(16, Math.min(bounds.right - menuWidth, window.innerWidth - menuWidth - 16)),
+                            });
+                          }
+                          setShowProfileOptions((open) => !open);
+                        }}
+                        aria-label="More profile actions"
+                        aria-haspopup="menu"
+                        aria-expanded={showProfileOptions}
+                        title="More actions"
+                      >
+                        <MoreHorizontal size={19} />
+                      </button>
+                      {showProfileOptions && ReactDOM.createPortal(
+                        <div
+                          ref={profileOptionsMenuRef}
+                          className="upm-profile-options-menu"
+                          style={profileOptionsPosition}
+                          role="menu"
+                          aria-label="Profile actions"
+                        >
+                          {isOwn ? (
+                            <>
+                              <button type="button" role="menuitem" onClick={() => void copyProfileLink()}><Copy size={15} />Copy profile link</button>
+                              <button type="button" role="menuitem" onClick={() => openProfileEditor()}><Edit3 size={15} />Edit profile</button>
+                              <button type="button" role="menuitem" onClick={() => openProfileEditor("personal-details")}><LockKeyhole size={15} />Personal details &amp; privacy</button>
+                              <button type="button" role="menuitem" onClick={async () => {
+                                setProfileActionStatus("");
+                                const copied = await copyPublicXrdLink();
+                                setProfileActionStatus(copied ? "Public XRD link copied." : "Could not copy the public XRD link.");
+                              }}><Share2 size={15} />Copy XRD link</button>
+                              <button type="button" role="menuitem" onClick={() => {
+                                setShowProfileOptions(false);
+                                setShowShareModal(true);
+                              }}><Share2 size={15} />Share profile</button>
+                            </>
+                          ) : (
+                            <>
+                              <button type="button" role="menuitem" onClick={() => void copyProfileLink()}><Copy size={15} />Copy profile link</button>
+                              <button type="button" role="menuitem" onClick={() => {
+                                setShowProfileOptions(false);
+                                setShowShareModal(true);
+                              }}><Share2 size={15} />Share profile</button>
+                              <button type="button" role="menuitem" onClick={handleMessage}><MessageSquare size={15} />Message</button>
+                              {myId && <button type="button" role="menuitem" disabled={profileActionBusy} onClick={() => void reportProfile()}><Flag size={15} />Report profile</button>}
+                              {myId && <button type="button" role="menuitem" className="is-danger" disabled={profileActionBusy} onClick={() => void blockProfile()}><Ban size={15} />Block profile</button>}
+                            </>
+                          )}
+                          {profileActionStatus && <p className="upm-profile-options-status" role="status">{profileActionStatus}</p>}
+                          {profileActionBusy && <p className="upm-profile-options-status" role="status">Saving…</p>}
+                        </div>,
+                        document.body
+                      )}
+                    </div>
                   </div>
 
                 <div className="upm-identity-overlay">
@@ -1596,13 +1862,6 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                   {(profile?.verified || hasBoosted) && <VerifiedBadgeSeal tier={hasBoosted ? tier : "silver"} size={20} />}
                 </h2>
 
-                <div className="upm-badges">
-                  {profile?.isPro && (
-                    <span className="upm-b-pro"><Crown size={9} /> PRO</span>
-                  )}
-                  <TierBadgePill tier={tier} paymentStatus={profile?.paymentStatus} />
-                </div>
-
                 <p
                   className="upm-uname"
                   style={{
@@ -1613,6 +1872,13 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                   @{profile?.username || "unknown"}
                 </p>
 
+                <div className="upm-badges">
+                  {profile?.isPro && (
+                    <span className="upm-b-pro"><Crown size={9} /> PRO</span>
+                  )}
+                  <TierBadgePill tier={tier} paymentStatus={profile?.paymentStatus} />
+                </div>
+
                 {profile?.profileTags?.length > 0 && (
                   <div className="upm-profile-tags" aria-label="Self-described profile tags" title="Self-described profile labels">
                     {profile.profileTags.map((tag) => (
@@ -1622,9 +1888,9 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                 )}
 
                 {profile?.bio     && <p className="upm-bio">{profile.bio}</p>}
-                {(profile?.location || profile?.joinDate) && (
+                {(publicLocation || profile?.joinDate) && (
                   <div className="upm-profile-meta">
-                    {profile?.location && <span className="upm-profile-meta-pill"><MapPin size={12} />{profile.location}</span>}
+                    {publicLocation && <span className="upm-profile-meta-pill"><MapPin size={12} />{publicLocation}</span>}
                     {profile?.joinDate && <span className="upm-profile-meta-pill"><Clock3 size={12} />Joined {profile.joinDate}</span>}
                   </div>
                 )}
@@ -1640,6 +1906,15 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
               </div>
 
               <div className="upm-card-lower">
+                <div className="upm-mobile-personal-wrap">
+                  <PersonalDetailsCard
+                    isOwn={isOwn}
+                    details={visiblePersonalDetails}
+                    loading={personalDetailsLoading}
+                    error={personalDetailsError}
+                    onEdit={() => setShowProfileEditor(true)}
+                  />
+                </div>
                 <div className="upm-people-grid" aria-label="Profile connections">
                   <ProfilePeopleStack
                     kind="following"
@@ -1776,6 +2051,12 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                 {contentLoading ? (
                   <div style={{ display: "flex", justifyContent: "center", padding: 28 }}>
                     <div className="upm-spin-sm" />
+                  </div>
+                ) : contentError ? (
+                  <div className="upm-empty upm-content-error" role="alert">
+                    <p>Could not load {activeTab}.</p>
+                    <span>{contentError}</span>
+                    <button type="button" onClick={() => loadContent(activeTab)}>Try again</button>
                   </div>
                 ) : activeTab === "replies" ? (
                   replies.length > 0 ? (
@@ -1944,18 +2225,25 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
             {showProfileEditor && isOwn && (
               <ProfileEditModal
                 userId={targetId}
+                initialSection={profileEditorInitialSection}
                 currentProfile={{
                   fullName: profile?.fullName,
                   username: profile?.username,
                   bio: profile?.bio,
                   profileTags: profile?.profileTags,
+                  personalDetails,
                   avatar: profile?.avatarUrl,
                   avatarId: profile?.avatarId,
                   bannerImageUrl: profile?.bannerImageUrl,
                   bannerImageId: profile?.bannerImageId,
                 }}
-                onClose={() => setShowProfileEditor(false)}
+                onClose={() => {
+                  setShowProfileEditor(false);
+                  setProfileEditorInitialSection(null);
+                }}
                 onSuccess={(updatedProfile) => {
+                  setPersonalDetails(updatedProfile.personalDetails || createEmptyProfilePersonalDetails());
+                  setPersonalDetailsError("");
                   setProfile((previous) => ({
                     ...previous,
                     ...updatedProfile,
@@ -2032,7 +2320,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
 
         .upm-sheet {
           position:relative; width:100%; max-width:none; height:100%; max-height:none;
-          min-height:0; display:grid; grid-template-columns:64px minmax(220px,270px) minmax(0,640px) minmax(240px,300px);
+          min-height:0; display:grid; grid-template-columns:72px minmax(280px,310px) minmax(0,720px) minmax(260px,310px);
           align-content:stretch; justify-content:center; gap:0; padding:14px;
           overflow:hidden; border-radius:0; background:#000;
           border:0;
@@ -2040,24 +2328,24 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
           animation:upmSU .25s cubic-bezier(.34,1.4,.64,1); scrollbar-width:none;
         }
         .upm-sheet::-webkit-scrollbar { display:none; }
-        .upm-app-rail { position:relative; z-index:4; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; padding:0 8px 8px 0; border-right:1px solid #2f3336; }
+        .upm-app-rail { position:relative; z-index:4; display:flex; flex-direction:column; align-items:center; gap:9px; min-width:0; padding:0 12px 8px 0; border-right:1px solid #2f3336; }
         .upm-close-nav { color:#efffd8!important; border-color:rgba(221,255,186,.3)!important; background:linear-gradient(145deg,rgba(10,15,12,.94),rgba(0,0,0,.78))!important; box-shadow:0 4px 16px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12); }
         .upm-close-nav:hover { color:#101800!important; border-color:rgba(217,255,158,.8)!important; background:linear-gradient(145deg,#a3e635,#65a30d)!important; box-shadow:0 6px 20px rgba(132,204,22,.24); }
         .upm-close-nav:focus-visible { outline:2px solid #c5f76b; outline-offset:3px; }
         .upm-app-rail-divider { width:34px; height:1px; flex:none; margin:3px 0 5px; background:linear-gradient(90deg,transparent,rgba(163,230,53,.92),rgba(52,211,153,.78),transparent); box-shadow:0 0 9px rgba(163,230,53,.62); }
-        .upm-app-rail button { width:44px; height:44px; display:grid; place-items:center; border:1px solid #2a2d2a; border-radius:13px; background:#000; color:#8a918a; cursor:pointer; transition:color .15s,border-color .15s,background .15s; }
+        .upm-app-rail button { width:48px; height:48px; display:grid; place-items:center; border:1px solid #2a2d2a; border-radius:14px; background:#000; color:#8a918a; cursor:pointer; transition:color .15s,border-color .15s,background .15s; }
         .upm-app-rail button:hover, .upm-app-rail button.active { color:#a3e635; border-color:#a3e635; background:rgba(163,230,53,.055); }
-        .upm-profile-sidebar { min-width:0; min-height:0; display:grid; align-content:start; gap:10px; box-sizing:border-box; padding:16px 12px 24px; overflow-y:auto; overscroll-behavior:contain; background:linear-gradient(180deg,#101610,#080b09 88%); border-right:1px solid #2f3336; scrollbar-width:thin; scrollbar-color:rgba(132,204,22,.28) transparent; }
+        .upm-profile-sidebar { container-name:upm-profile-sidebar; container-type:inline-size; min-width:0; min-height:0; display:grid; grid-auto-rows:max-content; align-content:start; gap:10px; box-sizing:border-box; padding:16px 12px 24px; overflow-y:auto; overscroll-behavior:contain; background:linear-gradient(180deg,#101610,#080b09 88%); border-right:1px solid #2f3336; scrollbar-width:thin; scrollbar-color:rgba(132,204,22,.28) transparent; }
         .upm-profile-sidebar::-webkit-scrollbar { width:5px; }
         .upm-profile-sidebar::-webkit-scrollbar-thumb { background:rgba(132,204,22,.24); border-radius:999px; }
-        .upm-sidebar-block { position:relative; min-width:0; padding:13px 12px; overflow:hidden; border:1px solid #343b33; border-radius:14px; background:radial-gradient(ellipse at 100% 0,rgba(132,204,22,.075),transparent 48%),linear-gradient(145deg,rgba(16,21,16,.98),rgba(5,7,5,.99)); box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 24px rgba(0,0,0,.28); }
+        .upm-sidebar-block { position:relative; align-self:start; width:100%; min-width:0; box-sizing:border-box; padding:13px 12px; overflow:hidden; border:1px solid #343b33; border-radius:14px; background:radial-gradient(ellipse at 100% 0,rgba(132,204,22,.075),transparent 48%),linear-gradient(145deg,rgba(16,21,16,.98),rgba(5,7,5,.99)); box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 10px 24px rgba(0,0,0,.28); }
         .upm-sidebar-block::before { position:absolute; top:0; left:14px; right:14px; height:1px; background:linear-gradient(90deg,transparent,rgba(163,230,53,.7),rgba(16,185,129,.4),transparent); content:""; }
         .upm-sidebar-accordion-head { display:flex; align-items:center; gap:8px; min-width:0; }
         .upm-sidebar-accordion-toggle { min-width:0; flex:1; display:flex; align-items:center; gap:8px; padding:0; border:0; background:transparent; color:#d9f99d; text-align:left; cursor:pointer; }
         .upm-sidebar-accordion-toggle .upm-sidebar-label { flex:1; margin:0; }
         .upm-sidebar-accordion-toggle > svg { flex:0 0 auto; color:#9aa393; transition:transform .18s,color .18s; }
         .upm-sidebar-accordion.is-expanded .upm-sidebar-accordion-toggle > svg { transform:rotate(90deg); color:#a3e635; }
-        .upm-sidebar-accordion-content { min-width:0; margin-top:9px; }
+        .upm-sidebar-accordion-content { display:block; width:100%; min-width:0; height:auto; box-sizing:border-box; margin-top:9px; }
         .upm-sidebar-accordion:not(.is-expanded) .upm-sidebar-accordion-content > .upm-sidebar-accordion-item:nth-child(n+3) { display:none; }
         .upm-sidebar-accordion-head > button:not(.upm-sidebar-accordion-toggle) { flex:0 0 auto; padding:0; border:0; background:none; color:#a3e635; font-size:calc((9px) + 1px); font-weight:700; cursor:pointer; }
         .upm-sidebar-accordion-content .upm-sidebar-nav { padding:0; border:0; background:none; box-shadow:none; }
@@ -2071,6 +2359,18 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
         .upm-sidebar-bio, .upm-sidebar-muted { margin:0; color:#a8b0a3; font-size:calc((10px) + 1px); line-height:1.55; }
         .upm-sidebar-detail { display:flex; align-items:center; gap:7px; margin-top:8px; color:#a8b0a3; font-size:calc((10px) + 1px); overflow-wrap:anywhere; }
         .upm-sidebar-detail svg { flex:0 0 auto; color:#84cc16; }
+        .upm-personal-details .upm-sidebar-title { margin-bottom:10px; }
+        .upm-personal-details .upm-sidebar-label { margin:0; }
+        .upm-personal-edit { width:27px; height:27px; flex:none; display:grid; place-items:center; border:1px solid rgba(163,230,53,.22); border-radius:8px; background:rgba(163,230,53,.06); color:#b5ed65; cursor:pointer; }
+        .upm-personal-edit:hover { border-color:rgba(163,230,53,.5); background:rgba(163,230,53,.12); }
+        .upm-personal-details-list { display:grid; gap:10px; }
+        .upm-mobile-personal-wrap { display:none; margin:0 10px 8px; }
+        .upm-personal-detail-row { min-width:0; display:flex; align-items:flex-start; gap:8px; color:#d5ddcf; font-size:calc((10px) + 1px); line-height:1.4; }
+        .upm-personal-detail-row > svg { flex:none; margin-top:1px; color:#a3e635; }
+        .upm-personal-detail-value { min-width:0; flex:1; overflow-wrap:anywhere; }
+        .upm-personal-private { flex:none; display:inline-flex; align-items:center; gap:4px; padding:2px 6px; border:1px solid rgba(255,255,255,.1); border-radius:999px; color:#899184; font-size:calc((8px) + 1px); white-space:nowrap; }
+        .upm-personal-empty { display:grid; gap:7px; }
+        .upm-personal-empty button { width:max-content; display:flex; align-items:center; gap:3px; padding:0; border:0; background:none; color:#a3e635; font-size:calc((9px) + 1px); font-weight:800; cursor:pointer; }
         .upm-sidebar-detail-dot { width:5px; height:5px; flex:0 0 5px; border-radius:50%; background:#84cc16; }
         .upm-strength-card { padding:13px 11px; border-color:rgba(163,230,53,.28); background:linear-gradient(135deg,rgba(132,204,22,.11),rgba(16,185,129,.045) 52%,rgba(5,7,5,.98)); }
         .upm-sidebar-strength-top { display:flex; justify-content:space-between; gap:8px; color:#c7cec1; font-size:calc((10px) + 1px); }
@@ -2084,15 +2384,19 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
         .upm-sidebar-nav button > svg { flex:0 0 auto; color:#93c944; }
         .upm-sidebar-nav button span { flex:1; }
         .upm-sidebar-nav button b, .upm-sidebar-nav button small { color:#9ca3af; font-size:calc((9px) + 1px); font-weight:700; }
-        .upm-mutual-preview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:10px; }
-        .upm-mutual-person { position:relative; min-width:0; min-height:68px; display:flex; align-items:center; gap:8px; padding:8px; overflow:hidden; border:1px solid #292f28; border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(0,0,0,.34)); color:#e8eee3; text-align:left; cursor:pointer; transition:transform .18s,border-color .18s,background .18s; }
+        .upm-mutual-preview { display:grid; width:100%; min-width:0; box-sizing:border-box; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:minmax(100px,auto); align-items:stretch; gap:7px; margin-top:10px; }
+        .upm-mutual-person { position:relative; width:100%; min-width:0; min-height:100px; height:auto; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:10px 7px; overflow:hidden; border:1px solid #292f28; border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(0,0,0,.34)); color:#e8eee3; text-align:center; cursor:pointer; transition:transform .18s,border-color .18s,background .18s; }
         .upm-mutual-person:hover { transform:translateY(-1px); border-color:rgba(163,230,53,.44); background:linear-gradient(145deg,rgba(132,204,22,.11),rgba(0,0,0,.42)); }
-        .upm-mutual-person > span { min-width:0; overflow:hidden; font-size:calc((9px) + 1px); font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
-        .upm-mutual-person > svg { flex:none; color:#a3e635; }
+        .upm-mutual-person > span { display:-webkit-box; width:100%; min-width:0; overflow:hidden; font-size:calc((9px) + 1px); font-weight:750; line-height:1.25; text-overflow:ellipsis; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+        .upm-mutual-person > svg { position:absolute; top:7px; right:7px; color:#a3e635; }
         .upm-mutual-all { width:100%; min-height:32px; display:flex; align-items:center; justify-content:space-between; margin-top:8px; padding:0 2px; border:0; background:transparent; color:#a3e635; font-size:calc((9px) + 1px); font-weight:800; cursor:pointer; }
         .upm-mutual-all:hover { color:#d9f99d; }
         .upm-mutual-all svg { transition:transform .16s; }
         .upm-mutual-all:hover svg { transform:translateX(3px); }
+        @container upm-profile-sidebar (max-width: 275px) {
+          .upm-connections .upm-mutual-preview { grid-template-columns:minmax(0,1fr); grid-auto-rows:minmax(92px,auto); }
+          .upm-connections .upm-mutual-person { min-height:92px; }
+        }
 
         .upm-connections-overlay { position:fixed; inset:0; z-index:11000; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(0,0,0,.74); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); animation:upmConnectionsFade .18s ease-out; }
         .upm-connections-dialog { --connection-accent:#a3e635; position:relative; display:flex; flex-direction:column; width:min(540px,100%); max-height:min(720px,calc(100dvh - 48px)); overflow:hidden; border:1px solid rgba(190,242,100,.24); border-radius:22px; background:radial-gradient(ellipse at 0 0,rgba(132,204,22,.12),transparent 40%),linear-gradient(155deg,#111610 0%,#090b09 48%,#050605 100%); box-shadow:0 34px 100px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.025),inset 0 1px rgba(255,255,255,.07); animation:upmConnectionsRise .24s cubic-bezier(.2,.8,.2,1); }
@@ -2167,7 +2471,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
         .upm-main { min-width:0; min-height:0; height:100%; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(132,204,22,.34) transparent; background:#000; border-right:1px solid #2f3336; }
         .upm-profile-shell { position:relative; margin:8px 8px 0; padding:0 0 5px; }
         .upm-profile-hero { overflow:hidden; border:1px solid #2f3336; border-radius:18px; background:#050605; }
-        .upm-profile-hero.is-boosted { border-color:transparent; }
+        .upm-profile-hero.is-boosted { border-color:rgba(163,230,53,.24); }
         .upm-boost-profile, .upm-boost-profile.xvb-root, .upm-boost-profile .boost-card { width:100% !important; height:max-content !important; min-height:0 !important; max-height:none !important; }
         .upm-boost-profile .card-content { height:max-content !important; min-height:0 !important; padding:0 !important; box-sizing:border-box; }
         .upm-main::-webkit-scrollbar, .upm-profile-rail::-webkit-scrollbar { width:6px; }
@@ -2203,15 +2507,18 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
         .upm-rail-search input { flex:1; min-width:0; height:38px; border:0; outline:0; background:transparent; color:#edf1e9; font:inherit; font-size:calc((10px) + 1px); }
         .upm-rail-search button { width:25px; height:25px; display:grid; place-items:center; border:1px solid #303630; border-radius:50%; background:#080a08; color:#929b8d; cursor:pointer; }
 
-        @media (max-width: 1200px) and (min-width: 1001px) {
-          .upm-sheet { grid-template-columns:56px minmax(0,640px) minmax(220px,280px); }
-          .upm-profile-sidebar { display:none; }
+        @media (max-width: 1120px) and (min-width: 901px) {
+          .upm-sheet { grid-template-columns:56px minmax(240px,280px) minmax(0,760px); }
+          .upm-profile-rail { display:none; }
+          .upm-mobile-personal-wrap { display:block; }
         }
-        @media (max-width: 1000px) and (min-width: 768px) {
-          .upm-sheet { grid-template-columns:56px minmax(0,640px); }
+        @media (max-width: 900px) and (min-width: 768px) {
+          .upm-sheet { grid-template-columns:minmax(0,1fr); padding:0; }
           .upm-profile-sidebar, .upm-profile-rail { display:none; }
+          .upm-mobile-personal-wrap { display:block; }
           .upm-app-rail { position:absolute; top:12px; left:12px; z-index:20; padding:0; border:0; }
           .upm-app-rail > :not(.upm-close-nav) { display:none; }
+          .upm-main { width:100%; border-right:0; }
         }
 
         @media (max-width: 767px) {
@@ -2253,11 +2560,15 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
         .upm-spin { width:36px; height:36px; border:3px solid rgba(132,204,22,.2); border-top-color:#84cc16; border-radius:50%; animation:upmSpin .8s linear infinite; }
         .upm-spin-sm { width:22px; height:22px; border:2px solid rgba(132,204,22,.2); border-top-color:#84cc16; border-radius:50%; animation:upmSpin .8s linear infinite; }
         .upm-spin-icon { animation:upmSpin .7s linear infinite; flex-shrink:0; }
+        .upm-load-error strong { color:#f1f5ec; font-size:16px; }
+        .upm-load-error button,.upm-content-error button { min-height:36px; padding:0 14px; border:1px solid rgba(190,242,100,.46); border-radius:999px; background:linear-gradient(145deg,#bef264,#84cc16); color:#172407; font:inherit; font-weight:800; cursor:pointer; }
+        .upm-load-error button:hover,.upm-content-error button:hover { filter:brightness(1.08); }
+        .upm-content-error { gap:8px; }
+        .upm-content-error > span { color:#9ba394; font-size:12px; }
         .upm-hdr { padding:40px 24px 12px; text-align:center; position:relative; width:100%; display:flex; flex-direction:column; border-radius:24px 24px 0 0; overflow:hidden; }
-        .upm-profile-header { --upm-cover-height:154px; box-sizing:border-box; padding:0 0 8px; text-align:left; background:transparent!important; }
+        .upm-profile-header { --upm-cover-height:154px; container-name:upm-profile-header; container-type:inline-size; box-sizing:border-box; padding:0 0 8px; text-align:left; background:transparent!important; }
         .upm-profile-cover { width:100%; height:154px; box-sizing:border-box; position:relative; overflow:hidden; border:0; border-radius:0; background-color:#07100a; background-image:linear-gradient(90deg,rgba(4,10,6,.9),rgba(4,10,6,.68) 52%,rgba(4,10,6,.42)),radial-gradient(ellipse at 18% 35%,rgba(132,204,22,.28),transparent 48%),radial-gradient(ellipse at 88% 78%,rgba(16,185,129,.22),transparent 48%),linear-gradient(120deg,#101a10,#07100a 50%,#08110d); background-position:center; background-size:cover; box-shadow:inset 0 0 44px rgba(0,0,0,.34); }
         .upm-profile-cover.tier-silver,.upm-profile-cover.tier-gold,.upm-profile-cover.tier-diamond { background-image:radial-gradient(ellipse at 16% 20%,color-mix(in srgb,var(--cover-accent) 12%,transparent),transparent 46%),radial-gradient(ellipse at 86% 82%,color-mix(in srgb,var(--cover-accent) 8%,transparent),transparent 44%),linear-gradient(120deg,#101211,#050605 52%,#0d0f0e); box-shadow:inset 0 0 44px rgba(0,0,0,.34); }
-        .upm-profile-cover.tier-silver .upm-cover-copy strong,.upm-profile-cover.tier-gold .upm-cover-copy strong,.upm-profile-cover.tier-diamond .upm-cover-copy strong { color:#edf0e9; text-shadow:0 0 12px color-mix(in srgb,var(--cover-accent) 18%,transparent); }
         .upm-profile-cover.tier-silver .upm-cover-grid,.upm-profile-cover.tier-gold .upm-cover-grid,.upm-profile-cover.tier-diamond .upm-cover-grid { background-image:linear-gradient(color-mix(in srgb,var(--cover-accent) 7%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--cover-accent) 7%,transparent) 1px,transparent 1px); }
         .upm-profile-cover.tier-silver .upm-cover-brand,.upm-profile-cover.tier-gold .upm-cover-brand,.upm-profile-cover.tier-diamond .upm-cover-brand { filter:drop-shadow(0 0 8px color-mix(in srgb,var(--cover-accent) 24%,transparent)); }
         .upm-profile-cover.tier-silver .upm-cover-brand::before,.upm-profile-cover.tier-gold .upm-cover-brand::before,.upm-profile-cover.tier-diamond .upm-cover-brand::before { background:linear-gradient(145deg,rgba(255,255,255,.1),color-mix(in srgb,var(--cover-accent) 26%,#101210) 58%,#080a08); }
@@ -2265,25 +2576,34 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
         .upm-profile-cover.has-custom-banner::after { content:none; }
         .upm-profile-banner-image { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; object-position:center; }
         .upm-cover-grid { position:absolute; z-index:1; inset:0; background-image:linear-gradient(rgba(163,230,53,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(163,230,53,.075) 1px,transparent 1px); background-size:28px 28px; mask-image:linear-gradient(90deg,transparent,#000 72%); }
-        .upm-cover-copy { position:absolute; left:20px; top:50%; z-index:2; display:flex; flex-direction:column; gap:7px; max-width:70%; transform:translateY(-50%); }
-        .upm-cover-copy span { color:#b7ef73; font-size:calc((9px) + 1px); font-weight:900; letter-spacing:.16em; }
-        .upm-cover-copy strong { overflow:hidden; color:#d9f99d; font-size:calc((clamp(18px,3vw,28px)) + 1px); font-weight:900; line-height:1.1; text-overflow:ellipsis; text-shadow:0 2px 18px rgba(132,204,22,.25); }
         .upm-cover-brand { position:absolute; z-index:2; top:50%; right:24px; width:74px; height:82px; display:grid; place-items:center; transform:translateY(-50%); filter:drop-shadow(0 0 14px rgba(132,204,22,.38)); }
         .upm-cover-brand::before { position:absolute; inset:0; clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%); background:linear-gradient(145deg,#c5f76b,#57c725 58%,#159b63); content:""; }
         .upm-cover-brand img { position:relative; z-index:1; display:block; width:57px; height:57px; object-fit:contain; border-radius:50%; background:#060906; }
-        .upm-cover-edit { position:absolute; top:12px; right:12px; z-index:2; width:32px; height:32px; display:grid; place-items:center; clip-path:none; border:2px solid rgba(7,16,10,.82); border-radius:50%; background:#f0ffc8; color:#172407; cursor:pointer; box-shadow:0 3px 12px rgba(0,0,0,.48); transition:transform .16s,background .16s; }
-        .upm-cover-edit:hover { background:#fff; transform:scale(1.08); }
+        .upm-cover-edit { position:absolute; top:14px; left:16px; z-index:2; min-height:36px; display:flex; align-items:center; justify-content:center; gap:8px; padding:0 13px; border:1px solid rgba(226,255,190,.48); border-radius:999px; background:rgba(5,10,5,.78); color:#edffd2; font:inherit; font-size:12px; font-weight:750; line-height:1; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.1); backdrop-filter:blur(8px); transition:transform .16s,border-color .16s,background .16s; }
+        .upm-cover-edit:hover { border-color:#c5f76b; background:rgba(18,30,10,.94); transform:translateY(-1px); }
         .upm-cover-edit:focus-visible { outline:2px solid #fff; outline-offset:3px; }
         .upm-profile-identity-row { display:flex; align-items:flex-end; gap:12px; min-height:76px; margin-top:-49px; position:relative; z-index:2; }
-        .upm-profile-action-row { position:absolute; top:calc(var(--upm-cover-height) + 3px); right:18px; z-index:3; display:flex; align-items:center; justify-content:flex-end; gap:3px; flex-wrap:wrap; }
-        .upm-profile-action-row .upm-fbtn { width:auto; min-height:36px; padding:7px 11px; border-radius:999px; white-space:nowrap; box-shadow:0 4px 14px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.1); }
-        .upm-profile-action-row .upm-fbtn:focus-visible,.upm-xrd-btn:focus-visible { outline:2px solid #d9f99d; outline-offset:2px; }
-        .upm-xrd-btn { min-height:34px; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 12px; border:1px solid rgba(163,230,53,.38); border-radius:999px; background:linear-gradient(135deg,#a3e635,#65a30d); color:#0a1400; font-size:calc((10px) + 1px); font-weight:900; cursor:pointer; box-shadow:0 6px 20px rgba(132,204,22,.2); }
-        .upm-xrd-btn:hover { filter:brightness(1.08); transform:translateY(-1px); }
-        .upm-identity-overlay { align-self:flex-start; width:fit-content; max-width:calc(100% - 18px); box-sizing:border-box; margin:4px 0 0 18px; padding:8px; overflow-wrap:anywhere; border:1px solid rgba(255,255,255,.15); border-radius:16px; background:linear-gradient(145deg,rgba(5,9,6,.94),rgba(4,6,5,.98)); box-shadow:0 12px 30px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.06); }
+        .upm-profile-action-row { position:absolute; top:calc(var(--upm-cover-height) + 3px); right:18px; z-index:3; display:flex; align-items:center; justify-content:flex-end; gap:7px; flex-wrap:nowrap; }
+        .upm-profile-action-row .upm-fbtn { width:42px; min-width:42px; height:42px; min-height:42px; padding:0; border-radius:14px; white-space:nowrap; box-shadow:0 6px 16px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.13),inset 0 -2px 0 rgba(0,0,0,.22); }
+        .upm-profile-action-row .upm-fbtn span { display:none; }
+        .upm-profile-action-row .upm-fbtn svg { width:19px; height:19px; flex:none; }
+        .upm-profile-action-row .upm-fbtn:focus-visible { outline:2px solid #d9f99d; outline-offset:2px; }
+        .upm-owner-action { width:42px!important; min-width:42px!important; height:42px; min-height:42px!important; padding:0!important; border:1px solid rgba(204,224,190,.22)!important; border-radius:14px!important; background:linear-gradient(155deg,#202820,#0b0f0b 72%)!important; color:#e4eedc!important; box-shadow:0 6px 16px rgba(0,0,0,.46),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.35)!important; }
+        .upm-owner-action:hover { border-color:rgba(163,230,53,.62)!important; background:linear-gradient(155deg,#273421,#10170d 72%)!important; color:#d9f99d!important; transform:translateY(-1px); }
+        .upm-profile-options { position:relative; }
+        .upm-profile-options-menu { position:fixed; z-index:10020; width:min(248px,calc(100vw - 32px)); max-height:min(65vh,440px); overflow:auto; padding:6px; border:1px solid #333a31; border-radius:14px; background:linear-gradient(160deg,#141914,#070907 72%); box-shadow:0 16px 42px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.05); }
+        .upm-profile-options-menu button { width:100%; min-height:40px; display:flex; align-items:center; gap:10px; padding:8px 10px; border:0; border-radius:9px; background:transparent; color:#e7ece2; font:inherit; font-size:12px; font-weight:650; line-height:1.3; text-align:left; cursor:pointer; }
+        .upm-profile-options-menu button:hover:not(:disabled) { background:rgba(163,230,53,.09); color:#d9f99d; }
+        .upm-profile-options-menu button:focus-visible { outline:2px solid #a3e635; outline-offset:-2px; }
+        .upm-profile-options-menu button:disabled { opacity:.55; cursor:wait; }
+        .upm-profile-options-menu button svg { flex:none; color:#a3e635; }
+        .upm-profile-options-menu button.is-danger { color:#fca5a5; }
+        .upm-profile-options-menu button.is-danger svg { color:#f87171; }
+        .upm-profile-options-status { margin:5px 8px 7px; color:#b6df84; font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+        .upm-identity-overlay { align-self:flex-start; width:fit-content; max-width:calc(100% - 18px); box-sizing:border-box; margin:4px 0 0 18px; padding:8px; overflow-wrap:anywhere; border:0; border-radius:0; background:transparent; box-shadow:none; }
         .upm-profile-header .upm-name { justify-content:flex-start; margin:0 0 4px; text-align:left; overflow-wrap:anywhere; }
+        .upm-profile-header .upm-uname { margin:0 0 4px; text-align:left; overflow-wrap:anywhere; }
         .upm-profile-header .upm-badges { justify-content:flex-start; margin:0 0 4px; }
-        .upm-profile-header .upm-uname { margin:0 0 5px; text-align:left; overflow-wrap:anywhere; }
         .upm-profile-header .upm-profile-tags { margin:0 0 5px; }
         .upm-profile-header .upm-bio { max-width:min(65ch, 100%); margin:0 0 6px; text-align:left; overflow-wrap:anywhere; }
         .upm-profile-header .upm-profile-meta { margin:0; }
@@ -2343,10 +2663,11 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
           box-shadow:none !important;
         }
         .upm-fbtn:disabled { opacity:.55; cursor:not-allowed; }
-        .upm-message-btn { background:linear-gradient(145deg,rgba(37,99,235,.3),rgba(30,64,175,.17)); border:1px solid rgba(147,197,253,.62); color:#dbeafe; box-shadow:0 3px 14px rgba(37,99,235,.18),inset 0 1px rgba(255,255,255,.12); }
-        .upm-message-btn:hover { background:linear-gradient(145deg,rgba(59,130,246,.4),rgba(30,64,175,.26)); border-color:#bfdbfe; color:#fff; box-shadow:0 0 20px rgba(96,165,250,.25); }
-        .upm-gift-btn { background:linear-gradient(145deg,rgba(217,119,6,.28),rgba(146,64,14,.17)); border:1px solid rgba(252,211,77,.66); color:#fef3c7; box-shadow:0 3px 14px rgba(217,119,6,.16),inset 0 1px rgba(255,255,255,.1); }
-        .upm-gift-btn:hover { background:linear-gradient(145deg,rgba(245,158,11,.4),rgba(180,83,9,.27)); border-color:#fde68a; color:#fff; box-shadow:0 0 20px rgba(251,191,36,.22); }
+        .upm-message-btn { background:linear-gradient(155deg,#243d56,#101d2b 72%); border:1px solid rgba(147,197,253,.46); color:#dbeafe; }
+        .upm-message-btn:hover { background:linear-gradient(155deg,#2c4c6b,#14263a 72%); border-color:#bfdbfe; color:#fff; box-shadow:0 8px 22px rgba(37,99,235,.27),inset 0 1px 0 rgba(255,255,255,.16); }
+        .upm-gift-btn { min-height:42px!important; padding:0!important; border:1px solid rgba(217,249,157,.9)!important; border-radius:14px!important; background:linear-gradient(155deg,#d9f99d,#a3e635 58%,#65a30d)!important; color:#172407!important; font-weight:900!important; box-shadow:0 7px 20px rgba(132,204,22,.3),inset 0 1px 0 rgba(255,255,255,.62),inset 0 -2px 0 rgba(54,83,9,.2)!important; }
+        .upm-gift-btn:hover { border-color:#f7fee7!important; background:linear-gradient(155deg,#ecfccb,#bef264 58%,#84cc16)!important; color:#101800!important; box-shadow:0 9px 24px rgba(163,230,53,.4),inset 0 1px 0 rgba(255,255,255,.72)!important; transform:translateY(-1px); }
+        .upm-profile-action-row .upm-fbtn:active { transform:translateY(1px); box-shadow:0 2px 7px rgba(0,0,0,.42),inset 0 2px 3px rgba(0,0,0,.25); }
         .upm-verification-entry { margin:5px 10px 0; width:calc(100% - 20px); border-radius:11px; border:1px solid rgba(168,85,247,.3); background:radial-gradient(circle at top left,rgba(168,85,247,.16),transparent 30%),rgba(15,23,42,.78); padding:6px 8px; display:flex; align-items:center; gap:6px; cursor:pointer; color:#fff; text-align:left; }
         .upm-verification-entry:hover { border-color:rgba(168,85,247,.58); background:radial-gradient(circle at top left,rgba(168,85,247,.24),transparent 34%),rgba(15,23,42,.9); }
         .upm-verification-icon { width:30px; height:30px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:rgba(168,85,247,.16); color:#d8b4fe; flex-shrink:0; }
@@ -2396,12 +2717,13 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
           .upm-people-grid { grid-template-columns:minmax(0,1fr); }
           .upm-cover-brand { right:18px; width:64px; height:72px; }
           .upm-cover-brand img { width:49px; height:49px; }
-          .upm-cover-edit { top:10px; right:10px; bottom:auto; width:25px; height:25px; }
-          .upm-cover-copy { left:15px; }
+          .upm-cover-edit { top:10px; left:10px; min-height:32px; padding:0 10px; font-size:11px; }
           .upm-profile-identity-row { margin-top:-42px; gap:6px; }
           .upm-profile-action-row { right:18px; gap:3px; }
-          .upm-profile-action-row .upm-fbtn,.upm-xrd-btn { width:34px; min-width:34px; height:34px; min-height:34px; padding:0; border-radius:50%; }
-          .upm-profile-action-row .upm-fbtn span,.upm-xrd-btn span { display:none; }
+          .upm-profile-action-row { right:12px; gap:5px; }
+          .upm-profile-action-row .upm-fbtn { width:40px; min-width:40px; height:40px; min-height:40px; }
+          .upm-profile-action-row .upm-owner-action { width:40px!important; min-width:40px!important; height:40px; min-height:40px!important; }
+          .upm-profile-action-row .upm-gift-btn { width:42px; min-width:42px; height:42px; min-height:42px; }
           .upm-profile-header .upm-name { margin:0 0 4px; font-size:calc((21px) + 1px); }
           .upm-profile-header .upm-bio { font-size:calc((12px) + 1px); }
         }
@@ -2409,14 +2731,23 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
           .upm-profile-header { --upm-cover-height:118px; }
           .upm-profile-identity-row { gap:5px; }
           .upm-profile-action-row { gap:2px; }
-          .upm-profile-action-row .upm-fbtn,.upm-xrd-btn { width:30px; min-width:30px; height:30px; min-height:30px; }
-          .upm-profile-action-row svg { width:14px; height:14px; }
+          .upm-profile-action-row { right:9px; gap:3px; }
+          .upm-profile-action-row .upm-fbtn { width:36px; min-width:36px; height:36px; min-height:36px; border-radius:12px; }
+          .upm-profile-action-row .upm-owner-action { width:36px!important; min-width:36px!important; height:36px; min-height:36px!important; }
+          .upm-profile-action-row .upm-gift-btn { width:38px; min-width:38px; height:38px; min-height:38px; }
+          .upm-profile-action-row .upm-fbtn svg { width:17px; height:17px; }
           .upm-profile-cover { height:118px; }
         }
 
         @media (max-width: 480px) {
           .upm-stats { margin:0 12px; }
           .upm-follow-wrap { padding-left:16px; padding-right:16px; }
+        }
+
+        @container upm-profile-header (min-width: 680px) {
+          .upm-profile-action-row .upm-fbtn:not(.upm-options-trigger) { width:auto; min-width:42px; padding:0 13px; border-radius:999px; }
+          .upm-profile-action-row .upm-fbtn:not(.upm-options-trigger) span { display:inline; }
+          .upm-profile-action-row .upm-fbtn:not(.upm-options-trigger) svg { width:18px; height:18px; }
         }
 
         @keyframes upmFI       { from{opacity:0} to{opacity:1} }

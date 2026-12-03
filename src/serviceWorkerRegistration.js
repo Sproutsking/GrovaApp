@@ -15,14 +15,8 @@
 //            string from the SW_UPDATED message, if available.
 //   All v4 logic preserved exactly.
 //
-// LOCALHOST SETUP:
-//   Push notifications require a Service Worker. On localhost the SW is
-//   intentionally unregistered (see index.js) unless you set:
-//     REACT_APP_SW_LOCALHOST=true
-//   in your .env file and restart the dev server.
-//   Without this, pushService.start() will call _getReg() → sw.ready which
-//   never resolves, _doSubscribe silently returns null, and no subscription
-//   is ever saved to the database.
+// Development registers the app worker in push-only mode: push events remain
+// available, while fetch requests bypass its production cache so HMR stays live.
 // ============================================================================
 
 
@@ -37,7 +31,8 @@ export function register(config) {
   _setupMessageListener();
 
   window.addEventListener("load", () => {
-    const swUrl = `${process.env.PUBLIC_URL || ""}/service-worker.js`;
+    const pushOnlyParam = config?.pushOnly ? "?push-only=1" : "";
+    const swUrl = `${process.env.PUBLIC_URL || ""}/service-worker.js${pushOnlyParam}`;
     _registerSW(swUrl, config);
   });
 }
@@ -117,6 +112,7 @@ function _registerSW(swUrl, config) {
       // Reload when new SW takes controller.
       // sessionStorage flag survives the reload so we don't loop.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (config?.pushOnly) return;
         const FLAG = "xv_sw_controller_changed";
         if (sessionStorage.getItem(FLAG)) {
           sessionStorage.removeItem(FLAG);

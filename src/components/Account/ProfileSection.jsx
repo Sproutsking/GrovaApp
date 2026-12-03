@@ -569,6 +569,7 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       username: updatedData.username,
       bio:      updatedData.bio,
       profileTags: updatedData.profileTags,
+      personalDetails: updatedData.personalDetails,
       avatar:   updatedData.avatar,
       avatarId: updatedData.avatarId,
       avatarMetadata: updatedData.avatarMetadata || prev.avatarMetadata,

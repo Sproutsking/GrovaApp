@@ -37,6 +37,7 @@ const SW_VERSION = "xeevia-1.0.20";
 const DB_NAME = "xeevia-sw-db";
 const DB_VERSION = 1;
 const STORE_NAME = "pending-payloads";
+const PUSH_ONLY = new URL(self.location.href).searchParams.has("push-only");
 
 const STATIC_ASSETS = [
   "/",
@@ -117,6 +118,10 @@ async function getAllPendingPayloads() {
 // on the next page load. This preserves the PWA standalone display mode.
 self.addEventListener("install", (event) => {
   console.log("[SW v13] Installing", CACHE_NAME);
+  if (PUSH_ONLY) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches
       .open(CACHE_NAME)
@@ -142,6 +147,10 @@ self.addEventListener("install", (event) => {
 // activate fires, the new SW is fully in control and the app has reloaded.
 self.addEventListener("activate", (event) => {
   console.log("[SW v13] Activating", CACHE_NAME);
+  if (PUSH_ONLY) {
+    event.waitUntil(self.clients.claim());
+    return;
+  }
   event.waitUntil(
     caches
       .keys()
@@ -193,6 +202,7 @@ function isCloudinaryVideoRequest(request) {
 }
 
 self.addEventListener("fetch", (event) => {
+  if (PUSH_ONLY) return;
   if (event.request.method !== "GET") return;
 
   if (isCloudinaryRequest(event.request)) {
