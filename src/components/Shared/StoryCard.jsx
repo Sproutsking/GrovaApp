@@ -370,11 +370,11 @@ const ArticleStoryCard = ({
           .story-card .story-header { padding: 12px 14px; }
           .story-card .story-cover { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
           .story-card.featured .story-cover { aspect-ratio: 4 / 3; }
-          .story-card .story-body,.story-card.featured .story-body { padding: 12px 14px; }
+          .story-card .story-body,.story-card.featured .story-body { padding: 12px 0; }
           .story-card .story-title { font-size: 21px; }
           .story-cover-title { left: 14px; right: 14px; bottom: 14px; font-size: 26px; }
           .story-card.featured .story-cover-title { left: 15px; right: 15px; bottom: 15px; }
-          .story-card .story-footer { padding: 7px 10px; }
+          .story-card .story-footer { padding: 7px 0; }
           .story-header {
             padding: 16px 16px 10px;
           }
