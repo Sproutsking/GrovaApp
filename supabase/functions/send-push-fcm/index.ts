@@ -30,6 +30,7 @@ import {
   sendWebPush,
   validateVapidKeyPair,
 } from "../_shared/webPush.ts";
+import { isNotificationPreferenceEnabled } from "../_shared/notificationPreferences.ts";
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const CORS_HEADERS = {
@@ -914,7 +915,7 @@ serve(async (req: Request) => {
       console.error("[FCM] Could not verify recipient notification preferences:", preferencesError.message);
       return json({ error: "Could not verify notification preferences" }, 503);
     }
-    if (recipientProfile?.preferences?.[preferenceKey] !== true) {
+    if (!isNotificationPreferenceEnabled(recipientProfile?.preferences?.[preferenceKey])) {
       return json({ sent: 0, reason: "notification_disabled" });
     }
   }

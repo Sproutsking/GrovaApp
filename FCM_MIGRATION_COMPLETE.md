@@ -2,17 +2,24 @@
 
 ## Current status
 
-I confirmed that legacy Web Push delivers notifications in production. I have
-not yet confirmed a successful Firebase Cloud Messaging (FCM) registration or
-delivery, so FCM is not complete and should not be described as production-ready.
+I confirmed that a direct-message notification reaches the user's Android
+installed web app while it is backgrounded. I have not yet confirmed delivery
+after swiping the app away or rebooting the phone, and I have not yet confirmed
+that likes and comments reach the device. The device result alone does not
+identify whether FCM or the legacy Web Push fallback delivered the message.
 
-The browser client currently loads Firebase JavaScript SDK compat version
-`10.14.1`. When FCM registration fails, the app attempts legacy Web Push as a
-fallback. A notification received on desktop therefore does not, by itself,
-prove that FCM is working.
+The installed Android app is the web app, not a native Android application.
+After a user opens Xeevia, grants notification permission, and registers a
+subscription, the service worker is designed to process pushes without an open
+app window. A first launch is required for that initial permission and
+registration.
 
-The latest FCM auth-recovery change has been built locally and still needs to
-be deployed before it can be verified on `app.xeevia.com`.
+I found that the server required each notification preference to be explicitly
+`true`. The settings UI defaults missing preferences to enabled, but existing
+profiles may not have those keys until they save settings or migration 149 is
+applied. That mismatch could suppress likes and comments even while messages
+work. I am aligning the server default while preserving explicit `false`
+opt-outs.
 
 ## What I investigated and fixed
 
@@ -52,6 +59,11 @@ be deployed before it can be verified on `app.xeevia.com`.
 10. I deployed the active push configuration and delivery functions,
     `get-push-config` and `send-push-fcm`, to the Xeevia production Supabase
     project. I did not deploy the unused legacy OneSignal `send-push` function.
+11. I traced likes and comments to the server's preference gate. It treated
+    missing `notify_likes` or `notify_comments` keys as disabled, contrary to
+    the settings UI's enabled-by-default behavior. I am aligning that gate so
+    missing or null preferences default to enabled and explicit `false`
+    remains disabled.
 
 ## Current code and test status
 
@@ -65,67 +77,44 @@ be deployed before it can be verified on `app.xeevia.com`.
   “Critical dependency: the request of a dependency is an expression” warning.
   With `CI=true`, that warning is treated as an error and the build exits
   unsuccessfully.
-- No active FCM registration or real FCM notification has been confirmed yet.
-- The latest auth-recovery change has not yet been deployed or validated
-  as a frontend bundle on `app.xeevia.com` or validated against the live FCM
-  endpoint.
+- Direct messages have been observed on Android while the installed web app is
+  backgrounded.
+- Delivery after swiping the app away or rebooting, and delivery of likes and
+  comments, still require live-device verification.
 
-## Remaining FCM checks
+## Remaining end-to-end checks
 
 ### API enablement and API-key restrictions
 
 I confirmed that both Firebase Installations API and FCM Registration API are
 enabled in the `Xeevia-app` Google Cloud project. I also checked the Firebase
 browser key's API restrictions list and found both APIs in its allowlist.
-This section is different from **Application restrictions**:
+The earlier browser FCM registration returned HTTP 401. The client now includes
+a one-time Firebase Installation auth refresh and retry. A direct message has
+since arrived on Android, but I have not verified which provider delivered it
+or confirmed an active `provider = 'fcm'` row.
 
-- “Chrome browser” or HTTP referrers is an application restriction.
-- The API restrictions allowlist must include both **Firebase Installations
-  API** (`firebaseinstallations.googleapis.com`) and **FCM Registration API**
-  (`fcmregistrations.googleapis.com`) when the key is restricted.
-
-API enablement, the API restriction allowlist, and application restrictions
-are therefore not the current known blockers. I still need the current
-client-side FCM error details to identify why FCM Registration is rejecting
-the request.
-
-### Locate the failing Firebase Installations request
-
-On desktop Chrome, open the app, press **F12**, select **Network**, and filter
-for `firebaseinstallations`. Reproduce the registration attempt, select the
-failed request, and look under **Headers → General → Request URL**. The path
-after `/installations/` identifies whether the failure is during
-`authTokens:generate` or installation creation. Share only the request path
-with the installation ID removed and its HTTP status. Never share request
-headers, tokens, query parameters, or request bodies.
-
-Firebase SDK `10.14.1` removes its cached installation entry after a 401/404
-during installation auth-token generation. A subsequent token request should
-create a fresh installation. I still need a successful subsequent request and
-FCM token persistence to consider this fixed.
-
-### Verify end to end
-
-1. Confirm the API restrictions above.
-2. In the app, trigger push permission from its notification settings button.
-3. Verify FCM registration succeeds and an active `provider = 'fcm'` row is
-   saved for that device.
-4. Send a real authorized test notification and verify it arrives on that
-   device.
-5. Repeat on each supported mobile platform. Keep legacy fallback enabled
-   until these checks pass.
+1. Confirm that the Android device has an active push subscription and identify
+   whether it uses FCM or legacy Web Push.
+2. Deploy the notification-preference default fix, then test likes and comments
+   with the app backgrounded and fully closed.
+3. After the initial permission and registration, swipe Xeevia away and repeat
+   the tests; then repeat after restarting the phone.
+4. Preserve explicit opt-outs and keep legacy Web Push enabled while validating
+   FCM delivery.
 
 ## Mobile platform requirements
 
 FCM Web requires HTTPS, a browser with the Push API, a working service worker,
-and notification permission granted from an explicit user action. Android
-Chrome supports Web Push when these conditions are met.
+and notification permission granted from an explicit user action. The current
+test device is an Android phone running Xeevia as an installed web app. Android
+Chrome supports Web Push when these conditions are met. The worker's push
+handler displays a notification when no app window is open.
 
 On iPhone and iPad, Web Push requires iOS/iPadOS 16.4 or later and the website
 must be added to the Home Screen and launched as a web app before requesting
 notification permission. A page opened in a regular Safari tab or an in-app
-browser is not an equivalent test. I have not yet confirmed which mobile OS,
-browser, and launch mode failed.
+browser is not an equivalent test. iOS delivery has not yet been verified.
 
 References:
 
