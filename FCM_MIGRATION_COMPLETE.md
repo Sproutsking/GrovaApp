@@ -16,7 +16,7 @@ registration.
 
 I found that the server required each notification preference to be explicitly
 `true`. The settings UI defaults missing preferences to enabled, but existing
-profiles may not have those keys until they save settings or migration 149 is
+profiles may not have those keys until they save settings or migration 150 is
 applied. That mismatch could suppress likes and comments even while messages
 work. I am aligning the server default while preserving explicit `false`
 opt-outs.
@@ -38,7 +38,7 @@ opt-outs.
 5. I sent a real direct-message notification. The function reported two
    accepted deliveries and four expired subscriptions; I confirmed the
    notification arrived. Expired subscriptions were deactivated.
-6. I updated notification preference defaults and added migration 149 so the
+6. I updated notification preference defaults and added migration 150 so the
    notification categories are enabled by default for new and existing
    profiles.
 7. I checked the FCM browser registration flow. Google returned HTTP 401 with
