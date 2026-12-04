@@ -99,7 +99,7 @@ const FullContentView = ({
 
           {/* Content */}
           <div className="fullscreen-content" ref={contentRef}>
-            <div className="story-full-hero">
+            <div className={`story-full-hero${coverImageUrl ? "" : " no-cover"}`}>
               {coverImageUrl && <img src={coverImageUrl} alt="" className="story-full-hero-img" />}
               <div className="story-full-hero-gradient" />
               <span className="story-full-hero-label"><BookOpen size={13} /> A XEEVIA STORY</span>
@@ -277,6 +277,7 @@ const FullContentView = ({
         .fullscreen-content::-webkit-scrollbar { width:5px; }
         .fullscreen-content::-webkit-scrollbar-thumb { background:#48543e; border-radius:8px; }
         .story-full-hero { position:relative; height:clamp(210px,34vh,330px); background:radial-gradient(ellipse at 68% 18%,rgba(185,245,79,.2),transparent 40%),linear-gradient(145deg,#202a1d,#070907 72%); }
+        .story-full-hero.no-cover { height:128px; }
         .story-full-hero-img { position:absolute; inset:0; }
         .story-full-hero-gradient { height:78%; background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.2) 28%,#080a08 100%); }
         .story-full-hero-label { position:absolute; top:18px; left:22px; display:inline-flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(0,0,0,.36); color:#ecf3e7; font-size:9px; font-weight:800; letter-spacing:.12em; backdrop-filter:blur(10px); }
@@ -304,6 +305,7 @@ const FullContentView = ({
           .fullscreen-container { width:100%; height:100dvh; border:0; border-radius:0; }
           .fullscreen-header { padding:calc(10px + env(safe-area-inset-top)) 14px 10px; }
           .story-full-hero { height:clamp(180px,30vh,270px); }
+          .story-full-hero.no-cover { height:92px; }
           .story-full-hero-label { top:13px; left:14px; }
           .story-article-container { padding:14px 18px calc(38px + env(safe-area-inset-bottom)); }
           .story-full-title { font-size:34px; margin-bottom:10px; }

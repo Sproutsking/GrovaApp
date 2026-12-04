@@ -66,10 +66,6 @@ const ArticleStoryCard = ({
           />
 
           <div className="header-actions">
-            <span className="category-tag">
-              <Sparkles size={11} />
-              {story.category}
-            </span>
             <button className="menu-btn" onClick={handleMenu}>
               <MoreVertical size={17} />
             </button>
@@ -99,7 +95,12 @@ const ArticleStoryCard = ({
               />
               <span className="preview-fade" />
             </p>
-
+          </div>
+          <div className="story-card-actions">
+            <span className="category-tag">
+              <Sparkles size={11} />
+              {story.category}
+            </span>
             <button
               className={`inline-action-btn ${isLocked ? "locked" : "unlocked"}`}
               onClick={handleUnlockOrRead}
@@ -111,8 +112,8 @@ const ArticleStoryCard = ({
                 </>
               ) : (
                 <>
-                  <Eye size={13} />
-                  <span>Read Full Story</span>
+                  <BookOpen size={14} />
+                  <span>Read story</span>
                 </>
               )}
             </button>
@@ -154,6 +155,7 @@ const ArticleStoryCard = ({
 
       <style>{`
         .story-card {
+          padding: 0;
           border-radius: 16px;
           overflow: hidden;
           background: linear-gradient(145deg, rgba(25,31,21,0.98), rgba(14,18,14,0.98));
@@ -279,6 +281,51 @@ const ArticleStoryCard = ({
           background: rgba(255,255,255,0.06);
           border: 1px solid rgba(255,255,255,0.08);
         }
+        .story-card-actions {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .story-card-actions .category-tag {
+          min-width: 0;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 9px;
+          border: 1px solid rgba(185,245,79,.24);
+          border-radius: 999px;
+          background: rgba(185,245,79,.07);
+          color: #d7f2b4;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: .04em;
+          text-transform: uppercase;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .story-card-actions .category-tag svg { flex: none; }
+        .story-card-actions .inline-action-btn {
+          flex: none;
+          min-height: 36px;
+          padding: 7px 12px;
+          border: 1px solid rgba(185,245,79,.28);
+          border-radius: 999px;
+          background: rgba(185,245,79,.1);
+          color: #d7f2b4;
+          font-size: 12px;
+          box-shadow: 0 4px 16px rgba(0,0,0,.14);
+        }
+        .story-card-actions .inline-action-btn:hover {
+          background: rgba(185,245,79,.17);
+          border-color: rgba(185,245,79,.48);
+        }
+        .story-card-actions .inline-action-btn.locked {
+          color: #e9c95c;
+          background: rgba(201,162,39,.12);
+          border-color: rgba(201,162,39,.3);
+        }
         .story-footer {
           padding: 0 22px 14px;
           border-top: 1px solid rgba(132,204,22,0.1);
@@ -295,19 +342,6 @@ const ArticleStoryCard = ({
           padding: 5px 8px;
           border-radius: 7px;
           font-size: calc((12px) + 1px);
-        }
-        .story-header .category-tag {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 8px 12px;
-          border-radius: 999px;
-          background: rgba(132,204,22,0.12);
-          color: #d4f89f;
-          font-size: calc((12px) + 1px);
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
         }
         .menu-btn {
           width: 38px;
@@ -326,9 +360,7 @@ const ArticleStoryCard = ({
           background: rgba(255,255,255,0.12);
         }
         .story-card {
-          display: grid;
-          grid-template-columns: minmax(190px, 30%) minmax(0, 1fr);
-          grid-template-rows: auto 1fr auto;
+          display: block;
           border: 1px solid #292e28;
           border-radius: 20px;
           background: linear-gradient(180deg,#0b0e0b,#050605);
@@ -336,10 +368,10 @@ const ArticleStoryCard = ({
           margin-bottom: 14px;
         }
         .story-card:hover { border-color: rgba(185,245,79,.36); }
-        .story-card .story-header { grid-column: 1 / -1; padding: 12px 16px; }
+        .story-card .story-header { padding: 12px 16px; }
         .story-card .category-tag { padding: 6px 9px; border: 1px solid rgba(185,245,79,.24); background: rgba(185,245,79,.07); color: #d7f2b4; font-size: 10px; }
-        .story-card .story-cover { grid-column: 1; grid-row: 2; height: auto; min-height: 225px; }
-        .story-card .story-body { grid-column: 2; grid-row: 2; justify-content: center; padding: 16px 18px 12px; }
+        .story-card .story-cover { width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+        .story-card .story-body { justify-content: center; padding: 16px 18px 12px; }
         .story-card .story-title { font-family: Georgia,'Times New Roman',serif; color: #f0f3ed; font-size: 23px; line-height: 1.18; letter-spacing: -.025em; }
         .story-card .story-title:hover { color: #d7f2b4; }
         .story-card .story-preview { color: #aab1a7; font-size: 13px; line-height: 1.6; max-height: 4.8em; }
@@ -356,7 +388,7 @@ const ArticleStoryCard = ({
         .story-card.featured .story-cover-title { bottom: 20px; left: 24px; right: 24px; }
         .story-card.featured .story-body { padding: 16px 22px 14px; }
         .story-card.featured .story-title { display: none; }
-        .story-card .story-footer { grid-column: 1 / -1; padding: 8px 16px; border-top: 1px solid #232821; }
+        .story-card .story-footer { padding: 8px 16px; border-top: 1px solid #232821; }
         .story-card .story-footer .rp-panel { gap: 2px; }
         .story-card .story-footer .rp-btn,.story-card .story-footer .rp-stat { padding: 6px 9px; border-radius: 10px; }
         @media (max-width: 640px) {

@@ -46,6 +46,7 @@ describe('FullContentView', () => {
     expect(parent).not.toContainElement(dialog);
     expect(screen.getByText('A XEEVIA STORY')).toBeInTheDocument();
     expect(screen.getByText(story.preview)).toBeInTheDocument();
+    expect(document.querySelector(".story-full-hero")).toHaveClass("no-cover");
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
 
