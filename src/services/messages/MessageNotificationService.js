@@ -111,6 +111,7 @@ class MessageNotificationService {
       id: key || `toast_${Date.now()}`,
       conversationId: data.conversationId,
       senderId: data.senderId,
+      currentUserId: this._userId,
       senderName: data.senderName || "Someone",
       senderAvatar: data.senderAvatar || null,
       senderAvatarId: data.senderAvatarId || null,
@@ -121,9 +122,15 @@ class MessageNotificationService {
 
     messageToastBus.emit("show_message_toast", toast);
     this._toastCallback?.({
+      id: toast.id,
       type: "dm",
       title: data.senderName || "New message",
       message: toast.message,
+      currentUserId: this._userId,
+      conversationId: data.conversationId,
+      senderId: data.senderId,
+      senderName: data.senderName,
+      senderAvatarId: data.senderAvatarId,
       data,
     });
   }
@@ -234,10 +241,10 @@ class MessageNotificationService {
         actorUserId: this._userId,
         type: "incoming_call",
         entityId: callId || null,
-        title: `📞 ${callerName || "Someone"} is calling`,
+        title: `${callerName || "Someone"} is calling`,
         message: groupName
           ? `Group ${callType === "video" ? "video" : "voice"} call`
-          : `Incoming ${callType === "video" ? "video" : "voice"} call — tap to answer`,
+          : `Incoming ${callType === "video" ? "video" : "voice"} call`,
         metadata: {
           url: "/messages",
           call_id: callId,

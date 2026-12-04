@@ -423,7 +423,7 @@ MessageInput.displayName="MessageInput";
 // ════════════════════════════════════════════════════════════════════════════
 // ChatView outer wrapper — null guard, no hooks
 // ════════════════════════════════════════════════════════════════════════════
-const ChatView = ({ conversation, currentUser, onBack, onStartCall, onNavigate }) => {
+const ChatView = ({ conversation, currentUser, focusComposer = false, onBack, onStartCall, onNavigate }) => {
   if (!conversation) return null;
   if (typeof conversation!=="object") return null;
   if (typeof conversation.id!=="string"||conversation.id.length===0) return null;
@@ -431,11 +431,11 @@ const ChatView = ({ conversation, currentUser, onBack, onStartCall, onNavigate }
   if (typeof conversation.otherUser!=="object") return null;
   if (typeof conversation.otherUser.id!=="string"||conversation.otherUser.id.length===0) return null;
   if (!currentUser?.id) return null;
-  return <ChatViewInner conversation={conversation} currentUser={currentUser} onBack={onBack} onStartCall={onStartCall} onNavigate={onNavigate}/>;
+  return <ChatViewInner conversation={conversation} currentUser={currentUser} focusComposer={focusComposer} onBack={onBack} onStartCall={onStartCall} onNavigate={onNavigate}/>;
 };
 
 // ─── ChatViewInner ────────────────────────────────────────────────────────────
-const ChatViewInner = ({ conversation, currentUser, onBack, onStartCall, onNavigate }) => {
+const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBack, onStartCall, onNavigate }) => {
   const [messages,setMessages]         = useState([]);
   const [loading,setLoading]           = useState(true);
   const [status,setStatus]             = useState({online:false,lastSeenText:"Offline"});
@@ -805,6 +805,7 @@ const ChatViewInner = ({ conversation, currentUser, onBack, onStartCall, onNavig
           setMessageInput("");
         }}
         placeholder="Message…"
+        focusOnMount={focusComposer}
         typingUsers={typing.isTyping ? [{ userName: typing.userName }] : []}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}

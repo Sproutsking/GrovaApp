@@ -199,7 +199,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
 // ════════════════════════════════════════════════════════════════════════════
 // MAIN DMMessagesView
 // ════════════════════════════════════════════════════════════════════════════
-const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, initialTab = "chats", initialStatusId, openCreateStatus }) => {
+const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusComposer = false, navigationKey, onNavigate, initialTab = "chats", initialStatusId, openCreateStatus }) => {
   const [tab,           setTab]           = useState("chats");
   const [view,          setView]          = useState("list");
   const [selectedConv,  setSelectedConv]  = useState(null);
@@ -253,9 +253,16 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
     };
   }, [resizingPane]);
 
-  const initialized = useRef(false);
+  const lastAutoOpenKey = useRef(null);
+  const autoOpenRequest = useRef(0);
+  const isMounted = useRef(false);
   const unsubList   = useRef(null);
   const notifyCh    = useRef(null);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
 
   useEffect(() => {
     if (!initialTab) return;
@@ -479,17 +486,20 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
 
   // ── Auto-open conversation ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!initialOtherUserId || !uid || initialized.current) return;
-    initialized.current = true;
+    const autoOpenKey = navigationKey ?? initialOtherUserId;
+    if (!initialOtherUserId || !uid || lastAutoOpenKey.current === autoOpenKey) return;
+    lastAutoOpenKey.current = autoOpenKey;
+    const requestId = ++autoOpenRequest.current;
     dmMessageService.createConversation(uid, initialOtherUserId)
       .then(conv => {
+        if (!isMounted.current || requestId !== autoOpenRequest.current) return;
         const o = conv.user1_id === uid ? conv.user2 : conv.user1;
         if (!o?.id) return;
         setSelectedConv({ ...conv, otherUser: o, lastMessage: null, unreadCount: 0 });
         setTab("chats"); setView("chat");
       })
       .catch(e => console.error("[DM] init:", e));
-  }, [initialOtherUserId, uid]);
+  }, [initialOtherUserId, navigationKey, uid]);
 
   // ── Lock body scroll ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -743,6 +753,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
                 key={selectedConv.id}
                 conversation={selectedConv}
                 currentUser={norm}
+                focusComposer={focusComposer}
                 onBack={backToList}
                 onNavigate={onNavigate}
                 onStartCall={type => handleStartCall({

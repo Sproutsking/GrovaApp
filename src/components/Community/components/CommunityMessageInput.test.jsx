@@ -32,6 +32,21 @@ describe("CommunityMessageInput keyboard submission", () => {
     expect(screen.getByPlaceholderText("Type a message...")).not.toHaveFocus();
   });
 
+  it("focuses the composer on mobile when notification navigation requests it", async () => {
+    mockMobileViewport(true);
+
+    render(
+      <CommunityMessageInput
+        value=""
+        onChange={jest.fn()}
+        onSend={jest.fn()}
+        focusOnMount
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByPlaceholderText("Type a message...")).toHaveFocus());
+  });
+
   it("continues focusing the composer automatically on desktop", () => {
     mockMobileViewport(false);
 

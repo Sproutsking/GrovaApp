@@ -455,7 +455,16 @@ class DMMessageService {
   // =========================================================================
   async _triggerDmPush(conversationId, senderId, content) {
     try {
-      const conv = conversationState.getConversation(conversationId);
+      let conv = conversationState.getConversation(conversationId);
+      if (!conv) {
+        const { data, error } = await supabase
+          .from("conversations")
+          .select("user1_id,user2_id")
+          .eq("id", conversationId)
+          .maybeSingle();
+        if (error) throw error;
+        conv = data;
+      }
       if (!conv) return;
 
       const recipientId =
@@ -465,8 +474,16 @@ class DMMessageService {
       // Resolve sender display name from conversation data
       const senderProfile =
         conv.user1_id === senderId ? conv.user1 : conv.user2;
-      const senderName =
-        senderProfile?.full_name || senderProfile?.username || "Someone";
+      let senderName = senderProfile?.full_name || senderProfile?.username;
+      if (!senderName) {
+        const { data: profile, error } = await supabase
+          .from("profiles")
+          .select("full_name,username")
+          .eq("id", senderId)
+          .maybeSingle();
+        if (error) throw error;
+        senderName = profile?.full_name || profile?.username || "Someone";
+      }
       const notifId = `dm_${conversationId}_${Date.now()}`;
 
       await pushService.sendPushToUser({
@@ -478,7 +495,7 @@ class DMMessageService {
         entityId: conversationId,
         metadata: {
           // [PUSH-2] flat — no nested data key
-          url: "/messages",
+          url: `/messages?openUser=${encodeURIComponent(senderId)}`,
           conversation_id: conversationId,
           notification_id: notifId,
           senderName,

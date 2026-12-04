@@ -363,6 +363,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   // DM panel state
   const [showMessages,   setShowMessages]   = useState(false);
   const [dmTargetUserId, setDmTargetUserId] = useState(null);
+  const [dmFocusComposer, setDmFocusComposer] = useState(false);
+  const [dmNavigationKey, setDmNavigationKey] = useState(0);
   const [dmInitialTab,   setDmInitialTab]   = useState("chats");
   const [dmInitialStatusId, setDmInitialStatusId] = useState(null);
   const [dmCreateStatusOnOpen, setDmCreateStatusOnOpen] = useState(false);
@@ -456,6 +458,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const targetId = event.detail?.userId;
       if (!targetId || targetId === user?.id) return;
       setDmTargetUserId(targetId);
+      setDmNavigationKey((key) => key + 1);
       setShowMessages(true);
     };
     window.addEventListener("community:open-dm", openCommunityDm);
@@ -488,18 +491,22 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   // ── Notification deep-link navigate ──────────────────────────────────────
   const handleNotificationNavigate = useCallback((path) => {
     if (!path || path === "/") return;
-    let pathname = path;
+    let targetUrl;
     try {
-      pathname = new URL(path, window.location.origin).pathname;
+      targetUrl = new URL(path, window.location.origin);
     } catch {
-      pathname = String(path).split("?")[0].split("#")[0];
+      targetUrl = new URL(String(path).split("#")[0], window.location.origin);
     }
+    const { pathname } = targetUrl;
     setShowMessages(false);
     setDmTargetUserId(null);
+    setDmFocusComposer(false);
 
     if (pathname === "/messages" || pathname.startsWith("/messages/")) {
       setShowMessages(true);
-      setDmTargetUserId(null);
+      setDmTargetUserId(targetUrl.searchParams.get("openUser") || null);
+      setDmFocusComposer(targetUrl.searchParams.get("focusComposer") === "1");
+      setDmNavigationKey((key) => key + 1);
       return;
     }
 
@@ -560,8 +567,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     const isAppLink = /^\/(post|reel|story|profile|community|invite)\//.test(path);
-    if (isAppLink) {
-      handleNotificationNavigate(path);
+    if (isAppLink || (path === "/messages" && params.has("openUser"))) {
+      handleNotificationNavigate(window.location.href);
       return;
     }
     if (params.has("invite")) {
@@ -1543,11 +1550,14 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onClose={() => {
               setShowMessages(false);
               setDmTargetUserId(null);
+              setDmFocusComposer(false);
               setDmInitialTab("chats");
               setDmInitialStatusId(null);
               setDmCreateStatusOnOpen(false);
             }}
             initialOtherUserId={dmTargetUserId}
+            focusComposer={dmFocusComposer}
+            navigationKey={dmNavigationKey}
             initialTab={dmInitialTab}
             initialStatusId={dmInitialStatusId}
             openCreateStatus={dmCreateStatusOnOpen}

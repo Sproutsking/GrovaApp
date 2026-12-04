@@ -32,6 +32,7 @@ const CommunityMessageInput = ({
   channelType = "text",
   canManageAnnouncement = true,
   canAttachFiles = true,
+  focusOnMount = false,
 }) => {
   const [showMediaPopup, setShowMediaPopup] = useState(false);
   const [triggerRect, setTriggerRect] = useState(null);
@@ -58,9 +59,9 @@ const CommunityMessageInput = ({
   }, []);
 
   useEffect(() => {
-    if (window.matchMedia?.("(max-width: 768px)").matches) return;
-    inputRef.current?.focus();
-  }, []);
+    if (!focusOnMount && window.matchMedia?.("(max-width: 768px)").matches) return;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [focusOnMount]);
 
   useLayoutEffect(() => {
     const textarea = inputRef.current;

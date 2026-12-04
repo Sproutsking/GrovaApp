@@ -9,6 +9,8 @@ import React, { useState, useEffect, useRef, useCallback, memo } from "react";
 import notificationService from "../../services/notifications/notificationService";
 import { pushService }     from "../../services/notifications/pushService";
 import mediaUrlService     from "../../services/shared/mediaUrlService";
+import dmMessageService   from "../../services/messages/dmMessageService";
+import { Send }           from "lucide-react";
 
 const TOAST_DURATION = 5000;
 const MAX_TOASTS     = 3;
@@ -36,10 +38,20 @@ const TYPE_EMOJI = {
 // ── Single toast item (your exact component) ────────────────────────────────
 const ToastItem = memo(({ toast, onDismiss, onNavigate }) => {
   const [visible, setVisible] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replying, setReplying] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [replyError, setReplyError] = useState("");
+  const [replySent, setReplySent] = useState(false);
   const timerRef = useRef(null);
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true));
+
+    if (replying || sending) {
+      clearTimeout(timerRef.current);
+      return () => clearTimeout(timerRef.current);
+    }
 
     timerRef.current = setTimeout(() => {
       setVisible(false);
@@ -47,7 +59,32 @@ const ToastItem = memo(({ toast, onDismiss, onNavigate }) => {
     }, toast.duration || TOAST_DURATION);
 
     return () => clearTimeout(timerRef.current);
-  }, [toast.id]);
+  }, [toast.id, toast.duration, replying, sending, onDismiss]);
+
+  const handleReply = useCallback(async (event) => {
+    event?.preventDefault();
+    event?.stopPropagation();
+    const content = replyText.trim();
+    if (!content || sending) return;
+
+    setSending(true);
+    setReplyError("");
+    setReplySent(false);
+    try {
+      const saved = await dmMessageService.sendMessage(
+        toast.conversationId,
+        content,
+        toast.currentUserId,
+      );
+      if (!saved) throw new Error("Message could not be sent. Please try again.");
+      setReplyText("");
+      setReplySent(true);
+    } catch (error) {
+      setReplyError(error?.message || "Message could not be sent. Please try again.");
+    } finally {
+      setSending(false);
+    }
+  }, [replyText, sending, toast.conversationId, toast.currentUserId]);
 
   const handleClick = useCallback(() => {
     clearTimeout(timerRef.current);
@@ -73,7 +110,7 @@ const ToastItem = memo(({ toast, onDismiss, onNavigate }) => {
 
   return (
     <div
-      className={`iant-toast${visible ? " iant-visible" : " iant-hidden"}`}
+      className={`iant-toast${toast.type === "dm" ? " iant-toast-dm" : ""}${visible ? " iant-visible" : " iant-hidden"}`}
       onClick={handleClick}
       role="alert"
       aria-live="polite"
@@ -101,6 +138,42 @@ const ToastItem = memo(({ toast, onDismiss, onNavigate }) => {
       <div className="iant-body">
         {toast.title && <div className="iant-title">{toast.title}</div>}
         <div className="iant-msg">{toast.message}</div>
+        {toast.type === "dm" && toast.conversationId && toast.senderId && toast.currentUserId && (
+          <form
+            className="iant-dm-reply"
+            onSubmit={handleReply}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <textarea
+              aria-label={`Reply to ${toast.actorName || toast.title || "message"}`}
+              placeholder="Write a reply…"
+              value={replyText}
+              rows={1}
+              disabled={sending}
+              onFocus={() => setReplying(true)}
+              onBlur={() => setReplying(false)}
+              onChange={(event) => {
+                setReplyText(event.target.value);
+                setReplyError("");
+                setReplySent(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  handleReply(event);
+                }
+              }}
+            />
+            <button type="submit" disabled={!replyText.trim() || sending} aria-label="Send reply">
+              <Send size={16} aria-hidden="true" />
+            </button>
+            {(replyError || replySent) && (
+              <span className={replyError ? "iant-dm-reply-error" : "iant-dm-reply-sent"} aria-live="polite">
+                {replyError || "Sent"}
+              </span>
+            )}
+          </form>
+        )}
       </div>
 
       <button
@@ -150,14 +223,26 @@ const InAppNotificationToast = ({ navigate, addToastRef }) => {
   useEffect(() => {
     if (addToastRef) {
       addToastRef.current = (toastData) => {
+        const detail = toastData.data || {};
+        const senderId = toastData.senderId || detail.senderId || detail.sender_id || null;
+        const senderAvatarId = toastData.senderAvatarId || detail.senderAvatarId || null;
+        const avatar = toastData.senderAvatar || detail.senderAvatar ||
+          (senderAvatarId ? mediaUrlService.resolveAvatarUrls(senderAvatarId, 96)[0] : null);
         addToast({
-          id:      `ext_${Date.now()}`,
+          id:      toastData.id || detail.messageId || `ext_${Date.now()}`,
+          contentKey: detail.messageId ? `dm:${detail.messageId}` : undefined,
           type:    toastData.type    || "general",
           title:   toastData.title   || null,
           message: toastData.message || "",
-          url:     toastData.data?.url || null,
-          avatar:  null,
-          duration: 5000,
+          url:     toastData.url || detail.url || (toastData.type === "dm" && senderId
+            ? `/messages?openUser=${encodeURIComponent(senderId)}`
+            : null),
+          avatar,
+          actorName: toastData.senderName || detail.senderName || detail.sender_name || null,
+          conversationId: toastData.conversationId || detail.conversationId || detail.conversation_id || null,
+          senderId,
+          currentUserId: toastData.currentUserId || detail.currentUserId || null,
+          duration: toastData.duration || 5000,
         });
       };
     }
@@ -167,6 +252,7 @@ const InAppNotificationToast = ({ navigate, addToastRef }) => {
   useEffect(() => {
     const unsub = notificationService.on("new_notification", (row) => {
       if (!row?.type || !row?.message) return;
+      if (row.type === "dm") return;
 
       addToast({
         id:         `notif_${row.id}`,
@@ -192,6 +278,7 @@ const InAppNotificationToast = ({ navigate, addToastRef }) => {
       const type = data.type || "general";
 
       if (type === "incoming_call") return; // handled by IncomingCallToast
+      if (type === "dm") return; // realtime DM events provide the reply-capable toast
 
       const id         = data.notification_id || `push_${Date.now()}`;
       const contentKey = `push_${id}`;
@@ -246,7 +333,7 @@ function _resolveUrl(row) {
     case "profile_view": return actor_user_id ? `/profile/${actor_user_id}` : "/";
     case "payment_confirmed":
     case "milestone_followers": return "/account";
-    case "dm":           return "/messages";
+    case "dm":           return actor_user_id ? `/messages?openUser=${encodeURIComponent(actor_user_id)}` : "/messages";
     default:             return "/";
   }
 }
@@ -299,6 +386,7 @@ const CSS = `
     border-color: rgba(132, 204, 22, 0.4);
     background: rgba(12, 12, 12, 0.99);
   }
+  .iant-toast-dm { align-items: flex-start; }
 
   .iant-left { flex-shrink: 0; }
 
@@ -384,6 +472,56 @@ const CSS = `
     overflow: hidden;
     word-break: break-word;
   }
+
+  .iant-dm-reply {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 9px;
+  }
+  .iant-dm-reply textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    max-height: 72px;
+    padding: 8px 10px;
+    border: 1px solid rgba(132, 204, 22, 0.22);
+    border-radius: 12px;
+    outline: none;
+    resize: none;
+    background: #101210;
+    color: #f3f4f6;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .iant-dm-reply textarea:focus { border-color: rgba(132, 204, 22, 0.62); }
+  .iant-dm-reply textarea::placeholder { color: #858b82; }
+  .iant-dm-reply button {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 11px;
+    background: #84cc16;
+    color: #101608;
+    cursor: pointer;
+  }
+  .iant-dm-reply button:disabled { opacity: .45; cursor: default; }
+  .iant-dm-reply-error,
+  .iant-dm-reply-sent {
+    position: absolute;
+    left: 2px;
+    top: calc(100% + 4px);
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 1.3;
+    color: #fca5a5;
+  }
+  .iant-dm-reply-sent { color: #a3e635; }
 
   .iant-close {
     width: 22px;

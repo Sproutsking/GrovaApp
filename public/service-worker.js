@@ -33,7 +33,7 @@
 const CACHE_NAME = "xeevia-v2026-sw20";
 const CLOUDINARY_CACHE = "xeevia-cloudinary-v1";
 const CLOUDINARY_DOMAINS = ["res.cloudinary.com"];
-const SW_VERSION = "xeevia-1.0.20";
+const SW_VERSION = "xeevia-1.0.21";
 const DB_NAME = "xeevia-sw-db";
 const DB_VERSION = 1;
 const STORE_NAME = "pending-payloads";
@@ -47,6 +47,7 @@ const STATIC_ASSETS = [
   "/favicon.png",
   "/logo192.png",
   "/logo512.png",
+  "/notification-icon.png",
 ];
 
 // ─── IndexedDB ────────────────────────────────────────────────────────────────
@@ -336,7 +337,7 @@ self.addEventListener("push", (event) => {
     event.waitUntil(
       self.registration.showNotification("Xeevia", {
         body: "You have a new notification",
-        icon: "/logo192.png",
+        icon: "/notification-icon.png",
         badge: "/logo192.png",
         tag: `fallback_${Date.now()}`,
         data: { url: "/", type: "general" },
@@ -410,14 +411,14 @@ self.addEventListener("push", (event) => {
       }
       _markSeen(payload);
 
-      if (type === "dm") {
-        await _showOsNotificationSafe(payload);
-        return;
-      }
-
       const focusedClient = clientList.find(
         (c) => c.visibilityState === "visible",
       );
+      if (type === "dm") {
+        if (!focusedClient) await _showOsNotificationSafe(payload);
+        return;
+      }
+
       if (!focusedClient) {
         await _showOsNotificationSafe(payload);
       }
@@ -438,7 +439,7 @@ async function _showOsNotificationSafe(payload) {
     try {
       await self.registration.showNotification(payload?.title || "Xeevia", {
         body: payload?.body || "New notification",
-        icon: "/logo192.png",
+        icon: "/notification-icon.png",
         badge: "/logo192.png",
         tag: `err_fallback_${Date.now()}`,
         data: {
@@ -475,7 +476,7 @@ function _showOsNotification(payload) {
 
   const options = {
     body: payload.body || _defaultBody(type, data),
-    icon: "/logo192.png",
+    icon: "/notification-icon.png",
     badge: "/logo192.png",
     tag,
     renotify: true,
@@ -488,13 +489,13 @@ function _showOsNotification(payload) {
         : [150],
     actions: isCall
       ? [
-          { action: "accept", title: "✅ Accept" },
-          { action: "decline", title: "❌ Decline" },
+          { action: "accept", title: "Answer" },
+          { action: "decline", title: "Decline" },
         ]
       : isDM
         ? [
-            { action: "view", title: "💬 Open" },
-            { action: "dismiss", title: "Dismiss" },
+            { action: "reply", title: "Reply" },
+            { action: "view", title: "Open" },
           ]
         : [
             { action: "view", title: "View" },
@@ -502,6 +503,7 @@ function _showOsNotification(payload) {
           ],
     data: {
       url: data.url || _defaultUrl(type, data),
+      reply_url: data.reply_url || null,
       type,
       entity_id: data.entity_id || null,
       notification_id: notifId,
@@ -522,7 +524,7 @@ function _defaultBody(type, data) {
     data?.caller_name || data?.callerName || data?.senderName || "Someone";
   const ct = data?.call_type || data?.callType || "audio";
   const map = {
-    incoming_call: `${name} is calling — tap to answer ${ct === "video" ? "📹" : "📞"}`,
+    incoming_call: `Incoming ${ct === "video" ? "video" : "voice"} call`,
     dm: data?.message || "New message",
     like: "liked your post",
     comment: "commented on your post",
@@ -544,7 +546,9 @@ function _defaultBody(type, data) {
 function _defaultUrl(type, data) {
   const map = {
     incoming_call: "/messages",
-    dm: "/messages",
+    dm: data?.actor_user_id
+      ? `/messages?openUser=${encodeURIComponent(data.actor_user_id)}`
+      : "/messages",
     like: data?.entity_id ? `/post/${data.entity_id}` : "/",
     comment: data?.entity_id ? `/post/${data.entity_id}` : "/",
     comment_reply: data?.entity_id ? `/post/${data.entity_id}` : "/",
@@ -618,7 +622,11 @@ self.addEventListener("notificationclick", (event) => {
 
   if (action === "dismiss") return;
 
-  const url = data.url || _defaultUrl(type, data);
+  const url = type === "dm" && action === "reply"
+    ? data.reply_url || (data.actor_user_id
+      ? `/messages?openUser=${encodeURIComponent(data.actor_user_id)}&focusComposer=1`
+      : data.url || _defaultUrl(type, data))
+    : data.url || _defaultUrl(type, data);
   event.waitUntil(
     _focusOrOpen(url).then((client) => {
       if (client) {

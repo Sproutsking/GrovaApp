@@ -150,7 +150,7 @@ function buildTitle(type: string, d: Record<string, unknown>): string {
   const caller = String(d?.callerName ?? d?.caller_name ?? "Someone");
   const sender = String(d?.senderName ?? d?.actorName ?? "Someone");
   const map: Record<string, string> = {
-    incoming_call: `📞 ${caller} is calling`,
+    incoming_call: `${caller} is calling`,
     dm: sender,
     like: "New like on your post",
     comment: "New comment on your post",
@@ -174,7 +174,7 @@ function buildBody(type: string, d: Record<string, unknown>): string {
   const actor = cleanText(d.actorName ?? "Someone", 80) || "Someone";
   switch (type) {
     case "incoming_call":
-      return `${cleanText(d.callerName ?? actor, 80) || "Someone"} is calling you`;
+      return `Incoming ${String(d.call_type ?? d.callType ?? "audio") === "video" ? "video" : "voice"} call`;
     case "dm":
     case "payment_confirmed":
       return cleanText(d.message, 500);
@@ -309,6 +309,9 @@ function buildFcmMessage(params: {
     notification_id: notifId,
     entity_id: entityId ?? "",
     actor_user_id: actorUserId ?? "",
+    reply_url: type === "dm" && actorUserId
+      ? `/messages?openUser=${encodeURIComponent(actorUserId)}&focusComposer=1`
+      : "",
     conversation_id: (merged.conversation_id as string) ?? "",
     call_id: (merged.call_id as string) || (merged.callId as string) || "",
     caller_name: (merged.caller_name as string) || (merged.callerName as string) || "",
@@ -336,7 +339,7 @@ function buildFcmMessage(params: {
       notification: {
         title,
         body,
-        image: "/logo192.png",
+        ...(isCall ? {} : { image: "/logo192.png" }),
       },
       data,
       // Android-specific options
@@ -358,7 +361,7 @@ function buildFcmMessage(params: {
         notification: {
           title,
           body,
-          icon: "/logo192.png",
+          icon: "/notification-icon.png",
           badge: "/logo192.png",
           click_action: `https://app.xeevia.com${deeplink}`,
         },
@@ -1029,6 +1032,9 @@ serve(async (req: Request) => {
     notification_id: notifId,
     entity_id: entityId ?? "",
     actor_user_id: actorUserId,
+    reply_url: type === "dm" && actorUserId
+      ? `/messages?openUser=${encodeURIComponent(actorUserId)}&focusComposer=1`
+      : "",
     conversation_id: String(merged.conversation_id ?? ""),
     call_id: String(merged.call_id || merged.callId || ""),
     call_type: String(merged.call_type || merged.callType || "audio"),
@@ -1045,14 +1051,16 @@ serve(async (req: Request) => {
   const legacyPayload = JSON.stringify({
     title: notifTitle,
     body: notifBody,
-    icon: "/logo192.png",
+    icon: "/notification-icon.png",
     badge: "/logo192.png",
     tag: legacyTag,
     renotify: true,
     requireInteraction: isCall,
     vibrate: isCall ? [500, 100, 500, 100, 500] : [200, 100, 200],
     actions: isCall
-      ? [{ action: "accept", title: "✅ Accept" }, { action: "decline", title: "❌ Decline" }]
+      ? [{ action: "accept", title: "Answer" }, { action: "decline", title: "Decline" }]
+      : type === "dm"
+      ? [{ action: "reply", title: "Reply" }, { action: "view", title: "Open" }]
       : [{ action: "view", title: "View" }, { action: "dismiss", title: "Dismiss" }],
     data: legacyData,
   });
