@@ -92,6 +92,10 @@ const FullScreenPostView = ({
   // Determine effective image URL (news passes newsImageUrl; posts use their own)
   const heroImageUrl = newsImageUrl || null;
   const isTextCard = post?.is_text_card === true || post?.is_text_card === "true" || post?.is_text_card === 1;
+  const postCreatedAt = post?.created_at ? new Date(post.created_at) : null;
+  const postCreatedAtLabel = postCreatedAt && !Number.isNaN(postCreatedAt.getTime())
+    ? postCreatedAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+    : null;
 
   useEffect(() => {
     if (!heroImageUrl) return;
@@ -167,13 +171,20 @@ const FullScreenPostView = ({
             Visit full article on source
           </a>
         ) : (
-          <ReactionPanel
-            content={{ ...post, type: "post" }}
-            currentUser={currentUser}
-            onComment={scrollToComments}
-            onShare={() => setShowShare(true)}
-            layout="horizontal"
-          />
+          <>
+            {postCreatedAtLabel && (
+              <time className="fspv-post-meta" dateTime={postCreatedAt.toISOString()}>
+                {postCreatedAtLabel}
+              </time>
+            )}
+            <ReactionPanel
+              content={{ ...post, type: "post" }}
+              currentUser={currentUser}
+              onComment={scrollToComments}
+              onShare={() => setShowShare(true)}
+              layout="horizontal"
+            />
+          </>
         )}
       </div>
     </>
@@ -192,7 +203,14 @@ const FullScreenPostView = ({
             <div className="fspv-desktop-post">
               {postContent}
             </div>
-            {!isNews && showComments && <PostComments post={post} currentUser={currentUser} onClose={() => setShowComments(false)} />}
+            {!isNews && showComments && (
+              <PostComments
+                post={post}
+                currentUser={currentUser}
+                onClose={() => setShowComments(false)}
+                inlineThread
+              />
+            )}
           </div>
 
           {!isNews && showShare && (
@@ -283,9 +301,9 @@ const CSS = `
   position: relative;
   z-index: 1;
   display: flex;
-  flex-direction: row;
-  width: min(820px, 90vw);
-  height: min(760px, 92vh);
+  flex-direction: column;
+  width: min(920px, 92vw);
+  height: min(860px, 92vh);
   max-height: 92vh;
   border-radius: 20px;
   overflow: hidden;
@@ -296,10 +314,11 @@ const CSS = `
   transition: width 0.25s cubic-bezier(0.4,0,0.2,1);
 }
 .fspv-desktop-card.with-comments {
-  width: min(1180px, 96vw);
-  height: min(800px, 94vh);
+  width: min(920px, 92vw);
+  height: min(860px, 92vh);
 }
 .fspv-desktop-post { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+.fspv-desktop-card.with-comments .fspv-desktop-post { flex:0 1 54%; }
 .fspv-mobile {
   align-items: stretch;
   justify-content: flex-start;
@@ -369,14 +388,21 @@ const CSS = `
 }
 .fspv-card-post { width:100%; margin-bottom:4px; }
 .fspv-card-post .cp-wrapper { width:100%; }
-.fspv-post-comments { flex:0 0 min(390px, 38vw); min-width:300px; min-height:0; display:flex; flex-direction:column; border-left:1px solid rgba(255,255,255,0.1); background:#0a0a0a; }
+.fspv-post-comments { flex:1 1 0; min-width:0; width:100%; min-height:0; display:flex; flex-direction:column; border-top:1px solid rgba(255,255,255,0.1); background:#0a0a0a; }
 .fspv-body::-webkit-scrollbar { width:5px; }
 .fspv-body::-webkit-scrollbar-track { background:rgba(255,255,255,0.02); }
 .fspv-body::-webkit-scrollbar-thumb { background:rgba(132,204,22,0.4); border-radius:3px; }
 .fspv-footer {
   padding:12px 16px; border-top:1px solid rgba(132,204,22,0.08); flex-shrink:0;
 }
-.fspv-comments-body { flex:1; min-height:0; overflow:hidden; }
+.fspv-post-meta {
+  display:block;
+  margin:0 0 8px 2px;
+  color:rgba(255,255,255,.55);
+  font-size:12px;
+  line-height:1.4;
+}
+.fspv-comments-body { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; }
 .fspv-post-comments .comment-modal-embedded .comment-modal-header {
   padding:10px 12px;
   border-bottom-color:rgba(255,255,255,0.1);
@@ -385,7 +411,7 @@ const CSS = `
 .fspv-post-comments .comment-modal-embedded { min-height:0; }
 .fspv-post-comments .comments-list { min-height:0; }
 .fspv-post-comments .comment-input-area {
-  padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));
+  padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px));
   background:#080908;
 }
 .fspv-post-comments .comment-input-wrapper textarea {
@@ -394,7 +420,7 @@ const CSS = `
   padding:8px 13px;
   border-radius:22px;
 }
-.fspv-post-comments .send-btn { width:38px; height:38px; border-radius:50%; }
+.fspv-post-comments .send-btn { width:40px; height:40px; border-radius:50%; }
 .fspv-post-comments .comment-footer-hint { margin-top:4px; }
 .fspv-comments-body::-webkit-scrollbar { width:4px; }
 .fspv-comments-body::-webkit-scrollbar-thumb { background:rgba(132,204,22,0.3); border-radius:3px; }

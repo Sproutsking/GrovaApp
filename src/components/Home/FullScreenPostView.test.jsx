@@ -61,7 +61,7 @@ jest.mock("../../services/shared/mediaUrlService", () => ({
   },
 }));
 
-describe("FullScreenPostView mobile thread", () => {
+describe("FullScreenPostView post threads", () => {
   beforeEach(() => {
     window.innerWidth = 390;
     HTMLElement.prototype.scrollIntoView = jest.fn();
@@ -98,7 +98,7 @@ describe("FullScreenPostView mobile thread", () => {
     });
   });
 
-  it("shows engagement views in the desktop side-panel comments layout", async () => {
+  it("shows the thread below the post in the centered desktop detail", async () => {
     window.innerWidth = 1024;
     CommentModel.getComments.mockResolvedValue([
       {
@@ -115,7 +115,13 @@ describe("FullScreenPostView mobile thread", () => {
 
     render(
       <FullScreenPostView
-        post={{ id: "post-1", content: "Post body", image_ids: [], video_ids: [] }}
+        post={{
+          id: "post-1",
+          content: "Post body",
+          created_at: "2026-12-01T10:00:00.000Z",
+          image_ids: [],
+          video_ids: [],
+        }}
         profile={{ id: "author-1" }}
         currentUser={null}
         onClose={jest.fn()}
@@ -125,5 +131,13 @@ describe("FullScreenPostView mobile thread", () => {
     fireEvent.click(screen.getByTestId("open-comments"));
     expect(await screen.findByText("Desktop comment")).toBeInTheDocument();
     expect(screen.getByLabelText("7 views")).toBeInTheDocument();
+    const detail = document.body.querySelector(".fspv-desktop-card");
+    const postContent = detail.querySelector(".fspv-desktop-post");
+    const thread = detail.querySelector(".fspv-post-comments");
+
+    expect(detail).toContainElement(postContent);
+    expect(detail).toContainElement(thread);
+    expect(postContent).toContainElement(document.body.querySelector(".fspv-post-meta"));
+    expect(thread.querySelector(".comment-modal-inline-thread")).toBeInTheDocument();
   });
 });

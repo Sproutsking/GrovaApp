@@ -758,7 +758,7 @@ const CommentModal = ({
           position: sticky;
           bottom: 0;
           z-index: 4;
-          padding: 8px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+          padding: 8px 16px calc(9px + env(safe-area-inset-bottom, 0px));
           border-top: 1px solid rgba(255, 255, 255, 0.12);
           background: #090a09;
         }
@@ -769,8 +769,8 @@ const CommentModal = ({
           border-radius: 22px;
         }
         .comment-modal-inline-thread .send-btn {
-          width: 38px;
-          height: 38px;
+          width: 40px;
+          height: 40px;
           border-radius: 50%;
         }
         .comment-modal-inline-thread .comment-footer-hint {
@@ -1254,7 +1254,7 @@ const CommentModal = ({
         .comment-input-wrapper {
           display: flex;
           gap: 10px;
-          align-items: flex-end;
+          align-items: center;
         }
         .comment-input-wrapper textarea {
           flex: 1;

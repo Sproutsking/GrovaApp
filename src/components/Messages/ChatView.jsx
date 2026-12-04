@@ -259,6 +259,14 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
     if(c.startsWith("↗ Forwarded message")){const lines=c.split("\n");return(<span className="cv-forwarded"><span className="cv-forwarded-label">↗ Forwarded message</span><span className="cv-forwarded-body">{lines.slice(1).join("\n")}</span></span>);}
     const communityInvite = parseCommunityInviteMessage(c);
     if (communityInvite) {
+      const bannerUrl = communityInvite.bannerId
+        ? mediaUrlService.getImageUrl(communityInvite.bannerId, {
+            width: 900,
+            height: 320,
+            quality: "auto",
+            format: "auto",
+          })
+        : null;
       const iconBorder = communityInvite.iconBorder === "none"
         ? "none"
         : communityInvite.iconBorder === "lime"
@@ -268,7 +276,14 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
             : "1px solid rgba(255,255,255,.25)";
       return (
         <div className="cv-community-invite">
-          <div className="cv-community-invite-preview" style={{ background: communityInvite.bannerGradient || "linear-gradient(135deg,#203b28,#101a13)" }}>
+          <div
+            className="cv-community-invite-preview"
+            style={{
+              background: bannerUrl
+                ? `linear-gradient(135deg,rgba(0,0,0,.52),rgba(0,0,0,.72)),url("${bannerUrl}") center/cover`
+                : communityInvite.bannerGradient || "linear-gradient(135deg,#203b28,#101a13)",
+            }}
+          >
             <div className="cv-community-invite-icon" style={{ border: iconBorder }}>
               {communityInvite.icon.startsWith("http")
                 ? <img src={communityInvite.icon} alt="" />
