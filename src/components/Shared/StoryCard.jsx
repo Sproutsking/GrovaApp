@@ -156,6 +156,7 @@ const ArticleStoryCard = ({
       <style>{`
         .story-card {
           padding: 0;
+          position: relative;
           border-radius: 16px;
           overflow: hidden;
           background: linear-gradient(145deg, rgba(25,31,21,0.98), rgba(14,18,14,0.98));
@@ -399,14 +400,16 @@ const ArticleStoryCard = ({
             border-left: none;
             border-right: none;
           }
-          .story-card .story-header { padding: 12px 0; }
+          .story-card .story-header { padding: 10px 6px 8px; }
           .story-card .story-cover { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
           .story-card.featured .story-cover { aspect-ratio: 4 / 3; }
-          .story-card .story-body,.story-card.featured .story-body { padding: 12px 16px; }
+          .story-card .story-body,.story-card.featured .story-body { padding: 12px 6px; }
+          .story-card .story-body { gap: 8px; }
+          .story-card .story-card-actions { margin-top: 6px; }
           .story-card .story-title { font-size: 21px; }
           .story-cover-title { left: 14px; right: 14px; bottom: 14px; font-size: 26px; }
           .story-card.featured .story-cover-title { left: 15px; right: 15px; bottom: 15px; }
-          .story-card .story-footer { padding: 7px 12px; }
+          .story-card .story-footer { padding: 7px 6px; }
           .story-header {
             padding: 16px 16px 10px;
           }

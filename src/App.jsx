@@ -1476,7 +1476,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       {!isMobile && (
         <div className={`desktop-layout${wantsTrendingSidebar && !showTrending ? " desktop-layout--without-trending" : ""}`}>
           {sidebarOpen && <div className="left-sidebar-placeholder" />}
-          <main ref={containerRef} className="main-content-desktop">
+          <main
+            ref={containerRef}
+            className={`main-content-desktop${activeTab === "home" ? " main-content-desktop--home" : ""}`}
+          >
             {renderContent()}
           </main>
           {wantsTrendingSidebar && (
@@ -1495,7 +1498,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       )}
 
       {isMobile && (
-        <main ref={containerRef} className="main-content-mobile">
+        <main
+          ref={containerRef}
+          className={`main-content-mobile${activeTab === "home" ? " main-content-mobile--home" : ""}`}
+        >
           <PullToRefreshIndicator
             indicatorRef={indicatorRef}
             isRefreshing={isRefreshing}

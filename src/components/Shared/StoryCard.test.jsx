@@ -32,6 +32,7 @@ describe("StoryCard", () => {
 
     expect(actions).toContainElement(readButton);
     expect(readButton).toHaveClass("unlocked");
+    expect(window.getComputedStyle(card).position).toBe("relative");
     expect(window.getComputedStyle(card).padding).toBe("0px");
     expect(window.getComputedStyle(cover).width).toBe("100%");
     fireEvent.click(readButton);

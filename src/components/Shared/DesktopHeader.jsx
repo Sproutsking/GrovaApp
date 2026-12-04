@@ -423,7 +423,7 @@ const DesktopHeader = ({
 // ── Styles — nav strip slightly wider to fit 4 tabs ───────────────────────────
 const desktopHeaderStyles = (isTyping, displayedText, greetingColor, hasBoosted) => `
   .dh-header {
-    height: 58px;
+    height: var(--desktop-header-height, 58px);
     position: sticky; top: 0; z-index: 100;
     background: var(--bg-strong);
     border-bottom: 1px solid var(--border);

@@ -81,11 +81,6 @@
 
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
-  /* Clear the compact home-tab strip above the mobile content viewport. */
-  .home-view {
-    padding-top: 35px;
-  }
-
   .feed-container {
     padding: 0;
     padding-top: 1px;   /* small visual gap at the top of the feed itself */

@@ -417,7 +417,7 @@ const mobileHeaderStyles = (isTyping, displayedText, tierColor, hasBoosted, isOn
 
   return `
     .mh-header { position: sticky; top: 0; z-index: 100; background: #000; border: 0; margin: 0; padding-top: var(--app-safe-top, env(safe-area-inset-top, 0px)); }
-    .mh-content { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; gap: 8px; margin: 0; min-height: 44px; }
+    .mh-content { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px; gap: 8px; margin: 0; min-height: var(--mobile-header-row-height, 44px); }
     .mh-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
     .mh-greeting-box { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 26px; padding: 3px 9px; background: ${boxBg}; border: 1px solid color-mix(in srgb, ${boxBorder} 60%, var(--surface-border)); border-radius: 9px; overflow: hidden; transition: background 0.12s, border-color 0.12s; }
     .mh-greeting-icon { color: ${iconColor}; flex-shrink: 0; opacity: ${displayedText ? "1" : "0"}; transition: opacity 0.12s, color 0.12s; }
@@ -443,7 +443,7 @@ const mobileHeaderStyles = (isTyping, displayedText, tierColor, hasBoosted, isOn
 
     /* [4-TAB] Tab bar */
     .mh-tab-bar { display: flex; border-top: 1px solid rgba(255,255,255,0.12); background: linear-gradient(180deg,#080a08,#000); }
-    .mh-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; background: transparent; border: none; color: #b6bec9; font-size: calc((11px) + 1px); font-weight: 750; cursor: pointer; transition: color 0.16s ease, background 0.16s ease, border-bottom-color 0.16s ease; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; willChange: "color, transform"; }
+    .mh-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: calc(var(--mobile-home-tabs-height, 39px) - 1px); background: transparent; border: none; color: #b6bec9; font-size: calc((11px) + 1px); font-weight: 750; cursor: pointer; transition: color 0.16s ease, background 0.16s ease, border-bottom-color 0.16s ease; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; willChange: "color, transform"; }
     .mh-tab:hover { color: #fff; background: rgba(255,255,255,0.035); }
     .mh-tab--active { color: #c7f77a; border-bottom-color: #a3e635; background: linear-gradient(180deg,rgba(132,204,22,0.12),rgba(132,204,22,0.035)); }
     /* News tab uses blue accent */

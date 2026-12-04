@@ -53,6 +53,9 @@ html *::-webkit-scrollbar {
   color-scheme: dark;
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --desktop-header-height: 58px;
+  --mobile-header-row-height: 44px;
+  --mobile-home-tabs-height: 39px;
   --bg: #000000;
   --bg-strong: #070707;
   --surface: rgba(255,255,255,0.04);
@@ -370,6 +373,10 @@ img, video {
   will-change: scroll-position;
 }
 
+.main-content-desktop--home {
+  top: var(--desktop-header-height);
+}
+
 .main-content-desktop > * {
   width: 100%;
   max-width: 100%;
@@ -470,6 +477,10 @@ img, video {
 
   .main-content-mobile {
     top: calc(47px + var(--app-safe-top));
+  }
+
+  .main-content-mobile--home {
+    top: calc(var(--mobile-header-row-height) + var(--mobile-home-tabs-height) + var(--app-safe-top));
   }
 
   [role="dialog"],
