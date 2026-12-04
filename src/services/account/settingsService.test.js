@@ -26,6 +26,37 @@ describe("settingsService contact verification", () => {
     jest.restoreAllMocks();
   });
 
+  it("enables every notification category by default while preserving explicit choices", async () => {
+    const profileQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      single: jest.fn().mockResolvedValue({
+        data: { preferences: { notify_comments: false } },
+        error: null,
+      }),
+    };
+    const boostQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    supabase.from.mockImplementation((table) => table === "profiles" ? profileQuery : boostQuery);
+
+    const settings = await settingsService.getUserSettings("user-1");
+
+    expect(settings.notifications).toEqual({
+      profileVisits: true,
+      comments: false,
+      likes: true,
+      shares: true,
+      newFollowers: true,
+      storyUnlocks: true,
+      messages: true,
+      calls: true,
+      payments: true,
+    });
+  });
+
   it("uses Supabase Auth to send email verification instead of exposing a client-generated code", async () => {
     const result = await settingsService.sendEmailVerificationCode("user-1", "new@example.com");
 

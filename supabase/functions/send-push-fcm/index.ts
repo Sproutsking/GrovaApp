@@ -25,6 +25,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  buildVapidJwt,
   inspectVapidKeyPair,
   sendWebPush,
   validateVapidKeyPair,
@@ -708,11 +709,38 @@ serve(async (req: Request) => {
     const fcmConfigured = Boolean(
       FIREBASE_PROJECT_ID && FIREBASE_PRIVATE_KEY && FIREBASE_CLIENT_EMAIL,
     );
+    const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
+    const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:support@xeevia.com";
     const vapidKeyStatus = await inspectVapidKeyPair(
-      Deno.env.get("VAPID_PUBLIC_KEY") ?? "",
-      Deno.env.get("VAPID_PRIVATE_KEY") ?? "",
+      vapidPublicKey,
+      vapidPrivateKey,
     );
-    const legacyConfigured = vapidKeyStatus.publicKeyValid
+    let vapidSigningValid = false;
+    let vapidSigningError = "";
+    if (
+      vapidKeyStatus.publicKeyValid
+      && vapidKeyStatus.privateKeyParses
+      && vapidKeyStatus.keysMatch
+    ) {
+      try {
+        await buildVapidJwt("https://fcm.googleapis.com", {
+          vapidPublicKey,
+          vapidPrivateKey,
+          vapidSubject,
+          ttl: 60,
+          urgency: "normal",
+        });
+        vapidSigningValid = true;
+      } catch (error) {
+        vapidSigningError = error instanceof Error
+          ? error.message.slice(0, 160)
+          : "VAPID signing failed";
+        console.error("[Push] VAPID signing health check failed:", vapidSigningError);
+      }
+    }
+    const legacyConfigured = vapidSigningValid
+      && vapidKeyStatus.publicKeyValid
       && vapidKeyStatus.privateKeyParses
       && vapidKeyStatus.keysMatch;
     const providers = { fcm: fcmConfigured, legacyWebPush: legacyConfigured };
@@ -728,6 +756,8 @@ serve(async (req: Request) => {
         privateKeyParses: vapidKeyStatus.privateKeyParses,
         keysMatch: vapidKeyStatus.keysMatch,
       },
+      legacySigningValid: vapidSigningValid,
+      ...(vapidSigningError ? { legacySigningError: vapidSigningError } : {}),
       ...(fcmConfigured ? { project_id: FIREBASE_PROJECT_ID } : {}),
     }, ok ? 200 : 503);
   }

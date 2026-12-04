@@ -48,10 +48,13 @@ let _messaging = null;
 let _initialized = false;
 let _initPromise = null;
 let _firebaseSDKPromise = null;
+let _firebaseInstallationsSDKPromise = null;
 let _configPromise = null;
 let _configLoaded = false;
 let _lastUserId = null;
 let _lastError = null;
+let _fcmAuthRefreshAttempted = false;
+let _fcmAuthRefreshFailed = false;
 
 const PUSH_CONFIG_TIMEOUT_MS = 10000;
 const FIREBASE_SDK_TIMEOUT_MS = 15000;
@@ -214,6 +217,27 @@ async function waitForFirebaseSDK() {
   return _firebaseSDKPromise;
 }
 
+async function waitForFirebaseInstallationsSDK() {
+  const firebase = await waitForFirebaseSDK();
+  if (!firebase) return null;
+  if (typeof firebase.installations === "function") return firebase;
+
+  if (!_firebaseInstallationsSDKPromise) {
+    _firebaseInstallationsSDKPromise = loadFirebaseScript(
+      "xv-firebase-installations-sdk",
+      "https://www.gstatic.com/firebasejs/10.14.1/firebase-installations-compat.js",
+      () => typeof window?.firebase?.installations === "function",
+    )
+      .then(() => window.firebase)
+      .catch((error) => {
+        _firebaseInstallationsSDKPromise = null;
+        throw error;
+      });
+  }
+
+  return _firebaseInstallationsSDKPromise;
+}
+
 function getFirebaseApp() {
   if (!isBrowser()) return null;
   try {
@@ -223,12 +247,14 @@ function getFirebaseApp() {
     const existingApp = firebase.apps?.find((app) => app.name === "[DEFAULT]");
     if (existingApp) {
       const options = existingApp.options || {};
-      if (
-        options.projectId !== FIREBASE_CONFIG.projectId ||
-        options.messagingSenderId !== FIREBASE_CONFIG.messagingSenderId ||
-        options.appId !== FIREBASE_CONFIG.appId
-      ) {
-        _lastError = "An existing Firebase app uses a different project configuration";
+      const mismatchedOptions = [
+        "apiKey",
+        "projectId",
+        "messagingSenderId",
+        "appId",
+      ].filter((option) => options[option] !== FIREBASE_CONFIG[option]);
+      if (mismatchedOptions.length > 0) {
+        _lastError = `Existing Firebase app configuration mismatch: ${mismatchedOptions.join(", ")}`;
         console.error("[Firebase]", _lastError);
         return null;
       }
@@ -272,6 +298,7 @@ function installFirebaseDebug(userId = null) {
       messagingReady: Boolean(messaging),
       vapidKey: Boolean(VAPID_KEY),
       config: {
+        apiKey: Boolean(FIREBASE_CONFIG.apiKey),
         projectId: Boolean(FIREBASE_CONFIG.projectId),
         senderId: Boolean(FIREBASE_CONFIG.messagingSenderId),
         appId: Boolean(FIREBASE_CONFIG.appId),
@@ -284,8 +311,37 @@ function installFirebaseDebug(userId = null) {
   };
 }
 
+function isFcmAuthenticationFailure(error) {
+  const message = `${error?.code || ""} ${error?.message || String(error)}`;
+  return (
+    /messaging\/token-subscribe-failed/i.test(message) &&
+    /(unauthenticated|401|missing required authentication credential)/i.test(message)
+  );
+}
+
+async function refreshFirebaseInstallationAuth() {
+  const firebase = await waitForFirebaseInstallationsSDK();
+  const app = getFirebaseApp();
+  if (!firebase?.installations || !app) {
+    throw new Error("Firebase Installations is unavailable for auth refresh");
+  }
+
+  const installations = firebase.installations(app);
+  if (typeof installations.getToken !== "function") {
+    throw new Error("Firebase Installations cannot refresh its auth token");
+  }
+
+  await withTimeout(
+    installations.getToken(true),
+    FCM_TOKEN_TIMEOUT_MS,
+    "Refreshing Firebase Installation auth timed out",
+  );
+}
+
 async function _readFcmTokenFromSdk() {
   try {
+    if (_fcmAuthRefreshFailed) return null;
+
     const messaging = getMessaging();
     if (!messaging) {
       _lastError = "Firebase Messaging is unavailable";
@@ -300,14 +356,34 @@ async function _readFcmTokenFromSdk() {
           SERVICE_WORKER_TIMEOUT_MS,
           "Waiting for an active push service worker timed out",
         );
-        const token = await withTimeout(
-          messaging.getToken({
-            ...(VAPID_KEY ? { vapidKey: VAPID_KEY } : {}),
-            serviceWorkerRegistration,
-          }),
-          FCM_TOKEN_TIMEOUT_MS,
-          "FCM token generation timed out",
-        );
+        const tokenOptions = {
+          ...(VAPID_KEY ? { vapidKey: VAPID_KEY } : {}),
+          serviceWorkerRegistration,
+        };
+        let token;
+        try {
+          token = await withTimeout(
+            messaging.getToken(tokenOptions),
+            FCM_TOKEN_TIMEOUT_MS,
+            "FCM token generation timed out",
+          );
+        } catch (error) {
+          if (!isFcmAuthenticationFailure(error) || _fcmAuthRefreshAttempted) {
+            throw error;
+          }
+
+          _fcmAuthRefreshAttempted = true;
+          console.warn(
+            "[Firebase] FCM rejected installation authentication; refreshing it once",
+          );
+          await refreshFirebaseInstallationAuth();
+          token = await withTimeout(
+            messaging.getToken(tokenOptions),
+            FCM_TOKEN_TIMEOUT_MS,
+            "FCM token retry timed out",
+          );
+        }
+
         if (token) {
           _lastError = null;
           return token;
@@ -315,6 +391,9 @@ async function _readFcmTokenFromSdk() {
         _lastError = "Firebase SDK returned no FCM token";
       } catch (err) {
         _lastError = `FCM token generation failed: ${err?.message || String(err)}`;
+        if (isFcmAuthenticationFailure(err)) {
+          _fcmAuthRefreshFailed = true;
+        }
         console.warn("[Firebase]", _lastError);
       }
     } else {
@@ -432,6 +511,8 @@ export async function initializeFirebase(userId = null) {
 
 export async function requestPermission(userId = null) {
   if (!isSupported()) return false;
+  _fcmAuthRefreshAttempted = false;
+  _fcmAuthRefreshFailed = false;
 
   try {
     if (Notification.permission === "denied") return false;

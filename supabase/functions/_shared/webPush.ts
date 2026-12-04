@@ -96,36 +96,45 @@ async function importVapidPrivateKey(value: string, extractable = false): Promis
     ? Uint8Array.from(atob(pemMatch[1].replace(/\s/g, "")), (character) => character.charCodeAt(0))
     : decodeBase64Url(normalized);
 
+  let importedKey: CryptoKey;
   if (raw[0] === 0x30) {
-    return crypto.subtle.importKey(
+    importedKey = await crypto.subtle.importKey(
       "pkcs8",
       raw,
       { name: "ECDSA", namedCurve: "P-256" },
-      extractable,
+      true,
       ["sign"],
     );
-  }
-
-  if (raw.length !== 32) {
+  } else if (raw.length === 32) {
+    const pkcs8Header = new Uint8Array([
+      0x30, 0x41,
+      0x02, 0x01, 0x00,
+      0x30, 0x13,
+      0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
+      0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
+      0x04, 0x27,
+      0x30, 0x25,
+      0x02, 0x01, 0x01,
+      0x04, 0x20,
+    ]);
+    importedKey = await crypto.subtle.importKey(
+      "pkcs8",
+      concat(pkcs8Header, raw),
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign"],
+    );
+  } else {
     throw new Error("VAPID private key must be a 32-byte P-256 key or PKCS#8 private key");
   }
 
-  const pkcs8Header = new Uint8Array([
-    0x30, 0x41,
-    0x02, 0x01, 0x00,
-    0x30, 0x13,
-    0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
-    0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
-    0x04, 0x27,
-    0x30, 0x25,
-    0x02, 0x01, 0x01,
-    0x04, 0x20,
-  ]);
+  if (extractable) return importedKey;
+  const jwk = await crypto.subtle.exportKey("jwk", importedKey);
   return crypto.subtle.importKey(
-    "pkcs8",
-    concat(pkcs8Header, raw),
+    "jwk",
+    jwk,
     { name: "ECDSA", namedCurve: "P-256" },
-    extractable,
+    false,
     ["sign"],
   );
 }
@@ -180,7 +189,7 @@ export async function validateVapidKeyPair(
   return status.publicKeyValid && status.privateKeyParses && status.keysMatch;
 }
 
-async function buildVapidJwt(endpoint: string, options: WebPushOptions): Promise<string> {
+export async function buildVapidJwt(endpoint: string, options: WebPushOptions): Promise<string> {
   const url = new URL(endpoint);
   const encodeObject = (value: object) =>
     encodeBase64Url(new TextEncoder().encode(JSON.stringify(value)));
@@ -193,15 +202,27 @@ async function buildVapidJwt(endpoint: string, options: WebPushOptions): Promise
       sub: options.vapidSubject,
     }),
   ].join(".");
-  const key = await importVapidPrivateKey(options.vapidPrivateKey);
-  const signature = new Uint8Array(
-    await crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" },
-      key,
-      new TextEncoder().encode(signingInput),
-    ),
-  );
-  return `${signingInput}.${encodeBase64Url(signature)}`;
+  let stage = "private key import";
+  try {
+    const key = await importVapidPrivateKey(options.vapidPrivateKey);
+    stage = "ES256 signature generation";
+    const signature = new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        key,
+        new TextEncoder().encode(signingInput),
+      ),
+    );
+    return `${signingInput}.${encodeBase64Url(signature)}`;
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorMessage = error instanceof Error
+      ? error.message.replace(/https?:\/\/[^\s)]+/gi, "[push endpoint]").slice(0, 120)
+      : "";
+    throw new Error(
+      `VAPID ${stage} failed (${errorName})${errorMessage ? `: ${errorMessage}` : ""}`,
+    );
+  }
 }
 
 async function encryptPayload(
@@ -278,11 +299,12 @@ export async function sendWebPush(
     return { ok: false, status: 500, expired: false, body: "Invalid VAPID public key" };
   }
 
+  let stage = "VAPID signing";
   try {
-    const [jwt, encryptedPayload] = await Promise.all([
-      buildVapidJwt(subscription.endpoint, options),
-      encryptPayload(subscription, payload),
-    ]);
+    const jwt = await buildVapidJwt(subscription.endpoint, options);
+    stage = "payload encryption";
+    const encryptedPayload = await encryptPayload(subscription, payload);
+    stage = "provider request";
     const response = await fetch(subscription.endpoint, {
       method: "POST",
       headers: {
@@ -303,15 +325,17 @@ export async function sendWebPush(
       body,
     };
   } catch (error) {
-    console.error(
-      "[WebPush] Delivery failed:",
-      error instanceof Error ? error.name : "UnknownError",
-    );
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorMessage = error instanceof Error
+      ? error.message.replace(/https?:\/\/[^\s)]+/gi, "[push endpoint]").slice(0, 160)
+      : "";
+    const detail = `Web Push ${stage} failed (${errorName})${errorMessage ? `: ${errorMessage}` : ""}`;
+    console.error("[WebPush] Delivery failed:", detail);
     return {
       ok: false,
       status: 0,
       expired: false,
-      body: "Web Push delivery failed",
+      body: detail,
     };
   }
 }

@@ -162,3 +162,34 @@ test("marks gone push subscriptions as expired", async () => {
 
   assert.equal(result.expired, true);
 });
+
+test("reports safe details for provider request failures", async () => {
+  const clientKey = createECDH("prime256v1");
+  clientKey.generateKeys();
+  const vapidKey = createECDH("prime256v1");
+  vapidKey.generateKeys();
+  const endpoint = "https://fcm.googleapis.com/fcm/send/private-subscription-token";
+  globalThis.fetch = async () => {
+    throw new TypeError(`Failed to fetch ${endpoint}`);
+  };
+
+  const result = await sendWebPush(
+    {
+      endpoint,
+      p256dh: encode(clientKey.getPublicKey(null, "uncompressed")),
+      auth: encode(randomBytes(16)),
+    },
+    "{}",
+    {
+      vapidPublicKey: encode(vapidKey.getPublicKey(null, "uncompressed")),
+      vapidPrivateKey: encode(vapidKey.getPrivateKey()),
+      vapidSubject: "mailto:test@example.com",
+      ttl: 60,
+      urgency: "normal",
+    },
+  );
+
+  assert.equal(result.status, 0);
+  assert.match(result.body, /Web Push provider request failed \(TypeError\)/);
+  assert.doesNotMatch(result.body, /private-subscription-token/);
+});
