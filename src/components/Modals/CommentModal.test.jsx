@@ -3,6 +3,11 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import "@testing-library/jest-dom";
 import CommentModal from "./CommentModal";
 import CommentModel from "../../models/CommentModel";
+import LikeModel from "../../models/LikeModel";
+import saveModel from "../../models/SaveModel";
+import ShareModal from "./ShareModal";
+import SaveFolderModal from "./SaveFolderModal";
+import { processEngagement } from "../../services/economy/epEconomyService";
 
 jest.mock("../../models/CommentModel", () => ({
   __esModule: true,
@@ -13,8 +18,34 @@ jest.mock("../../models/CommentModel", () => ({
   },
 }));
 
+jest.mock("../../models/LikeModel", () => ({
+  __esModule: true,
+  default: {
+    checkIfLiked: jest.fn().mockResolvedValue(false),
+    toggleLike: jest.fn().mockResolvedValue(undefined),
+  },
+}));
+
+jest.mock("../../models/SaveModel", () => ({
+  __esModule: true,
+  default: {
+    checkIfSaved: jest.fn().mockResolvedValue(false),
+  },
+}));
+
+jest.mock("./ShareModal", () => ({
+  __esModule: true,
+  default: jest.fn(() => <div data-testid="share-modal" />),
+}));
+
+jest.mock("./SaveFolderModal", () => ({
+  __esModule: true,
+  default: jest.fn(() => <div data-testid="save-folder-modal" />),
+}));
+
 jest.mock("../../services/economy/epEconomyService", () => ({
   processEngagement: jest.fn().mockResolvedValue({ success: true }),
+  EP_COSTS: { share: 1, save: 1 },
 }));
 
 const thread = [
@@ -46,6 +77,12 @@ describe("CommentModal inline thread", () => {
 
   beforeEach(() => {
     CommentModel.getComments.mockResolvedValue(thread);
+    LikeModel.checkIfLiked.mockResolvedValue(false);
+    saveModel.checkIfSaved.mockResolvedValue(false);
+    ShareModal.mockClear();
+    SaveFolderModal.mockClear();
+    processEngagement.mockClear();
+    processEngagement.mockResolvedValue({ success: true });
     originalIntersectionObserver = window.IntersectionObserver;
   });
 
@@ -135,5 +172,44 @@ describe("CommentModal inline thread", () => {
     await waitFor(() => {
       expect(screen.getByPlaceholderText("Reply to Ada... (2 EP)")).toBeInTheDocument();
     });
+  });
+
+  it("provides share and save actions for comments and replies", async () => {
+    window.IntersectionObserver = undefined;
+    render(
+      <CommentModal
+        content={{ id: "post-1", type: "post" }}
+        currentUser={{ id: "viewer-1" }}
+        isMobile
+        embedded
+        inlineThread
+      />,
+    );
+
+    await screen.findByText("Top-level comment");
+    expect(screen.getByRole("button", { name: "Share comment by Ada" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save comment by Ada" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Share reply by Ben" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save reply by Ben" })).toBeEnabled();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Share reply by Ben" }));
+      await Promise.resolve();
+    });
+    expect(processEngagement).toHaveBeenCalledWith(expect.objectContaining({
+      contentType: "comment",
+      contentId: "reply-1",
+      engagementType: "share",
+    }));
+    expect(ShareModal.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
+      contentType: "post",
+      shareLabel: "reply",
+      recordShare: false,
+      shareUrlOverride: expect.stringContaining("?comment=reply-1"),
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Save reply by Ben" }));
+    expect(SaveFolderModal.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
+      content: expect.objectContaining({ id: "reply-1", type: "comment" }),
+    }));
   });
 });

@@ -28,6 +28,7 @@ jest.mock("../../models/CommentModel", () => ({
 
 jest.mock("../../services/economy/epEconomyService", () => ({
   processEngagement: jest.fn().mockResolvedValue({ success: true }),
+  EP_COSTS: { share: 1, save: 1 },
 }));
 
 jest.mock("../Modals/ShareModal", () => ({

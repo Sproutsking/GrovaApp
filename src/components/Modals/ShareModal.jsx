@@ -63,6 +63,9 @@ const ShareModal = ({
   contentType = "post",
   currentUser,
   onClose,
+  shareUrlOverride,
+  shareLabel,
+  recordShare = true,
 }) => {
   const [topInteractions, setTopInteractions] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
@@ -77,7 +80,7 @@ const ShareModal = ({
   const [toast, setToast] = useState(null);
   const searchTimeout = useRef(null);
 
-  const shareUrl = buildContentShareUrl(contentType, content);
+  const shareUrl = shareUrlOverride || buildContentShareUrl(contentType, content);
 
   // ── Load top 3 recent DM contacts on mount ────────────────────────────────
   useEffect(() => {
@@ -160,13 +163,14 @@ const ShareModal = ({
     try {
       setSending(true);
       const senderName = currentUser.fullName || currentUser.full_name || currentUser.name || currentUser.username || "Someone";
-      const shareLabel = contentType === "reel" ? "a reel"
+      const defaultShareLabel = contentType === "reel" ? "a reel"
         : contentType === "story" ? "a story"
           : contentType === "profile" ? "a profile"
             : "a post";
+      const itemLabel = shareLabel ? `a ${shareLabel}` : defaultShareLabel;
       const shareLink = shareMessage
-        ? `${senderName} shared ${shareLabel}\n${shareUrl}\n\n${shareMessage}`
-        : `${senderName} shared ${shareLabel}\n${shareUrl}`;
+        ? `${senderName} shared ${itemLabel}\n${shareUrl}\n\n${shareMessage}`
+        : `${senderName} shared ${itemLabel}\n${shareUrl}`;
 
       await Promise.all(
         selectedUsers.map(async (user) => {
@@ -212,15 +216,17 @@ const ShareModal = ({
       );
 
       // Record share (non-blocking)
-      try {
-        if (contentType === "post")
-          await postService.sharePost?.(content.id, "direct");
-        else if (contentType === "reel")
-          await reelService.shareReel?.(content.id, "direct");
-        else if (contentType === "story")
-          await storyService.shareStory?.(content.id, "direct");
-      } catch (e) {
-        /* non-blocking */
+      if (recordShare) {
+        try {
+          if (contentType === "post")
+            await postService.sharePost?.(content.id, "direct");
+          else if (contentType === "reel")
+            await reelService.shareReel?.(content.id, "direct");
+          else if (contentType === "story")
+            await storyService.shareStory?.(content.id, "direct");
+        } catch (e) {
+          /* non-blocking */
+        }
       }
 
       setSent(true);
@@ -286,15 +292,17 @@ const ShareModal = ({
     window.open(url, "_blank", "width=600,height=500,noopener,noreferrer");
 
     // Record as external share (non-blocking)
-    try {
-      if (contentType === "post")
-        await postService.sharePost?.(content.id, "external");
-      else if (contentType === "reel")
-        await reelService.shareReel?.(content.id, "external");
-      else if (contentType === "story")
-        await storyService.shareStory?.(content.id, "external");
-    } catch (e) {
-      /* non-blocking */
+    if (recordShare) {
+      try {
+        if (contentType === "post")
+          await postService.sharePost?.(content.id, "external");
+        else if (contentType === "reel")
+          await reelService.shareReel?.(content.id, "external");
+        else if (contentType === "story")
+          await storyService.shareStory?.(content.id, "external");
+      } catch (e) {
+        /* non-blocking */
+      }
     }
   };
 
@@ -347,7 +355,7 @@ const ShareModal = ({
 
         {/* Header */}
         <div className="sm-header">
-          <h3 className="sm-title">Share {contentType === "profile" ? "profile" : contentType}</h3>
+          <h3 className="sm-title">Share {shareLabel || (contentType === "profile" ? "profile" : contentType)}</h3>
           <button className="sm-close" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>

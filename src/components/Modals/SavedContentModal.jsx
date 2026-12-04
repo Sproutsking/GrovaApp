@@ -1,6 +1,6 @@
 // ============================================================================
 // src/components/Modals/SavedContentModal.jsx — canonical supabase-backed modal
-// Shows user's saved posts/reels/stories and opens fullscreen viewers via portals
+// Shows saved content and opens supported fullscreen viewers via portals
 // ============================================================================
 
 import React, { useState, useEffect } from "react";
@@ -55,6 +55,15 @@ const SavedContentModal = ({ currentUser, onClose, isMobile = false }) => {
               }
               if (s.content_type === "story") {
                 const { data } = await supabase.from("stories").select("*, profiles(*)").eq("id", s.content_id).single();
+                return { ...s, _content: data };
+              }
+              if (s.content_type === "comment") {
+                const { data, error } = await supabase
+                  .from("comments")
+                  .select("id, text, deleted_at, deleted_by_name, parent_id")
+                  .eq("id", s.content_id)
+                  .maybeSingle();
+                if (error) throw error;
                 return { ...s, _content: data };
               }
               return s;
@@ -169,15 +178,47 @@ const SavedContentModal = ({ currentUser, onClose, isMobile = false }) => {
             <div style={{ textAlign: "center", paddingTop: 64, color: "#9ca3af" }}>
               <Bookmark size={48} style={{ opacity: 0.25 }} />
               <div style={{ fontWeight: 700, marginTop: 12 }}>Nothing saved yet</div>
-              <div style={{ marginTop: 6 }}>Save posts, reels, and stories to find them here</div>
+              <div style={{ marginTop: 6 }}>Save posts, reels, stories, comments, and replies to find them here</div>
             </div>
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 12 }}>
               {filtered.map(item => {
                 const thumb = getThumb(item);
+                const isComment = item.content_type === "comment";
+                const commentDeleted = isComment && (!item._content || item._content.deleted_at);
+                const deletedTime = item._content?.deleted_at
+                  ? new Date(item._content.deleted_at).toLocaleString()
+                  : null;
                 return (
-                  <div key={item.id} onClick={() => openItem(item)} style={{ position: "relative", borderRadius: 12, overflow: "hidden", cursor: "pointer", background: "rgba(255,255,255,0.02)", height: 0, paddingBottom: "100%" }}>
-                    {thumb ? <img src={thumb} alt="thumb" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : (
+                  <div
+                    key={item.id}
+                    onClick={() => !isComment && openItem(item)}
+                    style={{
+                      position: "relative",
+                      borderRadius: 12,
+                      overflow: "hidden",
+                      cursor: isComment ? "default" : "pointer",
+                      background: "rgba(255,255,255,0.02)",
+                      height: 0,
+                      paddingBottom: "100%",
+                    }}
+                  >
+                    {isComment ? (
+                      <div style={{ position: "absolute", inset: 0, padding: 14, display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, color: "#d1d5db", overflow: "hidden" }}>
+                        <strong style={{ color: "#fff", fontSize: 13 }}>{item._content?.parent_id ? "Saved reply" : "Saved comment"}</strong>
+                        {commentDeleted ? (
+                          <>
+                            <span style={{ fontSize: 13, fontWeight: 700 }}>Content no longer available</span>
+                            <span style={{ fontSize: 11, color: "#9ca3af" }}>Deleted on {deletedTime || "unavailable"}</span>
+                            <span style={{ fontSize: 11, color: "#9ca3af" }}>Deleted by {item._content?.deleted_by_name || "unavailable"}</span>
+                          </>
+                        ) : (
+                          <span style={{ fontSize: 12, lineHeight: 1.5, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical" }}>{item._content.text}</span>
+                        )}
+                      </div>
+                    ) : thumb ? (
+                      <img src={thumb} alt="thumb" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                    ) : (
                       <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#9ca3af" }}>{item.content_type === "reel" ? <Film /> : item.content_type === "story" ? <BookOpen /> : <Image />}</div>
                     )}
                     <button onClick={(e) => { e.stopPropagation(); removeFromSaved(item.id); }} style={{ position: "absolute", top: 8, right: 8, width: 32, height: 32, borderRadius: 8, background: "rgba(0,0,0,0.5)", border: "none", color: "#fff" }}><Trash2 size={14} /></button>
