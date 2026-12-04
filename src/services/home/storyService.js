@@ -54,7 +54,11 @@ class StoryService {
         cover_image_id:       storyData.coverImageId || null,
         cover_image_metadata: storyData.coverImageMetadata || {},
         category:             storyData.category || "Folklore",
-        unlock_cost:          storyData.unlockCost || 0,
+        story_format:         storyData.storyFormat || "article",
+        journey_type:         storyData.storyFormat === "journey" ? storyData.journeyType || "journey" : null,
+        journey_first_moment_type: storyData.storyFormat === "journey" ? storyData.journeyFirstMomentType || "happened" : "happened",
+        is_journey_live:      storyData.storyFormat === "journey" ? storyData.isJourneyLive ?? true : false,
+        unlock_cost:          storyData.storyFormat === "journey" ? 0 : storyData.unlockCost || 0,
         max_accesses:         storyData.maxAccesses === -1 ? 999999 : storyData.maxAccesses || 1000,
       };
 
@@ -85,8 +89,10 @@ class StoryService {
         .select(`
           id, user_id, title, preview, cover_image_id, cover_image_metadata,
           category, unlock_cost, max_accesses, current_accesses,
+          story_format, journey_type, is_journey_live,
           likes, comments_count, views, created_at,
-          profiles!inner(id, full_name, username, avatar_id, verified, is_pro)
+          profiles!inner(id, full_name, username, avatar_id, verified, is_pro),
+          story_moments(id, user_id, moment_type, happened_at, title, body, created_at)
         `)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
@@ -114,7 +120,7 @@ class StoryService {
 
       const { data, error } = await supabase
         .from("stories")
-        .select(`*, profiles!inner(id, full_name, username, avatar_id, verified, is_pro)`)
+        .select(`*, profiles!inner(id, full_name, username, avatar_id, verified, is_pro), story_moments(id, user_id, moment_type, happened_at, title, body, created_at)`)
         .eq("id", storyId)
         .is("deleted_at", null)
         .single();
@@ -124,6 +130,56 @@ class StoryService {
       return data;
     } catch (error) {
       throw handleError(error, "Failed to fetch story");
+    }
+  }
+
+  async addJourneyMoment(storyId, moment) {
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw new Error("You must be signed in to update a journey");
+      if (!storyId || !moment?.body?.trim()) throw new Error("A journey update cannot be empty");
+
+      const { data, error } = await supabase
+        .from("story_moments")
+        .insert({
+          story_id: storyId,
+          user_id: user.id,
+          moment_type: moment.momentType || "did",
+          happened_at: moment.happenedAt || "Just now",
+          title: moment.title?.trim() || null,
+          body: moment.body.trim(),
+        })
+        .select("id, user_id, moment_type, happened_at, title, body, created_at")
+        .single();
+
+      if (error) throw error;
+
+      cacheService.invalidate(`story:${storyId}`);
+      cacheService.invalidatePattern("stories");
+      return data;
+    } catch (error) {
+      throw handleError(error, "Failed to add a journey update");
+    }
+  }
+
+  async setJourneyLive(storyId, isLive) {
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) throw new Error("You must be signed in to update a journey");
+      const { data, error } = await supabase
+        .from("stories")
+        .update({ is_journey_live: Boolean(isLive) })
+        .eq("id", storyId)
+        .eq("user_id", user.id)
+        .eq("story_format", "journey")
+        .select("id, is_journey_live")
+        .single();
+      if (error) throw error;
+      cacheService.invalidate(`story:${storyId}`);
+      cacheService.invalidatePattern("stories");
+      return data;
+    } catch (error) {
+      throw handleError(error, "Failed to update journey status");
     }
   }
 

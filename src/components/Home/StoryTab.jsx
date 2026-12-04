@@ -4,8 +4,9 @@
 
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle } from "react";
 import ReactDOM from "react-dom";
-import { ArrowUp, BookOpen } from "lucide-react";
+import { ArrowUp, BookOpen, Radio, Sparkles } from "lucide-react";
 import StoryCard from "../Shared/StoryCard";
+import JourneyStoryCard from "../Shared/JourneyStoryCard";
 import SectionHeader from "../Shared/SectionHeader";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 
@@ -86,6 +87,7 @@ const StoryTab = React.forwardRef(function StoryTab(
 ) {
   const [localStories,  setLocalStories]  = useState(initialStories);
   const [pendingCount,  setPendingCount]  = useState(0);
+  const [storyModel, setStoryModel] = useState("all");
   const pendingRef = useRef([]);
 
   // Keep in sync with parent
@@ -156,6 +158,10 @@ const StoryTab = React.forwardRef(function StoryTab(
     else window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
+  const visibleStories = [...localStories]
+    .filter((story) => storyModel === "all" || (story.story_format || "article") === storyModel)
+    .sort((a, b) => Number(b.story_format === "journey" && b.is_journey_live) - Number(a.story_format === "journey" && a.is_journey_live));
+
   return (
     <>
       {/* Banner — portal, only shown when stories tab is the active tab */}
@@ -183,21 +189,47 @@ const StoryTab = React.forwardRef(function StoryTab(
           <SectionHeader
             icon={BookOpen}
             title="Stories"
-            subtitle="Read what creators are sharing today"
+            subtitle="One complete read, or a journey you can follow as it unfolds."
           />
-          {localStories.map((story) => (
-            <StoryCard
-              key={story.id}
-              story={story}
-              currentUser={currentUser}
-              onAuthorClick={onAuthorClick}
-              onUnlock={onUnlock}
-              onOpenFull={onOpenFull}
-              onActionMenu={onActionMenu}
-            />
-          ))}
+          <div className="story-model-switch" role="tablist" aria-label="Filter story formats">
+            {[["all", "All stories"], ["article", "Standalone"], ["journey", "Journeys"]].map(([value, label]) => (
+              <button key={value} role="tab" aria-selected={storyModel === value} className={storyModel === value ? "active" : ""} onClick={() => setStoryModel(value)}>
+                {value === "journey" ? <Radio size={13} /> : value === "article" ? <BookOpen size={13} /> : <Sparkles size={13} />}
+                {label}
+              </button>
+            ))}
+          </div>
+          {visibleStories.length ? visibleStories.map((story, index) => (
+            story.story_format === "journey" ? (
+              <JourneyStoryCard
+                key={story.id}
+                story={story}
+                currentUser={currentUser}
+                onAuthorClick={onAuthorClick}
+                onOpenFull={onOpenFull}
+                featured={index === 0}
+              />
+            ) : (
+              <StoryCard
+                key={story.id}
+                story={story}
+                currentUser={currentUser}
+                onAuthorClick={onAuthorClick}
+                onUnlock={onUnlock}
+                onOpenFull={onOpenFull}
+                onActionMenu={onActionMenu}
+                featured={index === 0}
+              />
+            )
+          )) : <div className="story-model-empty">No {storyModel === "journey" ? "journeys" : "standalone stories"} yet. Try another view or share the first one.</div>}
         </div>
       )}
+      <style>{`
+        .story-model-switch{display:flex;gap:7px;overflow-x:auto;padding:0 0 14px;scrollbar-width:none}
+        .story-model-switch button{display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 12px;border:1px solid #2a2e29;border-radius:999px;background:#070907;color:#939b91;font-size:11px;font-weight:700;white-space:nowrap}
+        .story-model-switch button.active{border-color:rgba(185,245,79,.45);background:rgba(185,245,79,.09);color:#d8f6af}
+        .story-model-empty{padding:42px 18px;border:1px dashed #30362e;border-radius:18px;color:#8f988c;text-align:center;font-size:13px}
+      `}</style>
     </>
   );
 });

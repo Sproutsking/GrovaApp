@@ -59,6 +59,7 @@ import CommentModal        from "../Modals/CommentModal";
 import TransactionPinModal from "../Modals/TransactionPinModal";
 import TwoFAModal          from "../Modals/TwoFAModal";
 import FullContentView     from "./FullContentView";
+import JourneyStoryReader from "./JourneyStoryReader";
 import SaveFolderModal     from "../Modals/SaveFolderModal";
 import EditPostModal       from "../Modals/EditPostModal";
 import FullScreenPost      from "./FullScreenPost";
@@ -1320,14 +1321,27 @@ const HomeView = ({
           context="sensitive" />
       )}
       {readingStory && (
-        <FullContentView
-          story={readingStory}
-          currentUser={resolvedUser}
-          onClose={() => setReadingStory(null)}
-          onAuthorClick={handleAuthorClick}
-          onHashtagClick={(tag) => applyFilter({ type: "tag", value: tag })}
-          onMentionClick={(mention) => console.log("Mention clicked", mention)}
-        />
+        readingStory.story_format === "journey" ? (
+          <JourneyStoryReader
+            story={readingStory}
+            currentUser={resolvedUser}
+            onClose={() => setReadingStory(null)}
+            onAuthorClick={handleAuthorClick}
+            onStoryUpdate={(updatedStory) => {
+              setReadingStory(updatedStory);
+              setStories((previous) => previous.map((story) => story.id === updatedStory.id ? updatedStory : story));
+            }}
+          />
+        ) : (
+          <FullContentView
+            story={readingStory}
+            currentUser={resolvedUser}
+            onClose={() => setReadingStory(null)}
+            onAuthorClick={handleAuthorClick}
+            onHashtagClick={(tag) => applyFilter({ type: "tag", value: tag })}
+            onMentionClick={(mention) => console.log("Mention clicked", mention)}
+          />
+        )
       )}
       {modals.saveFolder && (
         <SaveFolderModal folders={savedFolders} onSave={handleSave} onClose={() => dispatchModal({ type:"CLOSE_SAVE" })} />

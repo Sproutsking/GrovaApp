@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import FullContentView from './FullContentView';
 
@@ -13,6 +13,7 @@ describe('FullContentView', () => {
       id: 'story-1',
       user_id: 'user-1',
       title: 'A story title',
+      preview: 'A considered opening that invites readers into the complete story.',
       full_content: 'This is the full story body.',
       category: 'General',
       created_at: '2026-08-21T00:00:00.000Z',
@@ -31,17 +32,22 @@ describe('FullContentView', () => {
       unlock_cost: 0,
     };
 
+    const onClose = jest.fn();
     render(
       <FullContentView
         story={story}
-        onClose={jest.fn()}
+        onClose={onClose}
         currentUser={null}
       />,
       { container: parent }
     );
 
-    expect(parent.querySelector('.fullscreen-overlay')).toBeNull();
-    expect(document.body.querySelector('.fullscreen-overlay')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: story.title });
+    expect(parent).not.toContainElement(dialog);
+    expect(screen.getByText('A XEEVIA STORY')).toBeInTheDocument();
+    expect(screen.getByText(story.preview)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
 
     document.body.removeChild(parent);
   });

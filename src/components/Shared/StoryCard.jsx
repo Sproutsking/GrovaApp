@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { Lock, MoreVertical, Sparkles, Eye } from "lucide-react";
+import { BookOpen, Clock, Eye, Lock, MoreVertical, Sparkles } from "lucide-react";
 import ProfilePreview from "../Shared/ProfilePreview";
 import ReactionPanel from "../Shared/ReactionPanel";
 import CommentModal from "../Modals/CommentModal";
 import ShareModal from "../Modals/ShareModal";
 import ParsedText from "../Shared/ParsedText";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import JourneyStoryCard from "./JourneyStoryCard";
 
-const StoryCard = ({
+const ArticleStoryCard = ({
   story,
   currentUser,
   onAuthorClick,
@@ -16,12 +17,14 @@ const StoryCard = ({
   onOpenFull,
   onHashtagClick,
   onMentionClick,
+  featured = false,
 }) => {
   const [showComments, setShowComments] = useState(false);
   const [showShare, setShowShare] = useState(false);
 
   const isOwnStory = story.user_id === currentUser?.id;
-  const isLocked = story.unlock_cost > 0 && !story.unlocked;
+  const isLocked = story.unlock_cost > 0 && !story.unlocked && !isOwnStory;
+  const readingMinutes = Math.max(1, Math.ceil((story.full_content || story.preview || "").split(/\s+/).length / 200));
 
   const profile = {
     userId: story.user_id,
@@ -54,7 +57,7 @@ const StoryCard = ({
 
   return (
     <>
-      <div className="story-card">
+      <article className={`story-card${featured ? " featured" : ""}`}>
         <div className="story-header">
           <ProfilePreview
             profile={profile}
@@ -73,18 +76,14 @@ const StoryCard = ({
           </div>
         </div>
 
-        {coverImageUrl && (
-          <div className="story-cover" onClick={handleUnlockOrRead}>
-            <img src={coverImageUrl} alt={story.title} className="cover-img" />
+        <div className="story-cover" onClick={handleUnlockOrRead} role="button" tabIndex={0} onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleUnlockOrRead(); }
+        }}>
+            {coverImageUrl ? <img src={coverImageUrl} alt="" className="cover-img" /> : <div className="story-cover-art"><BookOpen size={34} /></div>}
             <div className="cover-gradient" />
-            {isLocked && (
-              <div className="lock-badge">
-                <Lock size={14} />
-                <span>Premium</span>
-              </div>
-            )}
-          </div>
-        )}
+            {featured && <strong className="story-cover-title">{story.title}</strong>}
+            {isLocked && <div className="lock-badge"><Lock size={14} /><span>Premium</span></div>}
+        </div>
 
         <div className="story-body">
           <h2 className="story-title" onClick={handleUnlockOrRead}>
@@ -118,6 +117,11 @@ const StoryCard = ({
               )}
             </button>
           </div>
+          <div className="story-card-meta">
+            <span><Eye size={13} />{(story.views || 0).toLocaleString()} reads</span>
+            <span><Clock size={13} />{readingMinutes} min read</span>
+            {story.created_at && <time dateTime={story.created_at}>{new Date(story.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>}
+          </div>
         </div>
 
         <div className="story-footer">
@@ -129,7 +133,7 @@ const StoryCard = ({
             layout="horizontal"
           />
         </div>
-      </div>
+      </article>
 
       {showComments && (
         <CommentModal
@@ -321,13 +325,56 @@ const StoryCard = ({
         .menu-btn:hover {
           background: rgba(255,255,255,0.12);
         }
+        .story-card {
+          display: grid;
+          grid-template-columns: minmax(190px, 30%) minmax(0, 1fr);
+          grid-template-rows: auto 1fr auto;
+          border: 1px solid #292e28;
+          border-radius: 20px;
+          background: linear-gradient(180deg,#0b0e0b,#050605);
+          box-shadow: 0 16px 42px rgba(0,0,0,.2);
+          margin-bottom: 14px;
+        }
+        .story-card:hover { border-color: rgba(185,245,79,.36); }
+        .story-card .story-header { grid-column: 1 / -1; padding: 12px 16px; }
+        .story-card .category-tag { padding: 6px 9px; border: 1px solid rgba(185,245,79,.24); background: rgba(185,245,79,.07); color: #d7f2b4; font-size: 10px; }
+        .story-card .story-cover { grid-column: 1; grid-row: 2; height: auto; min-height: 225px; }
+        .story-card .story-body { grid-column: 2; grid-row: 2; justify-content: center; padding: 16px 18px 12px; }
+        .story-card .story-title { font-family: Georgia,'Times New Roman',serif; color: #f0f3ed; font-size: 23px; line-height: 1.18; letter-spacing: -.025em; }
+        .story-card .story-title:hover { color: #d7f2b4; }
+        .story-card .story-preview { color: #aab1a7; font-size: 13px; line-height: 1.6; max-height: 4.8em; }
+        .story-card .preview-fade { display: none; }
+        .story-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; color: #8d958a; font-size: 10px; }
+        .story-card-meta span { display: inline-flex; align-items: center; gap: 5px; }
+        .story-card-meta svg { color: #b9f54f; }
+        .story-card-meta time { margin-left: auto; }
+        .story-cover-art { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(185,245,79,.68); background: radial-gradient(ellipse at 70% 20%,rgba(185,245,79,.26),transparent 40%),linear-gradient(145deg,#283322,#080a08 72%); }
+        .story-cover-title { position: absolute; left: 18px; right: 18px; bottom: 17px; z-index: 1; color: #fff; font-family: Georgia,'Times New Roman',serif; font-size: clamp(24px,3vw,34px); line-height: 1.1; text-shadow: 0 2px 18px #000; }
+        .story-card.featured { display: block; }
+        .story-card.featured .story-header { position: absolute; z-index: 2; top: 0; left: 0; right: 0; background: linear-gradient(180deg,rgba(0,0,0,.55),transparent); }
+        .story-card.featured .story-cover { height: auto; min-height: 0; aspect-ratio: 16 / 8; }
+        .story-card.featured .story-cover-title { bottom: 20px; left: 24px; right: 24px; }
+        .story-card.featured .story-body { padding: 16px 22px 14px; }
+        .story-card.featured .story-title { display: none; }
+        .story-card .story-footer { grid-column: 1 / -1; padding: 8px 16px; border-top: 1px solid #232821; }
+        .story-card .story-footer .rp-panel { gap: 2px; }
+        .story-card .story-footer .rp-btn,.story-card .story-footer .rp-stat { padding: 6px 9px; border-radius: 10px; }
         @media (max-width: 640px) {
           .story-card {
+            display: block;
             border-radius: 0;
             margin-bottom: 1px;
             border-left: none;
             border-right: none;
           }
+          .story-card .story-header { padding: 12px 14px; }
+          .story-card .story-cover { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
+          .story-card.featured .story-cover { aspect-ratio: 4 / 3; }
+          .story-card .story-body,.story-card.featured .story-body { padding: 12px 14px; }
+          .story-card .story-title { font-size: 21px; }
+          .story-cover-title { left: 14px; right: 14px; bottom: 14px; font-size: 26px; }
+          .story-card.featured .story-cover-title { left: 15px; right: 15px; bottom: 15px; }
+          .story-card .story-footer { padding: 7px 10px; }
           .story-header {
             padding: 16px 16px 10px;
           }
@@ -357,5 +404,9 @@ const StoryCard = ({
     </>
   );
 };
+
+const StoryCard = (props) => props.story?.story_format === "journey"
+  ? <JourneyStoryCard {...props} />
+  : <ArticleStoryCard {...props} />;
 
 export default StoryCard;

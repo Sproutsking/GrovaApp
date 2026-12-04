@@ -2,7 +2,7 @@
 // src/components/Home/FullContentView.jsx — FIXED: Share/Comment via portal
 // ============================================================================
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import {
   ArrowLeft, X, Heart, MessageCircle, Eye, Clock, BookOpen,
@@ -25,6 +25,7 @@ const FullContentView = ({
   const [showComments,    setShowComments]    = useState(false);
   const [showShare,       setShowShare]       = useState(false);
   const [scrollProgress,  setScrollProgress]  = useState(0);
+  const contentRef = useRef(null);
 
   const profile = {
     userId:   story.user_id,
@@ -50,16 +51,27 @@ const FullContentView = ({
     const handleScroll = (e) => {
       const el = e.target;
       const scrollHeight = el.scrollHeight - el.clientHeight;
-      setScrollProgress(Math.min((el.scrollTop / scrollHeight) * 100, 100));
+      setScrollProgress(scrollHeight > 0 ? Math.min((el.scrollTop / scrollHeight) * 100, 100) : 0);
     };
-    const el = document.querySelector(".fullscreen-content");
-    if (el) { el.addEventListener("scroll", handleScroll); return () => el.removeEventListener("scroll", handleScroll); }
+    const el = contentRef.current;
+    if (el) { el.addEventListener("scroll", handleScroll, { passive: true }); return () => el.removeEventListener("scroll", handleScroll); }
   }, []);
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = "auto"; };
-  }, []);
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (showComments) setShowComments(false);
+      else if (showShare) setShowShare(false);
+      else onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose, showComments, showShare]);
 
   const storyWithType = { ...story, type: "story" };
 
@@ -67,7 +79,7 @@ const FullContentView = ({
 
   const content = (
     <>
-      <div className="fullscreen-overlay" onClick={onClose}>
+      <div className="fullscreen-overlay" role="dialog" aria-modal="true" aria-label={story.title} onClick={onClose}>
         <div className="fullscreen-container" onClick={(e) => e.stopPropagation()}>
 
           {/* Scroll Progress Bar */}
@@ -86,13 +98,12 @@ const FullContentView = ({
           </div>
 
           {/* Content */}
-          <div className="fullscreen-content">
-            {coverImageUrl && (
-              <div className="story-full-hero">
-                <img src={coverImageUrl} alt={story.title} className="story-full-hero-img" />
-                <div className="story-full-hero-gradient" />
-              </div>
-            )}
+          <div className="fullscreen-content" ref={contentRef}>
+            <div className="story-full-hero">
+              {coverImageUrl && <img src={coverImageUrl} alt="" className="story-full-hero-img" />}
+              <div className="story-full-hero-gradient" />
+              <span className="story-full-hero-label"><BookOpen size={13} /> A XEEVIA STORY</span>
+            </div>
 
             <div className="story-article-container">
               <div className="story-full-category">
@@ -101,6 +112,7 @@ const FullContentView = ({
               </div>
 
               <h1 className="story-full-title">{story.title}</h1>
+              {story.preview && <p className="story-full-deck">{story.preview}</p>}
 
               <div className="story-full-author">
                 <ProfilePreview profile={profile} onClick={onAuthorClick} size="large" />
@@ -248,6 +260,59 @@ const FullContentView = ({
           .story-stats-section { grid-template-columns:1fr; gap:12px; }
           .stat-box { padding:16px; }
           .stat-value { font-size:calc((18px) + 1px); }
+        }
+        .fullscreen-overlay { background:rgba(0,0,0,.84); padding:24px; }
+        .fullscreen-container {
+          width:min(1120px,96vw); height:min(920px,94vh); max-width:none;
+          border:1px solid #2a3029; border-radius:22px; background:#080a08;
+          box-shadow:0 40px 110px rgba(0,0,0,.72),0 0 70px -50px rgba(185,245,79,.45);
+        }
+        .fullscreen-header { background:rgba(8,10,8,.95); border-bottom-color:#252a24; }
+        .header-center { color:#b9f54f; }
+        .header-btn { width:38px; height:38px; border-color:#30362e; background:#101310; }
+        .header-title { font-family:Georgia,'Times New Roman',serif; font-size:17px; }
+        .scroll-progress-bar { height:2px; background:#252a24; }
+        .scroll-progress-fill { background:linear-gradient(90deg,#84cc16,#d9f99d); }
+        .fullscreen-content { scrollbar-color:#48543e transparent; }
+        .fullscreen-content::-webkit-scrollbar { width:5px; }
+        .fullscreen-content::-webkit-scrollbar-thumb { background:#48543e; border-radius:8px; }
+        .story-full-hero { position:relative; height:clamp(210px,34vh,330px); background:radial-gradient(ellipse at 68% 18%,rgba(185,245,79,.2),transparent 40%),linear-gradient(145deg,#202a1d,#070907 72%); }
+        .story-full-hero-img { position:absolute; inset:0; }
+        .story-full-hero-gradient { height:78%; background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.2) 28%,#080a08 100%); }
+        .story-full-hero-label { position:absolute; top:18px; left:22px; display:inline-flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(0,0,0,.36); color:#ecf3e7; font-size:9px; font-weight:800; letter-spacing:.12em; backdrop-filter:blur(10px); }
+        .story-full-hero-label svg { color:#b9f54f; }
+        .story-article-container { max-width:790px; padding:16px 34px 52px; }
+        .story-full-category { margin-bottom:13px; }
+        .category-pill { padding:6px 10px; border-color:rgba(185,245,79,.32); border-radius:999px; background:rgba(185,245,79,.08); color:#d7f2b4; font-size:10px; letter-spacing:.07em; }
+        .reading-time { color:#9aa296; font-size:11px; }
+        .story-full-title { margin:0 0 12px; font-family:Georgia,'Times New Roman',serif; font-size:clamp(34px,5vw,54px); line-height:1.04; letter-spacing:-.04em; background:linear-gradient(135deg,#fff,#c9d1c5); -webkit-background-clip:text; }
+        .story-full-deck { margin:0 0 19px; color:#b5beb0; font-family:Georgia,'Times New Roman',serif; font-size:19px; line-height:1.55; }
+        .story-full-author { gap:12px; margin-bottom:20px; }
+        .publish-date { color:#859080; font-size:11px; }
+        .content-divider { margin:22px 0; background:linear-gradient(90deg,transparent,#343c31,transparent); }
+        .story-full-body { margin-bottom:28px; color:#d7ddd2; font-family:Georgia,'Times New Roman',serif; font-size:18px; line-height:1.9; letter-spacing:.003em; }
+        .story-full-body p { margin-bottom:1.45em; }
+        .story-stats-section { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:20px; }
+        .stat-box { gap:10px; padding:13px; border-color:#293027; border-radius:13px; background:linear-gradient(145deg,#0d100d,#070907); }
+        .stat-box:hover { transform:none; border-color:rgba(185,245,79,.3); background:#0e110e; }
+        .stat-box svg { width:17px; color:#b9f54f; }
+        .stat-value { font-size:16px; }
+        .stat-label { font-size:9px; letter-spacing:.08em; }
+        .story-full-reactions { padding:13px 0 0; border-top-color:#252a24; }
+        @media(max-width:768px) {
+          .fullscreen-overlay { padding:0; }
+          .fullscreen-container { width:100%; height:100dvh; border:0; border-radius:0; }
+          .fullscreen-header { padding:calc(10px + env(safe-area-inset-top)) 14px 10px; }
+          .story-full-hero { height:clamp(180px,30vh,270px); }
+          .story-full-hero-label { top:13px; left:14px; }
+          .story-article-container { padding:14px 18px calc(38px + env(safe-area-inset-bottom)); }
+          .story-full-title { font-size:34px; margin-bottom:10px; }
+          .story-full-deck { font-size:17px; }
+          .story-full-body { font-size:17px; line-height:1.8; }
+          .story-stats-section { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+          .stat-box { flex-direction:column; align-items:flex-start; gap:5px; padding:10px; }
+          .stat-value { font-size:14px; }
+          .stat-label { font-size:8px; }
         }
       `}</style>
     </>
