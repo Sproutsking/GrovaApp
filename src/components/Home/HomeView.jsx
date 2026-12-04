@@ -441,7 +441,7 @@ const HomeView = ({
   const savedFolders = ["Favorites", "Inspiration", "Later"];
   const resolvedUser = currentUser || currentUserProp;
 
-  const stableNews = useMemo(() => newsPosts, [newsPosts.length, newsPosts[0]?.id]); // eslint-disable-line
+  const stableNews = useMemo(() => newsPosts, [newsPosts]);
 
   useEffect(() => {
     mountedRef.current = true;

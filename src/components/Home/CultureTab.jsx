@@ -261,7 +261,7 @@ const CultureTab = React.forwardRef(({
   return (
     <section className={`culture-experience${isActive ? " is-active" : ""}`}>
       <header className="culture-experience-head">
-        <div className="culture-title"><span><Compass size={19} /></span><div><h2>Culture</h2><p>Stories, traditions and the people carrying them forward.</p></div></div>
+        <div className="culture-title"><span><Compass size={18} /></span><h2>Culture</h2></div>
         <div className="culture-picker">
           <button className="culture-picker-button" onClick={() => setCategoryMenuOpen((open) => !open)} aria-expanded={categoryMenuOpen}>
             <span>{selected?.emoji}</span>{selected?.name}<ChevronDown size={15} />
@@ -309,10 +309,10 @@ const CultureTab = React.forwardRef(({
         )}
       </div>
       <style>{`
-        .culture-experience{--culture-accent:#b9f54f;color:#f2f4ef;padding:4px 0 18px}
-        .culture-experience-head{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 16px}
-        .culture-title{display:flex;align-items:center;gap:11px;min-width:0}.culture-title>span{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(185,245,79,.35);border-radius:13px;background:rgba(185,245,79,.08);color:var(--culture-accent)}
-        .culture-title h2{font-size:19px;line-height:1.2;font-weight:800;letter-spacing:-.02em}.culture-title p{margin:4px 0 0;color:#8e978b;font-size:12px}
+        .culture-experience{--culture-accent:#b9f54f;color:#f2f4ef;padding:0 0 12px}
+        .culture-experience-head{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:3px 0 7px}
+        .culture-title{display:flex;align-items:center;gap:9px;min-width:0}.culture-title>span{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(185,245,79,.35);border-radius:11px;background:rgba(185,245,79,.08);color:var(--culture-accent)}
+        .culture-title h2{font-size:17px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
         .culture-picker{position:relative}.culture-picker-button{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #2b302a;border-radius:12px;background:#090b09;color:#e5e9e2;font-weight:700;font-size:12px;white-space:nowrap}
         .culture-picker-button>span{color:var(--culture-accent)}.culture-picker-button svg{color:#8e978b}
         .culture-picker-menu{position:absolute;right:0;top:calc(100% + 8px);width:min(270px,calc(100vw - 32px));max-height:55vh;overflow:auto;padding:6px;border:1px solid #343a32;border-radius:16px;background:rgba(9,11,9,.98);box-shadow:0 24px 60px rgba(0,0,0,.7);backdrop-filter:blur(18px)}
@@ -325,7 +325,7 @@ const CultureTab = React.forwardRef(({
         .culture-navigator{position:absolute;top:50%;right:max(12px,calc((100% - 820px)/2));transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(4,5,4,.72);backdrop-filter:blur(12px);z-index:3}
         .culture-navigator button{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;color:#e8ede3}.culture-navigator button:hover:not(:disabled){background:rgba(185,245,79,.12);color:var(--culture-accent)}.culture-navigator button:disabled{opacity:.3;cursor:default}
         .culture-navigator span{font-family:ui-monospace,monospace;font-size:10px;color:#cbd2c8}.culture-navigator i{margin:0 3px;color:#646b63}
-        @media(max-width:699px){.culture-experience{padding:0 0 8px}.culture-experience-head{padding:10px 14px 12px}.culture-title p{max-width:210px;font-size:11px}.culture-picker-button{max-width:132px;padding:0 9px;font-size:11px}.culture-picker-button{overflow:hidden}.culture-layout{min-height:0}.culture-scroll{height:calc(100dvh - 142px - env(safe-area-inset-bottom));min-height:420px;gap:0}.culture-loading,.culture-empty{border-radius:0;border-left:0;border-right:0}.culture-navigator{display:none}}
+        @media(max-width:699px){.culture-experience{padding:0 0 6px}.culture-experience-head{padding:3px 14px 7px}.culture-picker-button{max-width:132px;padding:0 9px;font-size:11px}.culture-picker-button{overflow:hidden}.culture-layout{min-height:0}.culture-scroll{height:calc(100dvh - 142px - env(safe-area-inset-bottom));min-height:420px;gap:0}.culture-loading,.culture-empty{border-radius:0;border-left:0;border-right:0}.culture-navigator{display:none}}
       `}</style>
     </section>
   );

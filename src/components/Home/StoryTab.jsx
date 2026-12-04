@@ -7,7 +7,6 @@ import ReactDOM from "react-dom";
 import { ArrowUp, BookOpen, Radio, Sparkles } from "lucide-react";
 import StoryCard from "../Shared/StoryCard";
 import JourneyStoryCard from "../Shared/JourneyStoryCard";
-import SectionHeader from "../Shared/SectionHeader";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 
 // ── Shared helper: measure the tallest fixed/sticky element ──────────────────
@@ -186,11 +185,6 @@ const StoryTab = React.forwardRef(function StoryTab(
         </div>
       ) : (
         <div className="story-tab-feed">
-          <SectionHeader
-            icon={BookOpen}
-            title="Stories"
-            subtitle="One complete read, or a journey you can follow as it unfolds."
-          />
           <div className="story-model-switch" role="tablist" aria-label="Filter story formats">
             {[["all", "All stories"], ["article", "Standalone"], ["journey", "Journeys"]].map(([value, label]) => (
               <button key={value} role="tab" aria-selected={storyModel === value} className={storyModel === value ? "active" : ""} onClick={() => setStoryModel(value)}>

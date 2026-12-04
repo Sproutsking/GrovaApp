@@ -6,8 +6,8 @@
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle, useMemo } from "react";
 import ReactDOM from "react-dom";
 import { Globe, Bitcoin, MapPin, Newspaper, ArrowUp, RefreshCw, Zap } from "lucide-react";
-import SectionHeader from "../Shared/SectionHeader";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import newsService from "../../services/news/newsService";
 import { supabase } from "../../services/config/supabase";
 import {
   getNewsEngine, TIER, getTier, detectLiveStatus,
@@ -205,7 +205,45 @@ const NewsTab = React.forwardRef(function NewsTab(
       timer=setTimeout(()=>setInitialDone(true),5000);
     }
     return()=>{cancelled=true;clearTimeout(timer);engine.stop();};
-  },[isActive]);
+  },[isActive, prefetchedSync]);
+  useEffect(() => {
+    const incoming = filterByAge(
+      initialNews
+        .filter((article) => !sourceCategory || article.category === sourceCategory)
+        .map((article) => ({
+          ...article,
+          liveStatus: detectLiveStatus(article.title || "", article.published_at || ""),
+          tier: getTier(article.published_at),
+        })),
+    );
+    if (!incoming.length) return;
+    setArticles((previous) => mergeArticles(previous, incoming));
+    setInitialDone(true);
+    setFetching(false);
+  }, [initialNews, sourceCategory]);
+  useEffect(() => {
+    if (!isActive || articles.length || initialNews.length) return undefined;
+    let cancelled = false;
+    setFetching(true);
+    newsService.getNewsPosts({ limit: 30, category: sourceCategory, offset: 0 }).then((data) => {
+      if (cancelled) return;
+      const incoming = filterByAge(data.map((article) => ({
+        ...article,
+        liveStatus: detectLiveStatus(article.title || "", article.published_at || ""),
+        tier: getTier(article.published_at),
+      })));
+      if (incoming.length) {
+        const engine = getNewsEngine();
+        engine.seedSeen(incoming, []);
+        engine.seedInFeed(incoming);
+        setArticles((previous) => mergeArticles(previous, incoming));
+      }
+      setInitialDone(true);
+    }).finally(() => {
+      if (!cancelled) setFetching(false);
+    });
+    return () => { cancelled = true; };
+  }, [isActive, articles.length, initialNews.length, sourceCategory]);
   useEffect(() => {
     if (!articles?.length) return;
     articles.slice(0, 12).forEach((item) => {
@@ -240,7 +278,7 @@ const NewsTab = React.forwardRef(function NewsTab(
     const{promise,cancel}=makeDbQuery(activeFilter, sourceCategory);cancelDbRef.current=cancel;
     promise.then(data=>{setFetching(false);if(data.length)setArticles(data);});
     return()=>cancel();
-  },[activeFilter]);
+  },[activeFilter, sourceCategory]);
 
   const flushPending=useCallback(()=>{
     if(!pendingRef.current.length)return;

@@ -367,7 +367,7 @@ const ArticleStoryCard = ({
             border-left: none;
             border-right: none;
           }
-          .story-card .story-header { padding: 12px 14px; }
+          .story-card .story-header { padding: 12px 0; }
           .story-card .story-cover { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
           .story-card.featured .story-cover { aspect-ratio: 4 / 3; }
           .story-card .story-body,.story-card.featured .story-body { padding: 12px 0; }
