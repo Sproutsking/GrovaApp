@@ -223,12 +223,29 @@ const CultureTab = React.forwardRef(({
   const [activeId, setActiveId] = useState(null);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const scrollRef = useRef(null);
+  const pickerRef = useRef(null);
   const requestId = useRef(0);
   const selected = CULTURE_CATEGORIES.find((category) => category.id === selectedCategory);
 
   useEffect(() => {
     onItemsChange?.(content);
   }, [content, onItemsChange]);
+
+  useEffect(() => {
+    if (!categoryMenuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (!pickerRef.current?.contains(event.target)) setCategoryMenuOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setCategoryMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [categoryMenuOpen]);
 
   const loadCultureContent = useCallback(async (category, nextOffset = 0) => {
     const request = ++requestId.current;
@@ -293,7 +310,7 @@ const CultureTab = React.forwardRef(({
     <section className={`culture-experience${isActive ? " is-active" : ""}`}>
       <header className="culture-experience-head">
         <div className="culture-title"><span><Compass size={18} /></span><h2>Culture</h2></div>
-        <div className="culture-picker">
+        <div className="culture-picker" ref={pickerRef}>
           <button className="culture-picker-button" onClick={() => setCategoryMenuOpen((open) => !open)} aria-expanded={categoryMenuOpen}>
             <span>{selected?.emoji}</span>{selected?.name}<ChevronDown size={15} />
           </button>
@@ -353,8 +370,8 @@ const CultureTab = React.forwardRef(({
         .culture-title h2{font-size:17px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
         .culture-picker{position:relative}.culture-picker-button{height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #2b302a;border-radius:12px;background:#090b09;color:#e5e9e2;font-weight:700;font-size:12px;white-space:nowrap}
         .culture-picker-button>span{color:var(--culture-accent)}.culture-picker-button svg{color:#8e978b}
-        .culture-picker-menu{position:absolute;right:0;top:calc(100% + 8px);width:min(270px,calc(100vw - 32px));max-height:55vh;overflow:auto;padding:6px;border:1px solid #343a32;border-radius:16px;background:rgba(9,11,9,.98);box-shadow:0 24px 60px rgba(0,0,0,.7);backdrop-filter:blur(18px)}
-        .culture-picker-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 11px;border-radius:10px;color:#aab1a7;text-align:left;font-size:12px}.culture-picker-menu button:hover,.culture-picker-menu button.selected{background:rgba(185,245,79,.09);color:#d8f6af}.culture-picker-menu button span{width:18px;text-align:center;color:var(--culture-accent)}.culture-picker-menu button i{margin-left:auto;color:var(--culture-accent)}
+        .culture-picker-menu{position:absolute;right:0;top:calc(100% + 8px);display:grid;gap:2px;width:min(270px,calc(100vw - 32px));max-height:55vh;overflow:auto;padding:6px;border:1px solid #343a32;border-radius:16px;background:rgba(9,11,9,.98);box-shadow:0 24px 60px rgba(0,0,0,.7);backdrop-filter:blur(18px)}
+        .culture-picker-menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 11px;border:1px solid transparent;border-radius:10px;background:rgba(255,255,255,.025);color:#aab1a7;text-align:left;font-size:12px;transition:background .16s,border-color .16s,color .16s}.culture-picker-menu button:hover,.culture-picker-menu button.selected{border-color:rgba(185,245,79,.2);background:rgba(185,245,79,.1);color:#d8f6af}.culture-picker-menu button span{width:18px;text-align:center;color:var(--culture-accent)}.culture-picker-menu button i{margin-left:auto;color:var(--culture-accent)}
         .culture-layout{position:relative;display:flex;justify-content:center;min-height:420px}
         .culture-scroll{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;height:min(760px,calc(100dvh - 190px));min-height:500px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:thin;scrollbar-color:#4b6233 transparent}
         .culture-loading,.culture-empty{width:min(100%,760px);height:100%;min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;border:1px solid #252a24;border-radius:24px;background:radial-gradient(ellipse at 50% 25%,rgba(185,245,79,.1),transparent 45%),#080a08;color:#a9b19f}

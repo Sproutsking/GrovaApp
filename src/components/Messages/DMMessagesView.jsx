@@ -1016,7 +1016,7 @@ const CSS = `
   .dmh-body{position:relative;}
   .dmh-tab-body{min-height:0;}
 }
-@media(max-width:768px){.dmh-bd{backdrop-filter:none;}.dmh-panel{border-radius:0;}}
+@media(max-width:768px){.dmh-bd{backdrop-filter:none;}.dmh-panel{border-radius:0;margin-top:0;}}
 @media(prefers-reduced-motion:reduce){.dmh-panel{animation:none!important;}}
 `;
 

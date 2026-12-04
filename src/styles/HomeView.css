@@ -81,12 +81,9 @@
 
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
-  /* Push ALL home content (LiveStreamersRow, FilterChip, feed) below the
-     sticky tab bar that floats above main-content-mobile.
-     main-content-mobile starts at top: 47px (first header row), so we only
-     need to clear the additional tab bar (≈38px) plus a 6px breathing gap. */
+  /* Clear the compact home-tab strip above the mobile content viewport. */
   .home-view {
-    padding-top: 39px;
+    padding-top: 35px;
   }
 
   .feed-container {
