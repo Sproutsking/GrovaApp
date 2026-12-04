@@ -332,11 +332,6 @@ class StoryService {
     } catch { /* silent */ }
   }
 
-  // ── INCREMENT VIEWS ─────────────────────────────────────────────────────────
-  async incrementViews(storyId) {
-    try { await atomicIncrement("stories", storyId, "views", 1); } catch { /* silent */ }
-  }
-
   // ── UNLOCK STORY ────────────────────────────────────────────────────────────
   // [PUSH-3] Sends push to story owner when unlocked
   async unlockStory(storyId) {

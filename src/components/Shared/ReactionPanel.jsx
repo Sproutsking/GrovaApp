@@ -36,6 +36,7 @@ import ShareModal from '../Modals/ShareModal';
 import SaveFolderModal from '../Modals/SaveFolderModal';
 import LikeBurst from './LikeBurst';
 import { supabase } from '../../services/config/supabase';
+import viewsService from '../../services/home/viewsService';
 import {
   processEngagement,
   canAffordEngagement,
@@ -50,40 +51,6 @@ function fmt(n) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000)     return `${(n / 1_000).toFixed(1)}K`;
   return String(n);
-}
-
-// ── View tracking: 3 s dwell, once per session, never own views ───────────────
-const _viewedThisSession = new Set();
-
-function startViewTimer(contentType, contentId, userId) {
-  const key = `${contentType}:${contentId}`;
-  if (_viewedThisSession.has(key)) return null;
-
-  const timer = setTimeout(async () => {
-    if (_viewedThisSession.has(key)) return;
-    _viewedThisSession.add(key);
-    try {
-      const tableMap = { post: 'posts', reel: 'reels', story: 'stories' };
-      const table    = tableMap[contentType];
-      if (!table) return;
-
-      const { data: row } = await supabase
-        .from(table)
-        .select('views, user_id')
-        .eq('id', contentId)
-        .single();
-
-      if (!row || row.user_id === userId) return; // never count own view
-      await supabase
-        .from(table)
-        .update({ views: (row.views || 0) + 1 })
-        .eq('id', contentId);
-    } catch {
-      /* silent — view tracking must never disrupt the UI */
-    }
-  }, 3_000);
-
-  return () => clearTimeout(timer);
 }
 
 // ── Saved-content helpers ─────────────────────────────────────────────────────
@@ -145,6 +112,7 @@ const ReactionPanel = ({
 
   const likeRef     = useRef(null);
   const saveRef     = useRef(null);
+  const viewRef     = useRef(null);
   const epErrTimer  = useRef(null);
   const viewCleanup = useRef(null);
   const likeBurstId = useRef(0);
@@ -172,13 +140,24 @@ const ReactionPanel = ({
       .then(v  => { if (mounted) setSaved(v); })
       .catch(() => {});
 
-    viewCleanup.current = startViewTimer(content.type, content.id, currentUser.id);
+    viewCleanup.current = viewsService.startTracking(
+      content.type,
+      content.id,
+      currentUser.id,
+      content.user_id,
+      {
+        element: viewRef.current?.closest(
+          ".gvp-card, .xv-reel-card, .story-card-premium, .story-card",
+        ) || viewRef.current,
+        onCounted: () => setViewCount((count) => count + 1),
+      },
+    );
 
     return () => {
       mounted = false;
       if (viewCleanup.current) viewCleanup.current();
     };
-  }, [content.id, content.type, currentUser?.id]);
+  }, [content.id, content.type, content.user_id, currentUser?.id]);
 
   // ── Sync counts when parent re-renders with fresh DB data ─────────────────
   useEffect(() => { setLikeCount(content.likes          ?? 0); }, [content.likes]);
@@ -437,6 +416,7 @@ const ReactionPanel = ({
       {likeBurst && <LikeBurst key={likeBurst.id} x={likeBurst.x} y={likeBurst.y} onDone={() => setLikeBurst(null)} />}
 
       <div
+        ref={viewRef}
         className={[
           'rp-panel',
           `rp-panel--${layout}`,

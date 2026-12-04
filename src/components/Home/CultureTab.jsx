@@ -5,6 +5,29 @@ import ReactionPanel from "../Shared/ReactionPanel";
 import UnifiedLoader from "../Shared/UnifiedLoader";
 import cultureService from "../../services/explore/cultureService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+// src/components/Home/CultureTab.jsx — v1 AFRICA FIRST + WORLD CULTURE HUB
+//
+// ═══════════════════════════════════════════════════════════════════════════
+// POWERFUL CULTURE DISCOVERY:
+//
+// [CULTURE-1]  Africa-first approach: categories prioritize African culture,
+//              traditions, history, art, music, food, festivals, languages.
+//
+// [CULTURE-2]  World culture section: expands to global traditions after
+//              African categories. Similar engagement-driven discovery.
+//
+// [CULTURE-3]  Beautiful category pills with emoji + name. Scroll arrows
+//              on desktop for easy navigation.
+//
+// [CULTURE-4]  Each category shows infinite stream of posts/reels/stories
+//              focused on that cultural theme.
+//
+// [CULTURE-5]  Trending section: most engaged culture content this week.
+//              Shows cross-category trending topics.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import FeedSeenObserver from "../Shared/FeedSeenObserver";
+import { getFeedItemKey } from "../../services/home/feedUnreadService";
 
 const CULTURE_CATEGORIES = [
   { id: "trending", emoji: "✦", name: "For you" },
@@ -187,6 +210,10 @@ const CultureTab = React.forwardRef(({
   onActionMenu,
   onComment,
   isActive = false,
+  onItemsChange,
+  onItemSeen,
+  onUnlock,
+  onOpenFull,
 }, ref) => {
   const [selectedCategory, setSelectedCategory] = useState("trending");
   const [content, setContent] = useState([]);
@@ -198,6 +225,10 @@ const CultureTab = React.forwardRef(({
   const scrollRef = useRef(null);
   const requestId = useRef(0);
   const selected = CULTURE_CATEGORIES.find((category) => category.id === selectedCategory);
+
+  useEffect(() => {
+    onItemsChange?.(content);
+  }, [content, onItemsChange]);
 
   const loadCultureContent = useCallback(async (category, nextOffset = 0) => {
     const request = ++requestId.current;
@@ -283,16 +314,23 @@ const CultureTab = React.forwardRef(({
           {!loading && !content.length ? (
             <div className="culture-empty"><Compass size={36} /><h3>Your next discovery starts here.</h3><p>There are no posts in this category yet. Try another category or come back soon.</p></div>
           ) : content.map((item) => (
-            <CultureClip
+            <FeedSeenObserver
               key={`${resolveItemType(item)}-${item.id}`}
-              item={item}
-              currentUser={currentUser}
-              active={isActive && item.id === activeId}
-              isMobile={typeof window !== "undefined" && window.innerWidth < 700}
-              onAuthorClick={onAuthorClick}
-              onActionMenu={onActionMenu}
-              onVisible={onVisible}
-            />
+              itemKey={getFeedItemKey({ ...item, type: resolveItemType(item) })}
+              viewerId={currentUser?.id}
+              isActive={isActive}
+              onSeen={onItemSeen}
+            >
+              <CultureClip
+                item={item}
+                currentUser={currentUser}
+                active={isActive && item.id === activeId}
+                isMobile={typeof window !== "undefined" && window.innerWidth < 700}
+                onAuthorClick={onAuthorClick}
+                onActionMenu={onActionMenu}
+                onVisible={onVisible}
+              />
+            </FeedSeenObserver>
           ))}
           {hasMore && (
             <button className="culture-load-more" disabled={loading} onClick={() => loadCultureContent(selectedCategory, offset)}>

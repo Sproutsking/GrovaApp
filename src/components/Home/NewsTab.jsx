@@ -15,6 +15,8 @@ import {
 } from "../../services/news/newsRealtime";
 import NewsCard  from "./NewsCard";
 import VideoCard from "./VideoCard";
+import FeedSeenObserver from "../Shared/FeedSeenObserver";
+import { getFeedItemKey } from "../../services/home/feedUnreadService";
 
 const CATEGORIES = [
   { id:null,     label:"All",    Icon:Newspaper },
@@ -170,20 +172,24 @@ const BreakingWrapper=({post,currentUser})=>(<div style={{marginBottom:6}}><div 
 
 // ── NewsTab ───────────────────────────────────────────────────────────────────
 const NewsTab = React.forwardRef(function NewsTab(
-  { newsPosts:initialNews=[], hasMore=false, isLoadingMore=false, onLoadMore, currentUser, isActive=false, sourceCategory=null },
+  { newsPosts:initialNews=[], hasMore=false, isLoadingMore=false, onLoadMore, currentUser, isActive=false, sourceCategory=null, onItemsChange, onItemSeen },
   ref
 ) {
   const { sync:prefetchedSync } = getPrefetchedArticles();
-  const initialArticles = prefetchedSync
-    ? prefetchedSync
+  const scopedPrefetched = Array.isArray(prefetchedSync)
+    ? prefetchedSync.filter(a => !sourceCategory || (a.category || "").toLowerCase() === sourceCategory.toLowerCase())
+    : [];
+  const hasPrefetchedSync = scopedPrefetched.length > 0;
+  const initialArticles = hasPrefetchedSync
+    ? scopedPrefetched
     : filterByAge(initialNews.filter(a => !sourceCategory || a.category === sourceCategory).map(a=>({...a,liveStatus:detectLiveStatus(a.title||"",a.published_at||""),tier:getTier(a.published_at)})));
 
   const [articles,    setArticles]    = useState(initialArticles);
   const [videos,      setVideos]      = useState([]);
   const [activeFilter,setActiveFilter]= useState(null);
   const [pendingCount,setPendingCount]= useState(0);
-  const [fetching,    setFetching]    = useState(!prefetchedSync&&initialNews.length===0);
-  const [initialDone, setInitialDone] = useState(prefetchedSync?true:initialNews.length>0);
+  const [fetching,    setFetching]    = useState(!hasPrefetchedSync&&initialNews.length===0);
+  const [initialDone, setInitialDone] = useState(hasPrefetchedSync?true:initialNews.length>0);
 
   const firstBatchRef=useRef(false),pendingRef=useRef([]),cancelDbRef=useRef(null),filterMountRef=useRef(false);
 
@@ -196,16 +202,25 @@ const NewsTab = React.forwardRef(function NewsTab(
     const engine=getNewsEngine(); engine.start();
     let cancelled=false;
     let timer=null;
-    if(prefetchedSync){
-      engine.seedSeen(prefetchedSync,[]);engine.seedInFeed(prefetchedSync);setInitialDone(true);setFetching(false);
+    if(hasPrefetchedSync){
+      engine.seedSeen(scopedPrefetched,[]);engine.seedInFeed(scopedPrefetched);setInitialDone(true);setFetching(false);
     } else {
       setFetching(true);
       const {promise}=getPrefetchedArticles();
-      (promise||Promise.resolve([])).then(data=>{if(cancelled)return;setFetching(false);setInitialDone(true);if(data.length){engine.seedSeen(data,[]);engine.seedInFeed(data);setArticles(data);}});
+      (promise||Promise.resolve([])).then(data=>{
+        if(cancelled)return;
+        const seeded = data.length
+          ? filterByAge(data.filter(article => !sourceCategory || (article.category || "").toLowerCase() === sourceCategory.toLowerCase()))
+          : initialArticles;
+        if(seeded.length){
+          engine.seedSeen(seeded,[]);engine.seedInFeed(seeded);setArticles(prev=>mergeArticles(prev,seeded));
+          setFetching(false);setInitialDone(true);return;
+        }
+      });
       timer=setTimeout(()=>setInitialDone(true),5000);
     }
     return()=>{cancelled=true;clearTimeout(timer);engine.stop();};
-  },[isActive, prefetchedSync]);
+  },[isActive, prefetchedSync, hasPrefetchedSync, sourceCategory]);
   useEffect(() => {
     const incoming = filterByAge(
       initialNews
@@ -302,8 +317,9 @@ const NewsTab = React.forwardRef(function NewsTab(
 
   const feed=useMemo(()=>{
     const cat=activeFilter;
-    const fArt=cat?articles.filter(a=>(a.category||"").toLowerCase()===cat):articles;
-    const fVid=cat?videos.filter(v=>v.category===cat):videos;
+    const categoryMatches = item => !sourceCategory || (item.category || "").toLowerCase() === sourceCategory.toLowerCase();
+    const fArt=(cat?articles.filter(a=>(a.category||"").toLowerCase()===cat):articles).filter(categoryMatches);
+    const fVid=(cat?videos.filter(v=>v.category===cat):videos).filter(categoryMatches);
     const liveVid=fVid.filter(v=>v.isLiveBroadcast||v.tier===TIER.LIVE);
     const regularVid=fVid.filter(v=>!v.isLiveBroadcast&&v.tier!==TIER.LIVE);
     const breaking=fArt.filter(a=>a.tier===TIER.BREAKING);
@@ -313,9 +329,15 @@ const NewsTab = React.forwardRef(function NewsTab(
     for(let i=0;i<rest.length;i++){if(i%4===0&&vi<regularVid.length){result.push(regularVid[vi]);vi++;}result.push(rest[i]);}
     while(vi<regularVid.length&&vi<8){result.push(regularVid[vi]);vi++;}
     return result;
-  },[articles,videos,activeFilter]);
+  },[articles,videos,activeFilter,sourceCategory]);
 
   const allFeedVideos=useMemo(()=>feed.filter(f=>f._type==="video"),[feed]);
+
+  useEffect(()=>{
+    onItemsChange?.(
+      [...pendingRef.current, ...feed].map((item)=>({...item,type:item._type==="video"?"video":"news"})),
+    );
+  },[feed,pendingCount,onItemsChange]);
 
   return (
     <div className="nt-root">
@@ -335,9 +357,17 @@ const NewsTab = React.forwardRef(function NewsTab(
       {!initialDone&&[1,2,3,4].map(i=><SkeletonCard key={i} tall={i%2===0}/>)}
 
       {initialDone&&feed.map(item=>{
-        if(item._type==="video")return(<div key={item.videoId} style={{marginBottom:6}}><VideoCard video={item} allVideos={allFeedVideos}/></div>);
-        if(item.tier===TIER.BREAKING)return<BreakingWrapper key={articleKey(item)} post={item} currentUser={currentUser}/>;
-        return(<div key={articleKey(item)} style={{marginBottom:6}}><NewsCard post={item} currentUser={currentUser}/></div>);
+        const itemKey=getFeedItemKey({...item,type:item._type==="video"?"video":"news"});
+        const key=item._type==="video"?item.videoId:articleKey(item);
+        return(
+          <FeedSeenObserver key={key} itemKey={itemKey} viewerId={currentUser?.id} isActive={isActive} onSeen={onItemSeen}>
+            {item._type==="video"
+              ? <div style={{marginBottom:6}}><VideoCard video={item} allVideos={allFeedVideos}/></div>
+              : item.tier===TIER.BREAKING
+                ? <BreakingWrapper post={item} currentUser={currentUser}/>
+                : <div style={{marginBottom:6}}><NewsCard post={item} currentUser={currentUser}/></div>}
+          </FeedSeenObserver>
+        );
       })}
 
       {initialDone&&feed.length===0&&(

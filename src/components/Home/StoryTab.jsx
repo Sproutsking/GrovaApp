@@ -8,6 +8,8 @@ import { ArrowUp, BookOpen, Radio, Sparkles } from "lucide-react";
 import StoryCard from "../Shared/StoryCard";
 import JourneyStoryCard from "../Shared/JourneyStoryCard";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import FeedSeenObserver from "../Shared/FeedSeenObserver";
+import { getFeedItemKey } from "../../services/home/feedUnreadService";
 
 // ── Shared helper: measure the tallest fixed/sticky element ──────────────────
 function getMeasuredSafeTop() {
@@ -79,6 +81,8 @@ const StoryTab = React.forwardRef(function StoryTab(
     onUnlock,
     onOpenFull,
     isActive = false,       // <-- gating prop
+    onItemsChange,
+    onItemSeen,
     // Forward any additional props from the original implementation
     ...rest
   },
@@ -91,6 +95,12 @@ const StoryTab = React.forwardRef(function StoryTab(
 
   // Keep in sync with parent
   useEffect(() => { setLocalStories(initialStories); }, [initialStories]);
+
+  useEffect(() => {
+    onItemsChange?.(
+      [...pendingRef.current, ...localStories].map((story) => ({ ...story, type: "story" })),
+    );
+  }, [localStories, pendingCount, onItemsChange]);
 
   useEffect(() => {
     if (!localStories?.length) return;
@@ -194,27 +204,33 @@ const StoryTab = React.forwardRef(function StoryTab(
             ))}
           </div>
           {visibleStories.length ? visibleStories.map((story, index) => (
-            story.story_format === "journey" ? (
-              <JourneyStoryCard
-                key={story.id}
-                story={story}
-                currentUser={currentUser}
-                onAuthorClick={onAuthorClick}
-                onOpenFull={onOpenFull}
-                featured={index === 0}
-              />
-            ) : (
-              <StoryCard
-                key={story.id}
-                story={story}
-                currentUser={currentUser}
-                onAuthorClick={onAuthorClick}
-                onUnlock={onUnlock}
-                onOpenFull={onOpenFull}
-                onActionMenu={onActionMenu}
-                featured={index === 0}
-              />
-            )
+            <FeedSeenObserver
+              key={story.id}
+              itemKey={getFeedItemKey({ ...story, type: "story" })}
+              viewerId={currentUser?.id}
+              isActive={isActive}
+              onSeen={onItemSeen}
+            >
+              {story.story_format === "journey" ? (
+                <JourneyStoryCard
+                  story={story}
+                  currentUser={currentUser}
+                  onAuthorClick={onAuthorClick}
+                  onOpenFull={onOpenFull}
+                  featured={index === 0}
+                />
+              ) : (
+                <StoryCard
+                  story={story}
+                  currentUser={currentUser}
+                  onAuthorClick={onAuthorClick}
+                  onUnlock={onUnlock}
+                  onOpenFull={onOpenFull}
+                  onActionMenu={onActionMenu}
+                  featured={index === 0}
+                />
+              )}
+            </FeedSeenObserver>
           )) : <div className="story-model-empty">No {storyModel === "journey" ? "journeys" : "standalone stories"} yet. Try another view or share the first one.</div>}
         </div>
       )}

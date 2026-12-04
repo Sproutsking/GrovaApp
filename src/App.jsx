@@ -380,6 +380,18 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
   const [activeHomeTab, setActiveHomeTab] = useState("feed");
   const [unreadSnapshot, setUnreadSnapshot] = useState({ notifications: 0, community: 0 });
+  const [feedUnreadSnapshot, setFeedUnreadSnapshot] = useState({
+    feed: 0,
+    stories: 0,
+    news: 0,
+    culture: 0,
+  });
+  const homeTabUnreadCounts = { ...unreadSnapshot, ...feedUnreadSnapshot };
+  const handleFeedUnreadCountChange = useCallback((section, count) => {
+    setFeedUnreadSnapshot((previous) => (
+      previous[section] === count ? previous : { ...previous, [section]: count }
+    ));
+  }, []);
 
   const feedRef        = useRef(null);
   const refreshTimeout = useRef(null);
@@ -657,6 +669,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const stopCommunity = communityUnreadService.subscribe(syncUnread);
     syncUnread();
     return () => { stopNotifications(); stopCommunity(); };
+  }, [user?.id]);
+
+  useEffect(() => {
+    setFeedUnreadSnapshot({ feed: 0, stories: 0, news: 0, culture: 0 });
   }, [user?.id]);
 
   useEffect(() => {
@@ -1114,6 +1130,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
                 onJoinStream={handleJoinStream}
                 activeHomeTab={activeHomeTab}
                 setActiveHomeTab={setActiveHomeTab}
+                onFeedUnreadCountChange={handleFeedUnreadCountChange}
               />
             </div>
           </Suspense>
@@ -1335,7 +1352,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onOpenDashboard={() => setShowAdminDashboard(true)}
             onOpenAdsCentre={() => setShowAdsCentre(true)}
             xrcService={xrcService}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       );
@@ -1358,7 +1375,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           setActiveHomeTab={setActiveHomeTab}
           onOpenAdsCentre={() => setShowAdsCentre(true)}
           onOpenCollections={openWalletCollections}
-          unreadCounts={unreadSnapshot}
+          unreadCounts={homeTabUnreadCounts}
         />
       </Suspense>
     );
@@ -1428,7 +1445,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onSignOut={handleSignOut}
             activeHomeTab={activeHomeTab}
             setActiveHomeTab={setActiveHomeTab}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       )}
@@ -1449,7 +1466,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             activeTab={activeTab}
             activeHomeTab={activeHomeTab}
             setActiveHomeTab={setActiveHomeTab}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       )}
@@ -1497,7 +1514,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             xrcService={xrcService}
             onOpenAdsCentre={() => setShowAdsCentre(true)}
             onOpenCollections={openWalletCollections}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       )}

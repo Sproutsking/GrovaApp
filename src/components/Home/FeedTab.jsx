@@ -42,6 +42,8 @@ import { FeedPipeline, useFeedInjections } from "./FeedPipelines";
 import { rankItems, recordSignal } from "../../services/discovery/discoveryPersonalizationModel";
 import adCampaignService from "../../services/ads/adCampaignService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import FeedSeenObserver from "../Shared/FeedSeenObserver";
+import { getFeedItemKey } from "../../services/home/feedUnreadService";
 
 const NewsVideoStrip = lazy(() => import("./NewsVideoStrip"));
 
@@ -331,7 +333,7 @@ const ScrollFAB = () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 const VirtualFeed = React.memo(({
   items, currentUser, onAuthorClick, onActionMenu, onComment, onOpenFullScreen, onProfileClick,
-  onAnchorChange, onPipelineNavigate, injections, isLoadingMore,
+  onAnchorChange, onPipelineNavigate, injections, isLoadingMore, onItemSeen, isActive,
 }) => {
   const [anchorIndex, setAnchorIndex] = useState(0);
   const heightMap  = useRef({});
@@ -402,11 +404,18 @@ const VirtualFeed = React.memo(({
         return (
           <div key={key} ref={makeRef(index)} className="vf-item" data-vfkey={layoutKey}>
             {pipeType && <FeedPipeline type={pipeType} currentUser={currentUser} onNavigate={onPipelineNavigate} />}
-            {item.type === "reel" ? (
-              <ReelCard reel={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} index={index} />
-            ) : (
-              <PostCard post={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} feedIndex={index} />
-            )}
+            <FeedSeenObserver
+              itemKey={getFeedItemKey(item)}
+              viewerId={currentUser?.id}
+              isActive={isActive}
+              onSeen={onItemSeen}
+            >
+              {item.type === "reel" ? (
+                <ReelCard reel={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} index={index} />
+              ) : (
+                <PostCard post={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} feedIndex={index} />
+              )}
+            </FeedSeenObserver>
           </div>
         );
       })}
@@ -449,6 +458,8 @@ const FeedTab = React.forwardRef(function FeedTab(
     isLoadingMore = false,
     isActive      = false,
     setActiveHomeTab,
+    onItemsChange,
+    onItemSeen,
   },
   ref,
 ) {
@@ -477,6 +488,10 @@ const FeedTab = React.forwardRef(function FeedTab(
     ];
     setLocalItems(rankItems(merged));
   }, [initialPosts, initialReels]);
+
+  useEffect(() => {
+    onItemsChange?.([...pendingRef.current, ...localItems]);
+  }, [localItems, pendingCount, onItemsChange]);
 
   useEffect(() => {
     let active = true;
@@ -589,6 +604,8 @@ const FeedTab = React.forwardRef(function FeedTab(
         onProfileClick={onProfileClick}
         onAnchorChange={setAnchorIndex}
         onPipelineNavigate={handlePipelineNavigate}
+        onItemSeen={onItemSeen}
+        isActive={isActive}
         injections={injections}
         isLoadingMore={isLoadingMore && hasMore}
       />
