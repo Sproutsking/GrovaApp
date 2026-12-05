@@ -10,6 +10,7 @@
 
 import { supabase } from "../config/supabase";
 import mediaUrlService from "../shared/mediaUrlService";
+import { getNotificationHomeTab } from "../unread/homeTabUnreadModel";
 
 class NotificationService {
   constructor() {
@@ -222,12 +223,7 @@ class NotificationService {
     if (!uid || !tabName || !this._cache) return;
 
     const scopeIds = this._cache
-      .filter((item) => !item.is_read && (
-        item.metadata?.home_tab === tabName ||
-        item.metadata?.home_section === tabName ||
-        (tabName === "feed" && !item.metadata?.home_tab && !item.metadata?.home_section &&
-          !item.metadata?.category && !item.metadata?.community_id && !item.metadata?.channel_id && !item.metadata?.pw_type)
-      ))
+      .filter((item) => !item.is_read && getNotificationHomeTab(item) === tabName)
       .map((item) => item.id);
 
     if (!scopeIds.length) return;

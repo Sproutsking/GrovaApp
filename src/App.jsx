@@ -55,6 +55,10 @@ import { listPwaInstallReports }   from "./services/notifications/pwaInstallatio
 import notificationService         from "./services/notifications/notificationService";
 import communityUnreadService      from "./services/community/communityUnreadService";
 import { getVisibleUnreadNotifications } from "./services/unread/unreadModel";
+import {
+  getNotificationHomeTab,
+  isHomeActivityNotification,
+} from "./services/unread/homeTabUnreadModel";
 import MessageNotificationService  from "./services/messages/MessageNotificationService";
 import callService                 from "./services/messages/callService";
 import { useNavigation }           from "./hooks/useNavigation";
@@ -651,13 +655,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const count = (predicate) => notifications.filter((item) => predicate(item)).length;
       const isWallet = (item) => item.metadata?.category === "wallet" || item.metadata?.category === "paywave" || item.metadata?.pw_type;
       const isCommunity = (item) => item.metadata?.community_id || item.metadata?.channel_id || String(item.type || "").startsWith("community_");
-      const isStory = (item) => item.type === "new_story" || item.metadata?.content_type === "story";
-      const isExplicitHomeTab = (item, tab) => item.metadata?.home_tab === tab || item.metadata?.home_section === tab;
-      const isHomeActivity = (item) => !isWallet(item) && !isCommunity(item);
+      const isHomeActivity = isHomeActivityNotification;
       const homeTabs = Object.fromEntries(["stories", "news", "culture", "clips", "alpha", "tokens", "signals", "live", "events", "network"].map((tab) => [
-        tab, count((item) => item.metadata?.home_tab === tab || item.metadata?.home_section === tab),
+        tab, count((item) => getNotificationHomeTab(item) === tab),
       ]));
-      homeTabs.feed = count((item) => isHomeActivity(item) && (isExplicitHomeTab(item, "feed") || (!isStory(item) && !isExplicitHomeTab(item, "news") && !isExplicitHomeTab(item, "culture"))));
+      homeTabs.feed = count((item) => getNotificationHomeTab(item) === "feed");
       setUnreadSnapshot({
         ...homeTabs,
         home: count(isHomeActivity),

@@ -33,4 +33,42 @@ describe("feedUnreadService", () => {
     expect(feedUnreadService.observeItems(userId, "stories", [story])).toBe(1);
     expect(feedUnreadService.markSeen(userId, "stories", "story:new-story")).toBe(0);
   });
+
+  it("counts only posts and reels in the Feed section", () => {
+    const userId = `feed-types-${Date.now()}`;
+    const baseline = {
+      id: "baseline-post",
+      type: "post",
+      created_at: "2025-01-01T00:00:00.000Z",
+    };
+    const message = {
+      id: "message-1",
+      type: "dm",
+      created_at: "2025-01-04T00:00:00.000Z",
+    };
+
+    expect(feedUnreadService.observeItems(userId, "feed", [baseline, message])).toBe(0);
+    expect(feedUnreadService.observeItems(userId, "feed", [baseline, message, {
+      id: "new-reel",
+      type: "reel",
+      created_at: "2025-01-02T00:00:00.000Z",
+    }])).toBe(1);
+    expect(feedUnreadService.observeItems(userId, "feed", [baseline, message])).toBe(1);
+  });
+
+  it("drops legacy message keys from the persisted Feed badge count", () => {
+    const userId = `feed-legacy-${Date.now()}`;
+    localStorage.setItem(`xeevia-feed-unread:v1:${userId}:feed`, JSON.stringify({
+      initialized: true,
+      knownIds: ["post:known-post", "dm:known-message"],
+      unreadIds: ["dm:unread-message"],
+      watermark: Date.parse("2025-01-02T00:00:00.000Z"),
+    }));
+
+    expect(feedUnreadService.observeItems(userId, "feed", [{
+      id: "known-post",
+      type: "post",
+      created_at: "2025-01-01T00:00:00.000Z",
+    }])).toBe(0);
+  });
 });
