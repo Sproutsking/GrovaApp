@@ -235,8 +235,8 @@ const StoryTab = React.forwardRef(function StoryTab(
         </div>
       )}
       <style>{`
-        .story-model-switch{display:flex;gap:7px;overflow-x:auto;padding:0 0 14px;scrollbar-width:none}
-        .story-model-switch button{display:inline-flex;align-items:center;gap:7px;flex:none;padding:8px 12px;border:1px solid #2a2e29;border-radius:999px;background:#070907;color:#939b91;font-size:11px;font-weight:700;white-space:nowrap}
+        .story-model-switch{display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;scrollbar-width:none}
+        .story-model-switch button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:28px;padding:4px 10px;border:1px solid #2a2e29;border-radius:999px;background:#070907;color:#939b91;font-size:11px;font-weight:700;white-space:nowrap}
         .story-model-switch button.active{border-color:rgba(185,245,79,.45);background:rgba(185,245,79,.09);color:#d8f6af}
         .story-model-empty{padding:42px 18px;border:1px dashed #30362e;border-radius:18px;color:#8f988c;text-align:center;font-size:13px}
       `}</style>
