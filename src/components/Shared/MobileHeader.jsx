@@ -5,7 +5,9 @@
 // ============================================================================
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Bell, HeadsetIcon, Clock, TrendingUp, Gamepad2, Coins, Radio, BarChart2 } from "lucide-react";
+import {
+  Bell, HeadsetIcon, Clock, TrendingUp, Gamepad2, Coins, Radio, BarChart2, MessageCircleMore,
+} from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
 import conversationState from "../../services/messages/ConversationStateManager";
 import onlineStatusService from "../../services/messages/onlineStatusService";
@@ -37,14 +39,6 @@ const getGreetingColor = (profile) => {
     return DIAMOND_THEME_COLORS[themeId];
   return design.color?.color || TIER_GREETING_COLORS[tier];
 };
-
-// ── Messenger icon ────────────────────────────────────────────────────────────
-const MessengerIcon = ({ size = 17, color = "#a3e635" }) => (
-  <svg width={size} height={size} viewBox="0 0 17 17" fill="none">
-    <path d="M8.5 0.5C3.806 0.5 0 4.045 0 8.401c0 2.494 1.161 4.723 2.984 6.218v3.6l2.794-1.534C6.562 16.826 7.512 17 8.5 17c4.694 0 8.5-3.545 8.5-7.599S13.194 0.5 8.5 0.5Z" fill={color}/>
-    <path d="M9 4.5L4.5 9.5h3.8L7.5 13L12 8h-3.8L9 4.5Z" fill="#000" opacity="0.55"/>
-  </svg>
-);
 
   // ── Culture tab icon (globe + hearts for Africa-first) ─────────────────────
   const CultureTabIcon = ({ active }) => (
@@ -350,7 +344,7 @@ const MobileHeader = ({
               )}
             </button>
             <button className="mh-btn messages" onClick={handleMessagesClick} aria-label="Messages">
-              <MessengerIcon size={22} color="#a3e635" />
+              <MessageCircleMore size={22} color="#a3e635" />
               {unreadMessages > 0 && (
                 <span className="mh-badge mh-badge--msg">
                   {unreadMessages > 99 ? "99+" : unreadMessages}

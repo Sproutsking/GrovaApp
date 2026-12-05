@@ -5,7 +5,9 @@
 // ============================================================================
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Clock, Bell, HelpCircle, Gamepad2, Coins, Radio, BarChart2, TrendingUp } from "lucide-react";
+import {
+  Clock, Bell, HelpCircle, Gamepad2, Coins, Radio, BarChart2, TrendingUp, MessageCircleMore,
+} from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
 import conversationState from "../../services/messages/ConversationStateManager";
 import onlineStatusService from "../../services/messages/onlineStatusService";
@@ -41,14 +43,6 @@ const getGreetingColor = (profile) => {
     return DIAMOND_THEME_COLORS[themeId];
   return design.color?.color || TIER_GREETING_COLORS[tier];
 };
-
-// ── Messenger icon ────────────────────────────────────────────────────────────
-const MessengerIcon = ({ size = 15, color = "#a3e635" }) => (
-  <svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-    <path d="M8 0.5C3.582 0.5 0 3.862 0 8c0 2.34 1.091 4.43 2.8 5.84V17l2.625-1.44C6.23 15.847 7.1 16 8 16c4.418 0 8-3.362 8-7.5S12.418 0.5 8 0.5Z" fill={color}/>
-    <path d="M8.5 4L4 9h3.6L7 12.5L11.5 7.5h-3.6L8.5 4Z" fill="#000" opacity="0.55"/>
-  </svg>
-);
 
 // ── Custom tab icons ──────────────────────────────────────────────────────────
 const PostsIcon = ({ active }) => (
@@ -377,7 +371,7 @@ const DesktopHeader = ({
           {/* RIGHT */}
           <div className="dh-right">
             <button className="dh-action-btn messages" onClick={handleMessagesClick} aria-label="Messages">
-              <MessengerIcon size={18} color="#c6f879" />
+              <MessageCircleMore size={18} color="#c6f879" />
               <span>Messages</span>
               {unreadMessages > 0 && (
                 <span className="dh-badge dh-badge--msg">
