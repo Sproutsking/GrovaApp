@@ -770,7 +770,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
               {stage === "out"  && <span className="ac-pulse">{callRinging ? "Ringing…" : "Calling…"}</span>}
               {stage === "in"   && <span className="ac-pulse">Incoming {isVid ? "video" : "voice"} call</span>}
               {stage === "conn" && <span className="ac-pulse">Connecting…</span>}
-              {stage === "live" && <span className="ac-lrow"><Ic.Shield/><span style={{ color: "#22c55e", fontSize: 11 }}>E2E</span><span style={{ opacity: .4 }}>·</span>{isVid ? "📹" : "🎙️"} {fmt(secs)}</span>}
+              {stage === "live" && <span className="ac-lrow"><Ic.Shield/><span title="Encrypted transport; caller identity is not independently verified" style={{ color: "#22c55e", fontSize: 11 }}>Encrypted</span><span style={{ opacity: .4 }}>·</span>{isVid ? "📹" : "🎙️"} {fmt(secs)}</span>}
               {connectionNotice && <span role="status" style={{ display: "block", marginTop: 4, color: "#cbd5e1", fontSize: 11 }}>{connectionNotice}</span>}
             </div>
           </div>

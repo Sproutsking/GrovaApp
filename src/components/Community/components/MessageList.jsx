@@ -229,6 +229,21 @@ const MessageList = ({
     };
   }, [viewingImage]);
 
+  const openMessageImage = (message, items, itemIndex) => {
+    const messageId = message.id || message._tempId;
+    const images = allMessages.flatMap((entry) => getMessageAttachments(entry)
+      .filter((item) => item?.type === "image" && item.url)
+      .map((item) => ({
+        item,
+        messageId: entry.id || entry._tempId,
+      })));
+    const selectedItem = items[itemIndex];
+    const index = images.findIndex((image) => (
+      image.messageId === messageId && image.item === selectedItem
+    ));
+    if (index >= 0) setViewingImage({ items: images.map(({ item }) => item), index });
+  };
+
   const beginSwipe = (event, message) => {
     touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY, message };
   };
@@ -480,7 +495,7 @@ const MessageList = ({
                   )}
                   {messageTitle && <div className="announcement-title">{messageTitle}</div>}
                   {showMessageBody && <div className="msg-content">{parseSharedContent(messageBody) ? <SharedContentMessage onNavigate={onNavigate}>{messageBody}</SharedContentMessage> : renderContent(messageBody)}</div>}
-                  <MessageAttachments message={msg} onImageClick={(items, index) => setViewingImage({ items, index })} />
+                  <MessageAttachments message={msg} onImageClick={(items, index) => openMessageImage(msg, items, index)} />
                   {msg._attachmentFailed && <div className="msg-attachment-failed" role="status">Attachment failed to upload</div>}
                   {externalUrls.map((url) => (
                     <div className="msg-external-preview" key={`message-preview-${url}`}>

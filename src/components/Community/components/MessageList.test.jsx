@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import MessageList from "./MessageList";
 
 jest.mock("../../../services/shared/mediaUrlService", () => ({
@@ -324,6 +324,30 @@ describe("MessageList presentation", () => {
     expect(container.querySelectorAll(".msg-image-item")).toHaveLength(4);
     expect(container.querySelector(".msg-image-more").textContent).toBe("+2");
     expect(container.querySelector(".msg-image-item[aria-label='Open image, and 2 more images']")).not.toBeNull();
+  });
+
+  it("navigates through images across messages in the full-size viewer", () => {
+    renderList([
+      makeMessage({
+        id: "image-one",
+        attachments: [{ type: "image", url: "https://example.test/photo-1.png" }],
+      }),
+      makeMessage({
+        id: "image-two",
+        attachments: [{ type: "image", url: "https://example.test/photo-2.png" }],
+      }),
+    ], "direct");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Open image in full size" })[0]);
+    const firstDialog = screen.getByRole("dialog", { name: "Message image 1 of 2" });
+    expect(within(firstDialog).getByRole("img").getAttribute("src"))
+      .toBe("https://example.test/photo-1.png");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+    const secondDialog = screen.getByRole("dialog", { name: "Message image 2 of 2" });
+    expect(within(secondDialog).getByRole("img").getAttribute("src"))
+      .toBe("https://example.test/photo-2.png");
+    expect(screen.getByText("2 / 2")).toBeTruthy();
   });
 
   it("uses a main image with two stacked images for three-image messages", () => {

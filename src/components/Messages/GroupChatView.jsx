@@ -14,6 +14,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from "react";
 import { ChevronDown } from "lucide-react";
 import groupDMService from "../../services/messages/groupDMService";
+import { getMessageAttachmentType } from "../../services/messages/attachmentPolicy";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import backgroundService from "../../services/messages/BackgroundService";
 import LinkifiedText from "../Shared/LinkifiedText";
@@ -526,6 +527,12 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
   const containerRef = useRef(null);
   const typTimer     = useRef(null);
   const isAtBottom   = useRef(true);
+  const previewUrlsRef = useRef(new Set());
+
+  useEffect(() => () => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrlsRef.current.clear();
+  }, []);
 
   // Stable uid — normalise every possible currentUser field
   const uid     = String(currentUser?.id||currentUser?.uid||currentUser?.userId||"");
@@ -666,12 +673,22 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
     if ((!text && !files.length)||sending||!group?.id) return;
     const replyRef=replyTo;
     setInput(""); setReplyTo(null); setSending(true);
+    const previewUrls=[];
+    const attachments=files.map((item)=>{
+      const file=item?.file||item;
+      const url=typeof URL.createObjectURL==="function"?URL.createObjectURL(file):null;
+      if(url){previewUrls.push(url);previewUrlsRef.current.add(url);}
+      return {url,name:file.name,type:getMessageAttachmentType(file),mimeType:file.type||null,bytes:file.size,_local:true};
+    });
     // Create optimistic with BOTH user_id and sender_id set to uid
     const tempId=`tmp_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
     const optimistic={
       id:tempId,_tempId:tempId,_optimistic:true,
       user_id:uid,sender_id:uid,          // ← both fields → isSentByMe will match
       content:text,
+      attachments,
+      media_url:attachments[0]?.url||null,
+      media_type:attachments[0]?.type||null,
       created_at:new Date().toISOString(),
       reply_to_id:replyRef?.id||null,
       user:{id:uid,full_name:currentUser?.fullName||currentUser?.full_name||"You"},
@@ -688,6 +705,12 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
           const without=prev.filter(m=>m._tempId!==tempId);
           return without.some(m=>m.id===msg.id)?without:[...without,{...msg,user:norm}];
         });
+        setTimeout(()=>{
+          previewUrls.forEach((url)=>{
+            URL.revokeObjectURL(url);
+            previewUrlsRef.current.delete(url);
+          });
+        },1000);
       }
     } catch(e){
       setMessages(prev=>prev.map(m=>m._tempId===tempId?{...m,_failed:true}:m));

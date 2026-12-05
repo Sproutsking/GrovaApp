@@ -106,7 +106,7 @@ class CallService extends Emitter {
   // ==========================================================================
   // START CALL
   // ==========================================================================
-  async startCall({ callId, calleeId, calleeIds, callType = "audio", callerProfile, groupName, participantCount }) {
+  async startCall({ callId, calleeId, calleeIds, callType = "audio", groupName, participantCount }) {
     const recipients = [...new Set((calleeIds || [calleeId]).filter((id) => id && id !== this._userId))];
     if (!this._userId || !callId || recipients.length === 0) {
       throw new Error("A signed-in caller, call ID, and recipient are required.");
@@ -120,24 +120,6 @@ class CallService extends Emitter {
     this._callRole     = "caller";
     this._calleeId     = recipients[0];
     this._callType     = callType;
-
-    const callerName = callerProfile?.fullName || callerProfile?.full_name
-      || callerProfile?.name || this._userName || "User";
-    const callerAvId = callerProfile?.avatar_id || callerProfile?.avatarId
-      || this._userAvId || null;
-
-    const invitePayload = {
-      callId, callType, type: callType,
-      callerId:       this._userId,
-      callerName,
-      name:           callerName,
-      callerAvatarId: callerAvId,
-      callerAvId,
-      caller: {
-        id: this._userId, full_name: callerName, name: callerName,
-        avatar_id: callerAvId, avatarId: callerAvId,
-      },
-    };
 
     let authorizedRecipients;
     try {
@@ -165,12 +147,15 @@ class CallService extends Emitter {
 
     await Promise.all(authorizedRecipients.map(async (recipientId) => {
       await this._broadcastToUser(recipientId, "incoming_call", {
-        ...invitePayload,
+        callId,
+        callerId: this._userId,
+        callType,
+        type: callType,
         groupName: groupName || null,
         participantCount: participantCount || authorizedRecipients.length + 1,
       });
       if (this._activeCallId !== callId || this._state !== STATE.RINGING) return;
-      await this._sendCallPush({ calleeId: recipientId, callId, callerName, callerAvId, callType });
+      await this._sendCallPush({ calleeId: recipientId, callId, callType });
     }));
 
     return callId;
@@ -334,17 +319,64 @@ class CallService extends Emitter {
   // ==========================================================================
   // INBOUND HANDLERS
   // ==========================================================================
-  _onIncomingCall(payload) {
-    if (!payload?.callId) return;
-    this._lastIncoming = payload;
-    this._callType     = payload.callType || payload.type || "audio";
+  async getVerifiedIncomingCall(payload) {
+    const callId = payload?.callId || payload?.call_id;
+    if (!callId || !this._userId) return null;
+
+    const { data: call, error } = await supabase
+      .from("active_calls")
+      .select("id, caller_id, callee_ids, call_type, group_name, status")
+      .eq("id", callId)
+      .maybeSingle();
+    if (error || !call
+      || call.status !== "ringing"
+      || call.caller_id === this._userId
+      || !call.callee_ids?.includes(this._userId)) {
+      if (error) console.warn("[callService] Could not verify incoming call:", error.message);
+      return null;
+    }
+
+    const { data: caller, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, full_name, username, avatar_id")
+      .eq("id", call.caller_id)
+      .maybeSingle();
+    if (profileError) {
+      console.warn("[callService] Could not load verified caller profile:", profileError.message);
+    }
+
+    const callerName = caller?.full_name || caller?.username || "Caller";
+    const callType = call.call_type || "audio";
+    return {
+      callId: call.id,
+      callerId: call.caller_id,
+      callType,
+      type: callType,
+      callerName,
+      name: callerName,
+      callerAvatarId: caller?.avatar_id || null,
+      callerAvId: caller?.avatar_id || null,
+      caller: {
+        id: call.caller_id,
+        full_name: callerName,
+        name: callerName,
+        avatar_id: caller?.avatar_id || null,
+      },
+      groupName: call.group_name || null,
+    };
+  }
+
+  async _onIncomingCall(payload) {
+    const verifiedCall = await this.getVerifiedIncomingCall(payload);
+    if (!verifiedCall) return;
+    this._lastIncoming = verifiedCall;
+    this._callType     = verifiedCall.callType;
     if (this._state === STATE.IDLE) this._state = STATE.RINGING;
-    this.emit("incoming_call", payload);
-    try { window.dispatchEvent(new CustomEvent("nova:incoming_call", { detail: payload })); } catch {}
-    const callerId = payload.callerId || payload.caller?.id;
-    if (callerId) {
-      this._broadcastToUser(callerId, "call_ringing", {
-        callId: payload.callId,
+    this.emit("incoming_call", verifiedCall);
+    try { window.dispatchEvent(new CustomEvent("nova:incoming_call", { detail: verifiedCall })); } catch {}
+    if (verifiedCall.callerId) {
+      this._broadcastToUser(verifiedCall.callerId, "call_ringing", {
+        callId: verifiedCall.callId,
         calleeId: this._userId,
       });
     }
@@ -637,24 +669,18 @@ class CallService extends Emitter {
   }
 
   // [PUSH-1] Use pushService.sendPushToUser() — consistent, auth-handled
-  _sendCallPush({ calleeId, callId, callerName, callerAvId, callType }) {
+  _sendCallPush({ calleeId, callId, callType }) {
     return pushService.sendPushToUser({
       recipientUserId: calleeId,
       actorUserId:     this._userId,
       type:            "incoming_call",
       entityId:        callId,
-      title:           `📞 ${callerName} is calling`,
+      title:           "Incoming call",
       message:         `Incoming ${callType === "video" ? "video" : "voice"} call — tap to answer`,
       metadata: {
-        // [PUSH-2] All fields the SW needs for call notification
         url:          "/messages",
         callId,
         call_id:      callId,
-        callerName,
-        caller_name:  callerName,
-        callerAvId,
-        callerAvatarId: callerAvId,
-        caller_avatar_id: callerAvId,
         callType,
         call_type:    callType,
         notification_id: `call_${callId}`,

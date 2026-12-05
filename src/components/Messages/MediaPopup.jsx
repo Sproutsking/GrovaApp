@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import ReactDOM from "react-dom";
-import { Smile, Image, Film, Paperclip, X } from "lucide-react";
+import { Smile, Image, Film, Paperclip } from "lucide-react";
 import EmojiPanel from "./EmojiPanel";
 import GifPanel from "./GifPanel";
 import MemePanel from "./MemePanel";
@@ -47,7 +47,6 @@ const MediaPopup = ({
     if (!triggerRect) return {};
 
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
 
     // Place toolbar just above the trigger button (the + button)
     let top = triggerRect.top - TOOLBAR_HEIGHT - 4;
@@ -67,6 +66,8 @@ const MediaPopup = ({
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const panelWidth = Math.min(PANEL_WIDTH, vw - 16);
+    const panelHeight = Math.min(PANEL_HEIGHT, vh - 16);
     const midY = vh / 2;
     const midX = vw / 2;
 
@@ -78,19 +79,19 @@ const MediaPopup = ({
     // ── Vertical ──
     if (triggerCenterY > midY + 20) {
       // Click is below midpoint → open ABOVE
-      top = triggerRect.top - TOOLBAR_HEIGHT - TOOLBAR_GAP - PANEL_HEIGHT;
+      top = triggerRect.top - TOOLBAR_HEIGHT - TOOLBAR_GAP - panelHeight;
     } else if (triggerCenterY < midY - 20) {
       // Click is above midpoint → open BELOW
       top = triggerRect.bottom + TOOLBAR_GAP + 4;
     } else {
       // Near middle → default above
-      top = triggerRect.top - TOOLBAR_HEIGHT - TOOLBAR_GAP - PANEL_HEIGHT;
+      top = triggerRect.top - TOOLBAR_HEIGHT - TOOLBAR_GAP - panelHeight;
     }
 
     // ── Horizontal ──
     if (triggerCenterX > midX) {
       // Right half → open to the LEFT
-      left = triggerRect.right - PANEL_WIDTH;
+      left = triggerRect.right - panelWidth;
     } else {
       // Left half → open to the RIGHT
       left = triggerRect.left;
@@ -98,11 +99,22 @@ const MediaPopup = ({
 
     // ── Final clamp to viewport ──
     if (top < 8) top = 8;
-    if (top + PANEL_HEIGHT > vh - 8) top = vh - PANEL_HEIGHT - 8;
+    if (top + panelHeight > vh - 8) top = vh - panelHeight - 8;
     if (left < 8) left = 8;
-    if (left + PANEL_WIDTH > vw - 8) left = vw - PANEL_WIDTH - 8;
+    if (left + panelWidth > vw - 8) left = vw - panelWidth - 8;
 
-    return { position: "fixed", top, left, zIndex: 200001 };
+    return {
+      position: "fixed",
+      top,
+      left,
+      width: panelWidth,
+      height: panelHeight,
+      maxWidth: "calc(100vw - 16px)",
+      maxHeight: "calc(100vh - 16px)",
+      overflow: "auto",
+      boxSizing: "border-box",
+      zIndex: 200001,
+    };
   }, [triggerRect]);
 
   // ─── FILE INPUT HANDLER ───────────────────────────────────────────

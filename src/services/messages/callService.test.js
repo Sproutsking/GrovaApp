@@ -4,6 +4,7 @@ import callService from "./callService";
 jest.mock("../config/supabase", () => ({
   supabase: {
     rpc: jest.fn(),
+    from: jest.fn(),
   },
 }));
 
@@ -12,7 +13,10 @@ describe("callService missed-call events", () => {
 
   beforeEach(() => {
     callService._userId = "callee";
-    callService._activeCallId = null;
+    callService._activeCallId = "call-1";
+    callService._lastIncoming = null;
+    callService._callParticipantIds = new Set(["callee", "caller"]);
+    callService._state = "idle";
     emitSpy = jest.spyOn(callService, "emit");
     jest.spyOn(callService, "_clearRingTimeout").mockImplementation(() => {});
     jest.spyOn(callService, "_cleanupPeer").mockImplementation(() => {});
@@ -23,11 +27,15 @@ describe("callService missed-call events", () => {
     jest.restoreAllMocks();
     callService._userId = null;
     callService._activeCallId = null;
+    callService._lastIncoming = null;
+    callService._callParticipantIds.clear();
+    callService._state = "idle";
   });
 
   it("notifies the callee when the caller ends an unanswered call", () => {
     callService._onCallEnd({
       callId: "call-1",
+      senderId: "caller",
       endedBy: "caller",
       status: "no_answer",
     });
@@ -37,12 +45,116 @@ describe("callService missed-call events", () => {
 
   it("does not count answered, declined, or self-ended calls as missed", () => {
     [
-      { callId: "call-answered", endedBy: "caller", status: "ended" },
-      { callId: "call-declined", endedBy: "caller", status: "declined" },
-      { callId: "call-self", endedBy: "callee", status: "no_answer" },
-    ].forEach((event) => callService._onCallEnd(event));
+      { callId: "call-answered", senderId: "caller", endedBy: "caller", status: "ended" },
+      { callId: "call-declined", senderId: "caller", endedBy: "caller", status: "declined" },
+      { callId: "call-self", senderId: "callee", endedBy: "callee", status: "no_answer" },
+    ].forEach((event) => {
+      callService._activeCallId = event.callId;
+      callService._onCallEnd(event);
+    });
 
     expect(emitSpy).not.toHaveBeenCalledWith("missed_call", expect.anything());
+  });
+
+  it("ignores call-end events for a different call", () => {
+    callService._onCallEnd({
+      callId: "another-call",
+      senderId: "attacker",
+      endedBy: "attacker",
+      status: "no_answer",
+    });
+
+    expect(emitSpy).not.toHaveBeenCalledWith("call_ended", expect.anything());
+  });
+
+  it("uses the authorized caller profile instead of incoming payload identity", async () => {
+    const activeCall = {
+      id: "call-1",
+      caller_id: "caller",
+      callee_ids: ["callee"],
+      status: "ringing",
+      call_type: "audio",
+      group_name: "Authorized group",
+    };
+    const callerProfile = {
+      id: "caller",
+      full_name: "Verified Profile",
+      username: "verified",
+      avatar_id: "trusted-avatar",
+    };
+    jest.spyOn(supabase, "from").mockImplementation((table) => ({
+      select: jest.fn(() => ({
+        eq: jest.fn(() => ({
+          maybeSingle: jest.fn().mockResolvedValue({
+            data: table === "active_calls" ? activeCall : callerProfile,
+            error: null,
+          }),
+        })),
+      })),
+    }));
+    jest.spyOn(callService, "_broadcastToUser").mockResolvedValue(true);
+
+    await callService._onIncomingCall({
+      callId: "call-1",
+      callerId: "caller",
+      senderId: "caller",
+      callerName: "Impersonated Contact",
+      callerAvatarId: "attacker-avatar",
+      callType: "video",
+      groupName: "Spoofed group",
+    });
+
+    expect(emitSpy).toHaveBeenCalledWith(
+      "incoming_call",
+      expect.objectContaining({
+        callerName: "Verified Profile",
+        callerAvatarId: "trusted-avatar",
+        callType: "audio",
+        groupName: "Authorized group",
+      }),
+    );
+    expect(emitSpy).not.toHaveBeenCalledWith(
+      "incoming_call",
+      expect.objectContaining({ callerName: "Impersonated Contact" }),
+    );
+  });
+
+  it("uses a neutral identity when the authorized caller profile cannot be loaded", async () => {
+    jest.spyOn(supabase, "from").mockImplementation((table) => ({
+      select: jest.fn(() => ({
+        eq: jest.fn(() => ({
+          maybeSingle: jest.fn().mockResolvedValue(table === "active_calls"
+            ? {
+              data: {
+                id: "call-1",
+                caller_id: "caller",
+                callee_ids: ["callee"],
+                status: "ringing",
+                call_type: "audio",
+              },
+              error: null,
+            }
+            : { data: null, error: { message: "Profile lookup failed" } }),
+        })),
+      })),
+    }));
+    jest.spyOn(callService, "_broadcastToUser").mockResolvedValue(true);
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+
+    await callService._onIncomingCall({
+      callId: "call-1",
+      callerId: "caller",
+      callerName: "Impersonated Contact",
+      callerAvatarId: "attacker-avatar",
+    });
+
+    expect(emitSpy).toHaveBeenCalledWith(
+      "incoming_call",
+      expect.objectContaining({
+        callerName: "Caller",
+        callerAvatarId: null,
+      }),
+    );
   });
 });
 

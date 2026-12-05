@@ -710,36 +710,23 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       if (!callData) return;
       callService._onIncomingCall({
         callId:         callData.call_id          || callData.callId,
-        callType:       callData.call_type         || callData.callType        || "audio",
-        type:           callData.call_type         || callData.callType        || "audio",
-        callerId:       callData.actor_user_id     || callData.callerId,
-        callerName:     callData.caller_name       || callData.callerName      || "Caller",
-        name:           callData.caller_name       || callData.callerName      || "Caller",
-        callerAvatarId: callData.caller_avatar_id  || callData.callerAvatarId  || null,
-        callerAvId:     callData.caller_avatar_id  || callData.callerAvatarId  || null,
-        caller: {
-          id:        callData.actor_user_id     || null,
-          full_name: callData.caller_name       || "Caller",
-          avatar_id: callData.caller_avatar_id  || null,
-        },
       });
     });
 
     // ── OS notification: user tapped "Accept" on call notification ────────
-    const unsubAcceptNotif = pushService.on("call_accepted_from_notification", (callData) => {
+    const unsubAcceptNotif = pushService.on("call_accepted_from_notification", async (callData) => {
       if (!callData) return;
-      setAcceptedCallData({
-        callId:   callData.call_id     || callData.callId,
-        name:     callData.caller_name || callData.callerName || "Caller",
-        type:     callData.call_type   || callData.callType   || "audio",
-        outgoing: false,
-        accepted: true,
-        user: {
-          id:        callData.actor_user_id    || null,
-          full_name: callData.caller_name      || "Caller",
-          avatar_id: callData.caller_avatar_id || null,
-        },
-      });
+      let verifiedCall;
+      try {
+        verifiedCall = await callService.getVerifiedIncomingCall({
+          callId: callData.call_id || callData.callId,
+        });
+      } catch (error) {
+        console.warn("[App] Could not verify accepted call notification:", error.message);
+        return;
+      }
+      if (!verifiedCall) return;
+      setAcceptedCallData({ ...verifiedCall, outgoing: false, accepted: true });
       setShowActiveCall(true);
       setShowMessages(false);
     });
