@@ -23,6 +23,7 @@ This directory contains the canonical product and architecture documents. Root-l
 - [Help and FAQ](HELP_FAQ.md) - user-facing support content.
 - [Sports and News Pipelines](SPORTS_AND_NEWS_PIPELINES.md) - domain-specific pipeline notes.
 - [Push Notifications](PUSH_NOTIFICATIONS.md) - Firebase configuration, secure rollout, and no-send verification.
+- [Calling System](CALLING_SYSTEM.md) - WebRTC and Supabase calling architecture, strengths, security boundaries, and deployment checks.
 - [Distribution README](../src/services/distribution/README.md) - cross-platform publishing implementation.
 - [Web3 Payment Reference](../WEB3_PAYMENT_SYSTEM_REFERENCE.md) - payment architecture and security model.
 - [Founders Cards](FOUNDERS_CARDS.md) - registry setup, CEO controls, reservation expiry, and payment/refund boundaries.

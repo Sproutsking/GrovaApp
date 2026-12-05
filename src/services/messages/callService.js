@@ -37,8 +37,10 @@ class Emitter {
   clear() { this._map.clear(); }
 }
 
-async function dbWrite(queryFn) {
-  try { await queryFn(); } catch (e) { console.warn("[callService] db:", e.message); }
+async function callRpc(name, args) {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.message || `Call authorization failed (${name}).`);
+  return data;
 }
 
 class CallService extends Emitter {
@@ -137,31 +139,35 @@ class CallService extends Emitter {
       },
     };
 
-    const { error: activeCallError } = await supabase.from("active_calls").upsert({
-      id: callId,
-      caller_id: this._userId,
-      callee_ids: recipients,
-      call_type: callType,
-      group_name: groupName || null,
-      status: "ringing",
-    });
-    if (activeCallError) {
+    let authorizedRecipients;
+    try {
+      authorizedRecipients = await callRpc("start_call_invitation", {
+        p_call_id: callId,
+        p_callee_ids: recipients,
+        p_call_type: callType,
+        p_group_name: groupName || null,
+      });
+    } catch (error) {
       this._resetState();
-      throw new Error(`Could not register the call invitation: ${activeCallError.message}`);
+      throw new Error(`Could not register the call invitation: ${error.message}`);
+    }
+    if (!Array.isArray(authorizedRecipients) || authorizedRecipients.length === 0) {
+      this._resetState();
+      throw new Error("The call invitation could not be authorized.");
     }
     if (this._activeCallId !== callId || this._state !== STATE.RINGING) {
-      const { error } = await supabase.from("active_calls")
-        .update({ status: "ended", ended_at: new Date().toISOString() })
-        .eq("id", callId);
-      if (error) console.warn("[callService] Could not persist cancelled call:", error.message);
+      await callRpc("finish_call_invitation", {
+        p_call_id: callId,
+        p_status: "ended",
+      });
       return callId;
     }
 
-    await Promise.all(recipients.map(async (recipientId) => {
+    await Promise.all(authorizedRecipients.map(async (recipientId) => {
       await this._broadcastToUser(recipientId, "incoming_call", {
         ...invitePayload,
         groupName: groupName || null,
-        participantCount: participantCount || recipients.length + 1,
+        participantCount: participantCount || authorizedRecipients.length + 1,
       });
       if (this._activeCallId !== callId || this._state !== STATE.RINGING) return;
       await this._sendCallPush({ calleeId: recipientId, callId, callerName, callerAvId, callType });
@@ -188,18 +194,18 @@ class CallService extends Emitter {
       };
     }
 
-    const call     = this._lastIncoming;
-    const targetId = call?.callerId || call?.caller?.id;
-
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_answer", {
+    try {
+      const callerId = await callRpc("accept_call_invitation", { p_call_id: callId });
+      if (!callerId) throw new Error("This call is no longer available to answer.");
+      await this._broadcastToUser(callerId, "call_answer", {
         callId, calleeId: this._userId, calleeName: this._userName,
       });
+    } catch (error) {
+      this._resetState();
+      throw error;
     }
 
     this._state = STATE.CONNECTING;
-    const { error } = await supabase.from("active_calls").update({ status: "answered" }).eq("id", callId);
-    if (error) console.warn("[callService] Could not persist answered call:", error.message);
     this.emit("call_answered", { callId });
   }
 
@@ -212,21 +218,20 @@ class CallService extends Emitter {
       || this._lastIncoming?.callerId
       || this._lastIncoming?.caller?.id;
 
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_decline", {
-        callId: cid, calleeId: this._userId,
-      });
+    try {
+      if (targetId) {
+        await this._broadcastToUser(targetId, "call_decline", {
+          callId: cid, calleeId: this._userId,
+        });
+      }
+      if (cid) {
+        await callRpc("decline_call_invitation", { p_call_id: cid });
+      }
+    } finally {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this._resetState();
     }
-    if (cid) {
-      const { error } = await supabase.from("active_calls")
-        .update({ status: "declined", ended_at: new Date().toISOString() })
-        .eq("id", cid);
-      if (error) console.warn("[callService] Could not persist declined call:", error.message);
-    }
-
-    this._clearRingTimeout();
-    this._cleanupPeer();
-    this._resetState();
   }
 
   // ==========================================================================
@@ -241,30 +246,32 @@ class CallService extends Emitter {
 
     this._state = STATE.ENDED;
 
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_end", {
-        callId: cid, endedBy: this._userId,
-      });
-    }
-
-    dbWrite(() =>
-      supabase.from("active_calls")
-        .update({ status: "ended", ended_at: new Date().toISOString() })
-        .eq("id", cid)
-    );
-
-    this._clearRingTimeout();
-    this._cleanupPeer();
-    this.emit("call_ended", { callId: cid });
-
-    setTimeout(() => {
-      if (this._localStream) {
-        this._localStream.getTracks().forEach(t => t.stop());
-        this._localStream = null;
+    try {
+      if (targetId) {
+        await this._broadcastToUser(targetId, "call_end", {
+          callId: cid, endedBy: this._userId,
+        });
       }
-    }, 500);
+      if (cid) {
+        await callRpc("finish_call_invitation", {
+          p_call_id: cid,
+          p_status: "ended",
+        });
+      }
+    } finally {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this.emit("call_ended", { callId: cid });
 
-    this._resetState();
+      setTimeout(() => {
+        if (this._localStream) {
+          this._localStream.getTracks().forEach(t => t.stop());
+          this._localStream = null;
+        }
+      }, 500);
+
+      this._resetState();
+    }
   }
 
   async finishCallInvitation({ callId, recipientIds = [], status = "ended" }) {
@@ -273,13 +280,13 @@ class CallService extends Emitter {
     await Promise.all(targets.map((targetId) =>
       this._broadcastToUser(targetId, "call_end", { callId, endedBy: this._userId, status })
     ));
-    const { error } = await supabase.from("active_calls")
-      .update({ status, ended_at: new Date().toISOString() })
-      .eq("id", callId);
-    if (error) console.warn("[callService] Could not persist ended call:", error.message);
 
-    await Promise.all(targets.map(async (targetId) => {
-      if (!error) await this._sendCallCancellation(targetId, callId);
+    const cancellationTargets = await callRpc("finish_call_invitation", {
+      p_call_id: callId,
+      p_status: status,
+    });
+    await Promise.all((cancellationTargets || []).map(async (targetId) => {
+      await this._sendCallCancellation(targetId, callId);
     }));
     if (this._activeCallId === callId || this._lastIncoming?.callId === callId) {
       this._clearRingTimeout();
