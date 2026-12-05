@@ -403,13 +403,29 @@ const ArticleStoryCard = ({
           .story-card .story-header { padding: 10px 6px 8px; }
           .story-card .story-cover { height: auto; min-height: 0; aspect-ratio: 16 / 9; }
           .story-card.featured .story-cover { aspect-ratio: 4 / 3; }
-          .story-card .story-body,.story-card.featured .story-body { padding: 12px 6px; }
-          .story-card .story-body { gap: 8px; }
-          .story-card .story-card-actions { margin-top: 6px; }
+          .story-card .story-body,.story-card.featured .story-body { padding: 8px 6px 6px; }
+          .story-card .story-body { gap: 4px; }
+          .story-card .story-card-actions { margin-top: 0; }
+          .story-card .story-card-actions .category-tag {
+            height: 26px;
+            padding: 0 8px;
+            line-height: 1;
+            box-sizing: border-box;
+          }
+          .story-card .story-card-actions .inline-action-btn {
+            height: 28px;
+            min-height: 28px;
+            padding: 0 9px;
+            line-height: 1;
+          }
           .story-card .story-title { font-size: 21px; }
+          .story-card .story-card-meta { gap: 8px; margin-top: 2px; }
           .story-cover-title { left: 14px; right: 14px; bottom: 14px; font-size: 26px; }
           .story-card.featured .story-cover-title { left: 15px; right: 15px; bottom: 15px; }
-          .story-card .story-footer { padding: 7px 6px; }
+          .story-card .story-footer { padding: 2px 6px 4px; }
+          .story-card .story-footer .rp-panel { min-height: 28px; }
+          .story-card .story-footer .rp-btn,
+          .story-card .story-footer .rp-stat { min-height: 26px; padding: 3px 6px; }
           .story-header {
             padding: 16px 16px 10px;
           }
