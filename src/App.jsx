@@ -523,6 +523,15 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       setDmTargetUserId(targetUrl.searchParams.get("openUser") || null);
       setDmFocusComposer(targetUrl.searchParams.get("focusComposer") === "1");
       setDmNavigationKey((key) => key + 1);
+      if (targetUrl.searchParams.has("openUser") || targetUrl.searchParams.has("focusComposer")) {
+        targetUrl.searchParams.delete("openUser");
+        targetUrl.searchParams.delete("focusComposer");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
+        );
+      }
       return;
     }
 

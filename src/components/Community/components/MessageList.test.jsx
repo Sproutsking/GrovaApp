@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import MessageList from "./MessageList";
 
 jest.mock("../../../services/shared/mediaUrlService", () => ({
@@ -76,6 +76,27 @@ describe("MessageList presentation", () => {
     expect(container.querySelectorAll(".msg-avatar")).toHaveLength(0);
     expect(container.querySelectorAll(".msg-avatar-spacer")).toHaveLength(0);
     expect(container.querySelectorAll(".msg-user-name")).toHaveLength(0);
+  });
+
+  it("allows persisted messages to be selected and reports the selected message", () => {
+    const message = makeMessage();
+    const onToggleMessageSelection = jest.fn();
+    render(
+      <MessageList
+        messages={[message]}
+        pendingMessages={[]}
+        loading={false}
+        userId="me"
+        currentUser={{ id: "me", fullName: "Me" }}
+        messagesEndRef={React.createRef()}
+        selectionMode
+        onToggleMessageSelection={onToggleMessageSelection}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Select message" }));
+
+    expect(onToggleMessageSelection).toHaveBeenCalledWith(message);
   });
 
   it("renders outgoing delivery status with a scalable SVG check icon", () => {

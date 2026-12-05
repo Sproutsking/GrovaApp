@@ -23,6 +23,21 @@ opt-outs.
 
 ## What I investigated and fixed
 
+### Community messages and per-community controls (2026-12-05)
+
+- Added authenticated push delivery for newly sent community messages to
+  other community members. The edge function verifies the message, community
+  membership, channel visibility, notification preferences, and the sender
+  before attempting FCM or legacy Web Push delivery.
+- Added a per-member, per-community setting for all messages, mentions only,
+  or off. The community Notifications menu now loads and saves this setting;
+  off is enforced by the push function, rather than only changing the UI.
+- Added migration 155 for the preference table and a service-role-only helper
+  that checks channel visibility before a push can disclose message content.
+- These changes are local code only until migration 155 and the updated
+  `send-push-fcm` function are deployed. Device delivery still needs live
+  Android, iOS Home Screen PWA, and desktop browser verification.
+
 1. I traced a real direct-message notification through the push function. The
    function found six legacy subscriptions, no FCM subscriptions, and initially
    failed to send to every legacy endpoint.

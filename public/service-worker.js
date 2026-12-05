@@ -1,5 +1,5 @@
 // ============================================================================
-// public/service-worker.js — Xeevia v13 STANDALONE PRESERVATION
+// public/service-worker.js — Xeevia v14 STANDALONE PRESERVATION
 // ============================================================================
 // FIXES vs v12:
 //   [FIX-SW-1] REMOVED the aggressive "wipe all old caches then skipWaiting"
@@ -30,10 +30,10 @@
 // Force a fresh service-worker install when the app UI has been updated.
 // This is the cache-busting step that prevents stale browsers from continuing to
 // serve the old shell after a layout fix has already been pushed.
-const CACHE_NAME = "xeevia-v2026-sw20";
+const CACHE_NAME = "xeevia-v2026-sw21";
 const CLOUDINARY_CACHE = "xeevia-cloudinary-v1";
 const CLOUDINARY_DOMAINS = ["res.cloudinary.com"];
-const SW_VERSION = "xeevia-1.0.21";
+const SW_VERSION = "xeevia-1.0.22";
 const DB_NAME = "xeevia-sw-db";
 const DB_VERSION = 1;
 const STORE_NAME = "pending-payloads";
@@ -118,7 +118,7 @@ async function getAllPendingPayloads() {
 // We simply pre-cache static assets and let the browser activate us naturally
 // on the next page load. This preserves the PWA standalone display mode.
 self.addEventListener("install", (event) => {
-  console.log("[SW v13] Installing", CACHE_NAME);
+  console.log("[SW v14] Installing", CACHE_NAME);
   if (PUSH_ONLY) {
     event.waitUntil(self.skipWaiting());
     return;
@@ -147,7 +147,7 @@ self.addEventListener("install", (event) => {
 // [FIX-SW-3] Old cache cleanup happens here — safe because by the time
 // activate fires, the new SW is fully in control and the app has reloaded.
 self.addEventListener("activate", (event) => {
-  console.log("[SW v13] Activating", CACHE_NAME);
+  console.log("[SW v14] Activating", CACHE_NAME);
   if (PUSH_ONLY) {
     event.waitUntil(self.clients.claim());
     return;
@@ -160,7 +160,7 @@ self.addEventListener("activate", (event) => {
           keys
             .filter((k) => k !== CACHE_NAME)
             .map((k) => {
-              console.log("[SW v13] Deleting old cache:", k);
+              console.log("[SW v14] Deleting old cache:", k);
               return caches.delete(k);
             }),
         ),
@@ -333,7 +333,7 @@ function _markSeen(payload) {
 // ─── Push Event ───────────────────────────────────────────────────────────────
 self.addEventListener("push", (event) => {
   if (!event.data) {
-    console.warn("[SW v13] Push received with no data.");
+    console.warn("[SW v14] Push received with no data.");
     event.waitUntil(
       self.registration.showNotification("Xeevia", {
         body: "You have a new notification",
@@ -350,7 +350,7 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data.json();
   } catch (parseErr) {
-    console.warn("[SW v13] Push payload is not valid JSON:", parseErr.message);
+    console.warn("[SW v14] Push payload is not valid JSON:", parseErr.message);
     const text = event.data.text() || "";
     payload = {
       title: "Xeevia",
@@ -374,7 +374,7 @@ self.addEventListener("push", (event) => {
   }
 
   const type = payload?.data?.type || "general";
-  console.log("[SW v13] Push received — type:", type);
+  console.log("[SW v14] Push received — type:", type);
 
   if (type !== "call_cancelled") storePayload(payload);
 
@@ -406,7 +406,7 @@ self.addEventListener("push", (event) => {
       }
 
       if (_isDuplicatePush(payload)) {
-        console.debug("[SW v13] Deduplicated:", type);
+        console.debug("[SW v14] Deduplicated:", type);
         return;
       }
       _markSeen(payload);
@@ -432,7 +432,7 @@ async function _showOsNotificationSafe(payload) {
     await _showOsNotification(payload);
   } catch (err) {
     console.error(
-      "[SW v13] _showOsNotification threw:",
+      "[SW v14] _showOsNotification threw:",
       err.message,
       "— showing fallback",
     );
@@ -449,7 +449,7 @@ async function _showOsNotificationSafe(payload) {
       });
     } catch (fbErr) {
       console.error(
-        "[SW v13] Fallback notification also failed:",
+        "[SW v14] Fallback notification also failed:",
         fbErr.message,
       );
     }
@@ -463,7 +463,7 @@ function _showOsNotification(payload) {
   const notifId =
     data.notification_id ||
     data.call_id ||
-    data.entity_id ||
+    (type === "dm" ? null : data.entity_id) ||
     `xeevia_${Date.now()}`;
   const isCall = type === "incoming_call";
   const isDM = type === "dm";
@@ -471,7 +471,7 @@ function _showOsNotification(payload) {
   const tag = isCall
     ? `call_${data.call_id || notifId}`
     : isDM
-      ? `dm_${data.conversation_id || notifId}`
+      ? `dm_${notifId}`
       : `notif_${notifId}`;
 
   const options = {
@@ -479,7 +479,7 @@ function _showOsNotification(payload) {
     icon: "/notification-icon.png",
     badge: "/logo192.png",
     tag,
-    renotify: true,
+    renotify: !isDM,
     silent: false,
     requireInteraction: isCall,
     vibrate: isCall
@@ -671,7 +671,7 @@ self.addEventListener("message", (event) => {
       // update card — never automatically. This means the app reloads
       // cleanly with a full cache already populated, so Chrome never
       // sees a blank/broken manifest during the transition.
-      console.log("[SW v13] SKIP_WAITING received — user-initiated update");
+      console.log("[SW v14] SKIP_WAITING received — user-initiated update");
       self.skipWaiting();
       break;
 
@@ -750,7 +750,7 @@ async function _focusOrOpen(url) {
     const newClient = await self.clients.openWindow(absoluteUrl);
     return newClient;
   } catch (err) {
-    console.error("[SW v13] Failed to open window:", err);
+    console.error("[SW v14] Failed to open window:", err);
     return null;
   }
 }

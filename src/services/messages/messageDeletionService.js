@@ -29,6 +29,7 @@ const messageDeletionService = {
     if (!data || !Array.isArray(data.deleted_ids)) throw new Error("The deletion request returned an invalid response.");
     return {
       deletedIds: data.deleted_ids.map(String),
+      staleIds: Array.isArray(data.stale_ids) ? data.stale_ids.map(String) : [],
       requestedCount: Number(data.requested_count) || 0,
       hiddenCount: Number(data.hidden_count) || 0,
       batchId: data.batch_id || null,
@@ -54,7 +55,10 @@ const messageDeletionService = {
     });
     if (error) throw error;
     if (!data || !Array.isArray(data.deleted_ids)) throw new Error("The deletion response returned an invalid result.");
-    return data.deleted_ids.map(String);
+    return {
+      deletedIds: data.deleted_ids.map(String),
+      staleIds: Array.isArray(data.stale_ids) ? data.stale_ids.map(String) : [],
+    };
   },
 
   subscribeToRequests(userId, onChange) {

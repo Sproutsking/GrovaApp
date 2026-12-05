@@ -1,9 +1,23 @@
 import { supabase } from "../config/supabase";
 import communityState from "./CommunityStateManager";
 import communityMessageService from "./communityMessageService";
+import pushService from "../notifications/pushService";
 
 jest.mock("../config/supabase", () => ({
-  supabase: { from: jest.fn() },
+  supabase: {
+    from: jest.fn(),
+    rpc: jest.fn().mockResolvedValue({ data: [], error: null }),
+  },
+}));
+
+jest.mock("../notifications/pushService", () => ({
+  __esModule: true,
+  default: { sendPushToUser: jest.fn() },
+}));
+
+jest.mock("../messages/messageDeletionService", () => ({
+  __esModule: true,
+  default: { getHiddenMessageIds: jest.fn().mockResolvedValue([]) },
 }));
 
 const createQuery = (result) => {
@@ -32,6 +46,8 @@ describe("communityMessageService message pagination", () => {
   beforeEach(() => {
     communityState.reset();
     supabase.from.mockReset();
+    supabase.rpc.mockReset().mockResolvedValue({ data: [], error: null });
+    pushService.sendPushToUser.mockReset().mockResolvedValue({ sent: 1 });
   });
 
   it("loads only the latest 50 messages and keeps them chronologically ordered", async () => {
@@ -82,5 +98,73 @@ describe("communityMessageService message pagination", () => {
     await expect(communityMessageService.loadMessages("channel-1")).rejects.toThrow("query failed");
 
     errorSpy.mockRestore();
+  });
+
+  it("sends a community message push to other members but not the sender", async () => {
+    const query = createQuery({
+      data: [
+        { user_id: "sender-1" },
+        { user_id: "recipient-1" },
+        { user_id: "recipient-2" },
+      ],
+      error: null,
+    });
+    supabase.from.mockReturnValue(query);
+
+    await communityMessageService._triggerCommunityMessagePush({
+      channelId: "channel-1",
+      communityId: "community-1",
+      messageId: "message-1",
+      senderId: "sender-1",
+      content: "Hello community",
+      channelName: "general",
+    });
+
+    expect(supabase.from).toHaveBeenCalledWith("community_members");
+    expect(pushService.sendPushToUser).toHaveBeenCalledTimes(2);
+    expect(pushService.sendPushToUser).toHaveBeenCalledWith(expect.objectContaining({
+      recipientUserId: "recipient-1",
+      actorUserId: "sender-1",
+      type: "community_message",
+      entityId: "message-1",
+      message: "Hello community",
+      metadata: expect.objectContaining({
+        community_id: "community-1",
+        channel_id: "channel-1",
+        channel_name: "general",
+        url: "/community/community-1",
+      }),
+    }));
+  });
+
+  it("starts community push delivery after the message is saved", async () => {
+    const memberQuery = createQuery({
+      data: [{ user_id: "recipient-1" }],
+      error: null,
+    });
+    supabase.from.mockReturnValue(memberQuery);
+    supabase.rpc.mockResolvedValue({
+      data: { id: "message-2", channel_id: "channel-1", user_id: "sender-1" },
+      error: null,
+    });
+
+    await communityMessageService.saveToDatabase(
+      "channel-1",
+      "sender-1",
+      "A saved message",
+      "temp-1",
+      { id: "sender-1", username: "sender" },
+      null,
+      [],
+      "community-1",
+      { name: "general" },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(pushService.sendPushToUser).toHaveBeenCalledWith(expect.objectContaining({
+      recipientUserId: "recipient-1",
+      type: "community_message",
+      entityId: "message-2",
+    }));
   });
 });

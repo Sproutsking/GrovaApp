@@ -166,6 +166,7 @@ function buildTitle(type: string, d: Record<string, unknown>): string {
     transfer_sent: "📤 Transfer sent",
     profile_view: "Someone viewed your profile",
     unlock: "Your story was unlocked",
+    community_message: `New message in #${cleanText(d.channel_name, 60) || "community"}`,
   };
   return map[type] ?? "Xeevia";
 }
@@ -184,6 +185,8 @@ function buildBody(type: string, d: Record<string, unknown>): string {
       return `${actor} commented on your content`;
     case "comment_reply":
       return `${actor} replied to your comment`;
+    case "community_message":
+      return `${actor}: ${cleanText(d.message, 400)}`;
     case "follow":
       return `${actor} started following you`;
     case "share":
@@ -207,6 +210,10 @@ function buildDeepLink(
     case "incoming_call":
     case "dm":
       return "/messages";
+    case "community_message": {
+      const communityId = String(d.community_id ?? d.communityId ?? "");
+      return communityId ? `/community/${encodeURIComponent(communityId)}` : "/";
+    }
     case "like":
     case "comment":
     case "comment_reply":
@@ -319,6 +326,8 @@ function buildFcmMessage(params: {
       (merged.caller_avatar_id as string) || (merged.callerAvatarId as string) || "",
     message: (merged.message as string) ?? "",
     sender_name: (merged.senderName as string) ?? "",
+    community_id: (merged.community_id as string) ?? "",
+    channel_id: (merged.channel_id as string) ?? "",
   };
 
   if (type === "call_cancelled") {
@@ -351,6 +360,7 @@ function buildFcmMessage(params: {
           sound: "default",
           channel_id: isCall ? "calls" : "notifications",
           priority: isCall || type === "dm" ? "max" : "high",
+          tag: `${type === "dm" ? "dm" : "notif"}_${notifId}`,
         },
       },
       // Web push options (for web version if any)
@@ -363,6 +373,7 @@ function buildFcmMessage(params: {
           body,
           icon: "/notification-icon.png",
           badge: "/logo192.png",
+          tag: `${type === "dm" ? "dm" : "notif"}_${notifId}`,
           click_action: `https://app.xeevia.com${deeplink}`,
         },
       },
@@ -375,6 +386,9 @@ function buildFcmMessage(params: {
               body,
             },
             sound: "default",
+            ...(type === "dm" && merged.conversation_id
+              ? { "thread-id": String(merged.conversation_id) }
+              : {}),
             "custom-data": {
               deeplink_path: deeplink,
               notification_id: notifId,
@@ -450,6 +464,71 @@ async function contentOwnerMatches(
       return false;
     }
     return data?.user_id === recipientId;
+}
+
+function normalizeCommunityMention(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[@#]/g, "");
+}
+
+async function isCommunityMessageMentioned(
+  supa: SupabaseClient<any, "public", "public">,
+  communityId: string,
+  recipientId: string,
+  content: string,
+): Promise<boolean> {
+  const mentions = [...content.matchAll(/(^|\s)@(&?)([^\s@#]+)/g)]
+    .map((match) => ({ isRole: match[2] === "&", slug: normalizeCommunityMention(match[3]) }));
+  if (!mentions.length) return false;
+  if (mentions.some((mention) => !mention.isRole && ["everyone", "here"].includes(mention.slug))) {
+    return true;
+  }
+
+  const directMentionSlugs = new Set(mentions.filter((mention) => !mention.isRole).map(({ slug }) => slug));
+  if (directMentionSlugs.size) {
+    const { data: profile, error } = await supa
+      .from("profiles")
+      .select("username, full_name")
+      .eq("id", recipientId)
+      .maybeSingle();
+    if (error) {
+      console.error("[FCM] Could not verify community message mention:", error.message);
+      return false;
+    }
+    if (
+      directMentionSlugs.has(normalizeCommunityMention(profile?.username))
+      || directMentionSlugs.has(normalizeCommunityMention(profile?.full_name))
+    ) return true;
+  }
+
+  const roleSlugs = new Set(mentions.filter((mention) => mention.isRole).map(({ slug }) => slug));
+  if (!roleSlugs.size) return false;
+
+  const [{ data: member, error: memberError }, { data: assignments, error: assignmentsError }] = await Promise.all([
+    supa
+      .from("community_members")
+      .select("role:community_roles!role_id(name)")
+      .eq("community_id", communityId)
+      .eq("user_id", recipientId)
+      .maybeSingle(),
+    supa
+      .from("community_member_roles")
+      .select("role:community_roles!role_id(name)")
+      .eq("community_id", communityId)
+      .eq("user_id", recipientId),
+  ]);
+  if (memberError || assignmentsError) {
+    console.error("[FCM] Could not verify community role mention:", memberError?.message || assignmentsError?.message);
+    return false;
+  }
+  const roleNames = [
+    member?.role?.name,
+    ...(assignments || []).map((assignment: { role?: { name?: string } }) => assignment.role?.name),
+  ];
+  return roleNames.some((name) => roleSlugs.has(normalizeCommunityMention(name)));
 }
 
 async function authorizePushEvent(
@@ -661,6 +740,89 @@ async function authorizePushEvent(
       );
     }
 
+    if (type === "community_message" && entityId) {
+      const channelId = String(metadata.channel_id ?? metadata.channelId ?? "");
+      if (!channelId) return false;
+
+      const { data: message, error: messageError } = await supa
+        .from("community_messages")
+        .select("id, channel_id, user_id, content")
+        .eq("id", entityId)
+        .eq("channel_id", channelId)
+        .eq("user_id", actorId)
+        .is("deleted_at", null)
+        .gte("created_at", recentAfter)
+        .maybeSingle();
+      if (messageError) {
+        console.error("[FCM] Could not verify community message:", messageError.message);
+        return false;
+      }
+      if (!message) return false;
+
+      const { data: channel, error: channelError } = await supa
+        .from("community_channels")
+        .select("id, community_id")
+        .eq("id", channelId)
+        .maybeSingle();
+      if (channelError) {
+        console.error("[FCM] Could not verify community channel:", channelError.message);
+        return false;
+      }
+      const communityId = String(channel?.community_id || "");
+      if (!communityId || (metadata.community_id && String(metadata.community_id) !== communityId)) return false;
+
+      const { data: canViewChannel, error: channelAccessError } = await supa.rpc(
+        "can_receive_community_channel_push",
+        {
+          p_community_id: communityId,
+          p_channel_id: channelId,
+          p_user_id: recipientId,
+        },
+      );
+      if (channelAccessError) {
+        console.error("[FCM] Could not verify community channel access:", channelAccessError.message);
+        return false;
+      }
+      if (canViewChannel !== true) return false;
+
+      const [{ data: recipientMembership, error: membershipError }, { data: communityPreferences, error: communityPreferenceError }, { data: channelPreferences, error: channelPreferenceError }] = await Promise.all([
+        supa
+          .from("community_members")
+          .select("user_id")
+          .eq("community_id", communityId)
+          .eq("user_id", recipientId)
+          .maybeSingle(),
+        supa
+          .from("community_user_notification_preferences")
+          .select("message_mode")
+          .eq("community_id", communityId)
+          .eq("user_id", recipientId)
+          .maybeSingle(),
+        supa
+          .from("channel_notification_preferences")
+          .select("mode")
+          .eq("channel_id", channelId)
+          .eq("user_id", recipientId)
+          .maybeSingle(),
+      ]);
+      if (membershipError || communityPreferenceError || channelPreferenceError) {
+        console.error(
+          "[FCM] Could not verify community notification settings:",
+          membershipError?.message || communityPreferenceError?.message || channelPreferenceError?.message,
+        );
+        return false;
+      }
+      if (!recipientMembership) return false;
+
+      const modes = [communityPreferences?.message_mode || "all", channelPreferences?.mode || "all"];
+      if (modes.includes("none")) return false;
+      if (
+        modes.includes("mentions")
+        && !await isCommunityMessageMentioned(supa, communityId, recipientId, String(message.content || ""))
+      ) return false;
+      return true;
+    }
+
     if (type === "incoming_call") {
       const callId = String(entityId || metadata.callId || metadata.call_id || "");
       if (!callId) return false;
@@ -869,6 +1031,7 @@ serve(async (req: Request) => {
     "new_story",
     "share",
     "unlock",
+    "community_message",
   ];
   if (
     socialTypes.includes(type) &&
@@ -902,6 +1065,7 @@ serve(async (req: Request) => {
     new_story: "notify_followers",
     unlock: "notify_unlocks",
     dm: "notify_messages",
+    community_message: "notify_messages",
     incoming_call: "notify_calls",
     payment_confirmed: "notify_payments",
     transfer_received: "notify_payments",
@@ -988,6 +1152,16 @@ serve(async (req: Request) => {
     caller_avatar_id: actorProfile?.avatar_id || "",
   };
 
+  if (type === "community_message") {
+    merged.message = cleanText(messageOverride ?? metadata.message, 500);
+    merged.community_id = String(metadata.community_id ?? "");
+    merged.channel_id = String(metadata.channel_id ?? "");
+    merged.channel_name = cleanText(metadata.channel_name, 60) || "community";
+    if (!merged.community_id || !merged.channel_id) {
+      return json({ error: "Community and channel are required for a community message push" }, 400);
+    }
+  }
+
   if (type === "dm") {
     const { data: latestMessage, error: messageError } = await supa
       .from("messages")
@@ -1042,11 +1216,13 @@ serve(async (req: Request) => {
     caller_avatar_id: String(merged.caller_avatar_id || merged.callerAvatarId || ""),
     message: String(merged.message ?? ""),
     sender_name: String(merged.senderName ?? ""),
+    community_id: String(merged.community_id ?? ""),
+    channel_id: String(merged.channel_id ?? ""),
   };
   const legacyTag = type === "incoming_call"
     ? `call_${legacyData.call_id || notifId}`
     : type === "dm"
-    ? `dm_${legacyData.conversation_id || notifId}`
+    ? `dm_${notifId}`
     : `notif_${notifId}`;
   const legacyPayload = JSON.stringify({
     title: notifTitle,
@@ -1054,7 +1230,7 @@ serve(async (req: Request) => {
     icon: "/notification-icon.png",
     badge: "/logo192.png",
     tag: legacyTag,
-    renotify: true,
+    renotify: type !== "dm",
     requireInteraction: isCall,
     vibrate: isCall ? [500, 100, 500, 100, 500] : [200, 100, 200],
     actions: isCall

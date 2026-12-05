@@ -562,6 +562,20 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         }, {})
       : {},
   }));
+  const selectedMessages = communityMessages.filter((message) =>
+    selectedMessageIds.includes(String(message.id)),
+  );
+  const toggleMessageSelection = useCallback((message) => {
+    const messageId = String(message.id);
+    setSelectedMessageIds((current) => current.includes(messageId)
+      ? current.filter((id) => id !== messageId)
+      : [...current, messageId]);
+  }, []);
+
+  useEffect(() => {
+    setSelectionMode(false);
+    setSelectedMessageIds([]);
+  }, [group?.id]);
 
   const bgStyle     = backgroundService.getBgStyle?.(selectedBg) ?? {};
   const bgs         = backgroundService.getBackgrounds?.() ?? [];
@@ -805,6 +819,9 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
                 const touch = event.touches?.[0];
                 setMessageContextMenu({ x: touch?.clientX || 24, y: touch?.clientY || 120, message });
               }}
+              selectionMode={selectionMode}
+              selectedMessageIds={selectedMessageIds}
+              onToggleMessageSelection={toggleMessageSelection}
               onProfileClick={(user) => user && setProfileTarget(user)}
               onReply={setReplyTo}
               onReplyNavigate={(_, messageId) => {
@@ -841,8 +858,21 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         )}
       </div>
 
+      <MessageDeletionControls
+        kind="group"
+        conversationId={group?.id}
+        userId={uid}
+        selectionMode={selectionMode}
+        selectedMessages={selectedMessages}
+        onCancelSelection={() => { setSelectionMode(false); setSelectedMessageIds([]); }}
+        onMessagesRemoved={(removedIds) => {
+          const removed = new Set(removedIds.map(String));
+          setMessages((items) => items.filter((message) => !removed.has(String(message.id))));
+        }}
+      />
+
       {/* ── REPLY BAR ── */}
-      {replyTo&&(
+      {!selectionMode && replyTo&&(
         <div className="gcv-rbar">
           <div className="gcv-rbar-acc"/>
           <div className="gcv-rbar-body">
@@ -854,7 +884,7 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
       )}
 
       {/* ── INPUT ── */}
-      <CommunityMessageInput
+      {!selectionMode && <CommunityMessageInput
         value={input}
         onChange={(value) => { setInput(value); handleTyping(); }}
         onSend={(_, files) => send(input.trim(), files || [])}
@@ -863,7 +893,7 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         members={members}
-      />
+      />}
 
       {/* ── SETTINGS MODAL ── */}
       {showSettings&&(
@@ -893,14 +923,9 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         onCopy={()=>navigator.clipboard?.writeText(messageContextMenu.message.content)}
         onReply={()=>setReplyTo(messageContextMenu.message)}
         onReaction={(emoji)=>handleReact(messageContextMenu.message.id, emoji)}
-        onDelete={async()=>{
-          try {
-            await groupDMService.deleteMessage(group.id, messageContextMenu.message.id);
-            setMessages((previous)=>previous.filter((message)=>message.id!==messageContextMenu.message.id));
-          } catch (error) {
-            console.error("Error deleting group message:", error);
-            alert(error.message || "Failed to delete group message");
-          }
+        onBeginDeleteSelection={() => {
+          setSelectionMode(true);
+          setSelectedMessageIds([String(messageContextMenu.message.id)]);
         }}
         onReport={()=>setMessageContextMenu(null)}
       />}
