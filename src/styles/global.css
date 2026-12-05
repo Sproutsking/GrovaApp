@@ -54,7 +54,7 @@ html *::-webkit-scrollbar {
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
   --desktop-header-height: 58px;
-  --mobile-header-row-height: 44px;
+  --mobile-header-row-height: 48px;
   --mobile-home-tabs-height: 39px;
   --bg: #000000;
   --bg-strong: #070707;

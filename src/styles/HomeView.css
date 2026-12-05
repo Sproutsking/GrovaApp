@@ -81,6 +81,10 @@
 
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
+  .home-view {
+    padding-top: 8px;
+  }
+
   .feed-container {
     padding: 0;
     padding-top: 1px;   /* small visual gap at the top of the feed itself */
