@@ -32,7 +32,6 @@ import ActiveCall from "./ActiveCall";
 import GroupChatView from "./GroupChatView";
 import IncomingCallPopup from "./IncomingCallPopup";
 import { shouldRenderIncomingCallPopup } from "./callUiState";
-import { getLastOpenedChat, saveLastOpenedChat } from "../../services/messages/lastOpenedChat";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 
 /* ─── Icons ─── */
@@ -224,11 +223,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
   const activeConvRef  = useRef(null);
   const activeCallRef  = useRef(null);
   const groupLoadRef   = useRef(Promise.resolve([]));
-  const initialOtherUserIdRef = useRef(initialOtherUserId);
-  const initialTabRef = useRef(initialTab);
 
-  initialOtherUserIdRef.current = initialOtherUserId;
-  initialTabRef.current = initialTab;
   useEffect(() => { tabRef.current  = tab;  }, [tab]);
   useEffect(() => { viewRef.current = view; }, [view]);
   useEffect(() => { activeGroupRef.current = activeGroup; }, [activeGroup]);
@@ -262,6 +257,11 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
   useEffect(() => {
     isMounted.current = true;
     return () => { isMounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(new Event("nova:dm_open"));
+    return () => window.dispatchEvent(new Event("nova:dm_close"));
   }, []);
 
   useEffect(() => {
@@ -434,50 +434,18 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
     onlineStatusService.start?.(uid);
     // Paint the DM shell immediately; conversation data hydrates in the background.
     setLoading(false);
-    let active = true;
     Promise.all([dmMessageService.init(uid), groupLoadRef.current])
-      .then(([conversations, groups]) => {
-        if (!active || initialOtherUserIdRef.current || initialTabRef.current !== "chats") return;
-        const lastOpenedChat = getLastOpenedChat(uid);
-        if (!lastOpenedChat) return;
-
-        if (lastOpenedChat.type === "direct") {
-          const conversation = conversations.find((item) => item.id === lastOpenedChat.id);
-          const otherUser = conversation?.otherUser
-            || (conversation?.user1_id === uid ? conversation.user2 : conversation?.user1);
-          if (!conversation || !otherUser?.id) return;
-          setSelectedConv({ ...conversation, otherUser });
-          setTab("chats");
-          setView("chat");
-          return;
-        }
-
-        const group = groups.find((item) => item.id === lastOpenedChat.id);
-        if (!group) return;
-        setActiveGroup(group);
-        setTab("chats");
-        setView("group");
-      })
-      .catch((error) => console.error("[DM] Failed to restore last chat:", error));
+      .catch((error) => console.error("[DM] Failed to initialize messaging:", error));
     unsubList.current = dmMessageService.subscribeToConversationList?.();
 
     syncChatsBadge();
     const unsub = conversationState.subscribe?.(() => syncChatsBadge());
     return () => {
-      active = false;
       unsubList.current?.();
       dmMessageService.cleanup?.();
       unsub?.();
     };
   }, [uid, syncChatsBadge]);
-
-  useEffect(() => {
-    if (view === "chat" && selectedConv?.id) {
-      saveLastOpenedChat(uid, { type: "direct", id: selectedConv.id });
-    } else if (view === "group" && activeGroup?.id) {
-      saveLastOpenedChat(uid, { type: "group", id: activeGroup.id });
-    }
-  }, [uid, view, selectedConv?.id, activeGroup?.id]);
 
   // Re-sync chats badge on view change
   useEffect(() => {
@@ -613,11 +581,13 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
 
   const handleAcceptIncoming = useCallback(({ callId, callerId, callerName, callType, caller }) => {
     setIncomingCall(null);
+    window.dispatchEvent(new CustomEvent("nova:call_resolved", { detail: { callId } }));
     openCall({
       callId,
       name:     callerName || caller?.full_name || "Caller",
       type:     callType || "audio",
       outgoing: false,
+      accepted: true,
       user:     caller || { id: callerId, full_name: callerName },
     });
   }, [openCall]);
@@ -626,6 +596,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
     const ic = incomingCall;
     setIncomingCall(null);
     if (ic) {
+      window.dispatchEvent(new CustomEvent("nova:call_resolved", { detail: { callId: ic.callId } }));
       callService.declineCall(ic.callId, ic.callerId || ic.caller?.id)
         .catch(e => console.warn("[DM] decline:", e));
       // [BADGE-3] Declined call = missed (from our side)
@@ -818,7 +789,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
                     openCreateStatus={openCreateStatus}
                   />
                 </div>
-                <div style={{ display: tab === "calls" ? "block" : "none", height: "100%" }}>
+                <div style={{ display: tab === "calls" ? "flex" : "none", flexDirection: "column", minHeight: 0, height: "100%" }}>
                   <CallsView
                     onStartCall={(callInfo) => handleStartCall(callInfo)}
                     currentUser={norm}

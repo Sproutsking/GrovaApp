@@ -733,6 +733,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         name:     callData.caller_name || callData.callerName || "Caller",
         type:     callData.call_type   || callData.callType   || "audio",
         outgoing: false,
+        accepted: true,
         user: {
           id:        callData.actor_user_id    || null,
           full_name: callData.caller_name      || "Caller",
@@ -777,20 +778,71 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const handleInAppAccept = (e) => {
       const callData = e.detail;
       if (!callData) return;
-      setAcceptedCallData({ ...callData, outgoing: false });
+      setAcceptedCallData({
+        ...callData,
+        outgoing: false,
+        accepted: true,
+        user: callData.user || callData.caller || {
+          id: callData.callerId,
+          full_name: callData.callerName || callData.name || "Caller",
+          avatar_id: callData.callerAvatarId || callData.callerAvId || null,
+        },
+      });
       setShowActiveCall(true);
       setShowMessages(false);
     };
     window.addEventListener("nova:accept_call", handleInAppAccept);
 
     // ── Cold start: app opened via ?accept_call=<id> deep link ───────────
-    const params           = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location.search);
     const coldAcceptCallId = params.get("accept_call");
     if (coldAcceptCallId) {
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete("accept_call");
       window.history.replaceState({}, "", cleanUrl.toString());
-      setShowMessages(true);
+      (async () => {
+        try {
+          const { data: activeCall, error } = await supabase
+            .from("active_calls")
+            .select("id, caller_id, callee_ids, call_type, status")
+            .eq("id", coldAcceptCallId)
+            .maybeSingle();
+          if (error) throw error;
+          if (
+            !activeCall
+            || activeCall.status !== "ringing"
+            || activeCall.caller_id === user.id
+            || !activeCall.callee_ids?.includes(user.id)
+          ) {
+            throw new Error("This call is no longer available to answer.");
+          }
+
+          const { data: caller, error: profileError } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_id")
+            .eq("id", activeCall.caller_id)
+            .maybeSingle();
+          if (profileError) throw profileError;
+
+          setAcceptedCallData({
+            callId: activeCall.id,
+            name: caller?.full_name || "Caller",
+            type: activeCall.call_type || "audio",
+            outgoing: false,
+            accepted: true,
+            user: caller || { id: activeCall.caller_id, full_name: "Caller" },
+          });
+          setShowActiveCall(true);
+          setShowMessages(false);
+        } catch (error) {
+          console.error("[Call] Could not open accepted call:", error);
+          addToastRef.current?.({
+            type: "error",
+            title: "Call unavailable",
+            message: error.message || "This call could not be opened.",
+          });
+        }
+      })();
     }
 
     return () => {
@@ -1614,10 +1666,6 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
       <Suspense fallback={null}>
         <IncomingCallToast
-          onAccept={(callData) => {
-            setAcceptedCallData({ ...callData, outgoing: false });
-            setShowActiveCall(true);
-          }}
           onDecline={(callId) => {
             callService.declineCall(callId);
           }}

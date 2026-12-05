@@ -579,24 +579,10 @@ self.addEventListener("notificationclick", (event) => {
 
   if (type === "incoming_call") {
     if (action === "accept") {
-      event.waitUntil(
-        _focusOrOpen("/messages").then((client) => {
-          if (client) {
-            try {
-              client.postMessage({
-                type: "CALL_ACCEPTED_FROM_NOTIFICATION",
-                data: {
-                  call_id: data.call_id,
-                  caller_name: data.caller_name,
-                  call_type: data.call_type,
-                  caller_avatar_id: data.caller_avatar_id,
-                  actor_user_id: data.actor_user_id,
-                },
-              });
-            } catch (_) {}
-          }
-        }),
-      );
+      const acceptUrl = data.call_id
+        ? `/messages?accept_call=${encodeURIComponent(data.call_id)}`
+        : "/messages";
+      event.waitUntil(_focusOrOpen(acceptUrl));
       return;
     }
     if (action === "decline") {

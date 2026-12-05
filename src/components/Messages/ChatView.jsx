@@ -596,10 +596,17 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
   };
 
   const handleSend=async(text,replyToId=null,files=[])=>{
-    if((!text?.trim() && !files.length) || blocked)return;
+    if((!text?.trim() && !files.length) || blocked)return false;
     clearTimeout(tyTO.current); dmMessageService.sendTyping(convId,false); setReplyTo(null);
-    try{const sent=await dmMessageService.sendMessage(convId,text,currentUser.id,replyToId,files);if(sent?.id)patchStatus([sent.id],"sent");setTimeout(scrollToBottom,10);}
-    catch(e){console.error("send:",e);alert(e.message||"Message could not be sent.");}
+    try {
+      const sending = dmMessageService.sendMessage(convId,text,currentUser.id,replyToId,files);
+      setTimeout(scrollToBottom,10);
+      const sent = await sending;
+      if(sent?.id)patchStatus([sent.id],"sent");
+      setTimeout(scrollToBottom,10);
+      return true;
+    }
+    catch(e){console.error("send:",e);alert(e.message||"Message could not be sent.");return e.messageSent === true;}
   };
 
   const handleBlock=async()=>{
@@ -654,14 +661,14 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
 
   const getMessageState = (msg) => {
     if (msg._failed) return "failed";
-    if (msg._optimistic) return "sent";
+    if (msg._optimistic) return "sending";
     const local=readStatus[msg.id];const db=msg.read?"read":msg.delivered?"delivered":"sent";
     const res=(RANK[local]??-1)>=(RANK[db]??-1)?(local||db):db;
     return res;
   };
   const getTickStatus=msg=>{
     const state = getMessageState(msg);
-    return <span className={`cv-tk cv-tk-${state === "failed" ? "red" : state === "read" ? "read" : state === "delivered" ? "dlvr" : "sent"}`}>
+    return <span className={`cv-tk cv-tk-${state === "failed" ? "red" : state === "read" ? "read" : state === "delivered" ? "dlvr" : state === "sending" ? "sending" : "sent"}`}>
       <MessageStatusIcon status={state} />
     </span>;
   };
@@ -816,8 +823,12 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
         value={messageInput}
         onChange={(value) => { setMessageInput(value); handleTypingLocal(); }}
         onSend={(_, files) => {
-          handleSend(messageInput, replyTo?.id || null, files || []);
+          const draft = messageInput;
           setMessageInput("");
+          return handleSend(draft, replyTo?.id || null, files || []).then((sent) => {
+            if (sent === false) setMessageInput((current) => current || draft);
+            return sent;
+          });
         }}
         placeholder="Message…"
         focusOnMount={focusComposer}
@@ -951,7 +962,7 @@ export const CV_CSS = `
 .cv-time{font-size:calc((10px) + 1px);color:#a1aaa2;}
 .cv-st{line-height:1;}
 .cv-tk{display:inline-flex;align-items:center;justify-content:center;min-width:15px;margin-right:2px;transition:color .25s;}
-.cv-tk-sent{color:#444;}.cv-tk-dlvr{color:#888;}.cv-tk-read{color:#22c55e;}.cv-tk-red{color:#ef4444;}
+.cv-tk-sent{color:#444;}.cv-tk-sending{color:#777;}.cv-tk-dlvr{color:#888;}.cv-tk-read{color:#22c55e;}.cv-tk-red{color:#ef4444;}
 .cv-typing-bubble{padding:10px 14px;}
 .cv-dots{display:flex;gap:4px;}
 .cv-dots span{width:6px;height:6px;border-radius:50%;background:#555;animation:cvDot 1.2s ease infinite;}

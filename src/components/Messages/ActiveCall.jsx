@@ -27,6 +27,7 @@ import { supabase } from "../../services/config/supabase";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import callService from "../../services/messages/callService";
 import { DEFAULT_ICE_SERVERS, getCallIceServers } from "../../services/messages/callIceConfig";
+import { getCallQualityLevel } from "../../services/messages/callQuality";
 
 /* ─── helpers ─── */
 const fmt  = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -279,7 +280,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
   const isGroup = call.type === "group"  || call.type === "group-video";
 
   // [FIX-CALLEE-STAGE] Caller sees "out" (ringing), callee sees "in" (accept/decline)
-  const initialStage = call.outgoing === true ? "out" : "in";
+  const initialStage = call.outgoing === true ? "out" : call.accepted === true ? "conn" : "in";
 
   // Normalise currentUser
   const localUser = {
@@ -301,7 +302,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
   const [scr,     setScr]     = useState(false);
   const [qual,    setQual]    = useState(isVid ? "vision" : "crystal");
   const [showQ,   setShowQ]   = useState(false);
-  const [netB,    setNetB]    = useState(4);
+  const [netB,    setNetB]    = useState(0);
   const [localStr,setLS]      = useState(null);
   const [remStr,  setRS]      = useState(null);
   const [spkIds,  setSpkIds]  = useState(new Set());
@@ -311,17 +312,20 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
   const [bgIdx,   setBgIdx]   = useState(0);
   const [connectionNotice, setConnectionNotice] = useState("");
   const [failureDetail, setFailureDetail] = useState("");
+  const [callRinging, setCallRinging] = useState(false);
 
   const lvRef = useRef(null); const rvRef = useRef(null); const raRef = useRef(null);
   const pcR   = useRef(null); const sigR  = useRef(null); const lsR   = useRef(null);
   const asR   = useRef(null); const vsR   = useRef(null);
   const tiR   = useRef(null); const nqR   = useRef(null); const mR    = useRef(true);
   const connectionTimeoutRef = useRef(null);
+  const qualityCountersRef = useRef(null);
   const pIce  = useRef([]);   const secsR = useRef(0);
   const callIdRef = useRef(call.callId || call.id || `call_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
   const inviteSent = useRef(false);
   const callCancelled = useRef(false);
   const signalingReady = useRef(Promise.resolve(true));
+  const acceptedCallStarted = useRef(false);
 
   const p = PRESETS.find(x => x.id === qual) || PRESETS[1];
 
@@ -369,11 +373,16 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
       setStage("ended");
       destroyPC();
     });
+    const unsubRinging = callService.on("call_ringing", (event) => {
+      if (!mR.current || event?.callId !== callId || call.outgoing !== true) return;
+      setCallRinging(true);
+    });
     return () => {
       unsubDeclined();
       unsubEnded();
+      unsubRinging();
     };
-  }, [call.callId, call.id, destroyPC]);
+  }, [call.callId, call.id, call.outgoing, destroyPC]);
 
   const getMedia = useCallback(async () => {
     const pr = PRESETS.find(x => x.id === qual) || PRESETS[1];
@@ -410,28 +419,24 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
       if (s === "connected") {
         clearTimeout(connectionTimeoutRef.current);
         connectionTimeoutRef.current = null;
+        setConnectionNotice("");
         setStage("live");
       }
-      if (s === "connecting" || s === "disconnected") {
+      if (s === "connecting" || s === "disconnected" || s === "failed") {
+        setConnectionNotice(s === "disconnected" || s === "failed" ? "Reconnecting…" : "");
         clearTimeout(connectionTimeoutRef.current);
         connectionTimeoutRef.current = setTimeout(() => {
           if (pcR.current !== pc || pc.connectionState === "connected") return;
-          setFailureDetail("The audio route could not be established. Check your connection and try again.");
+          setFailureDetail("The connection could not be restored. Check your network and try again.");
           setEndR("failed");
           setStage("ended");
           finishInvitation();
           destroyPC();
         }, 25000);
       }
-      if (s === "disconnected") { try { pc.restartIce(); } catch (_) {} }
-      if (s === "failed") {
-        clearTimeout(connectionTimeoutRef.current);
-        connectionTimeoutRef.current = null;
-        setFailureDetail("The network could not establish an audio route. Check your connection and try again.");
-        setEndR("failed");
-        setStage("ended");
-        finishInvitation();
-        destroyPC();
+      if (s === "disconnected" || s === "failed") {
+        setNetB(1);
+        try { pc.restartIce(); } catch (_) {}
       }
     };
     return pc;
@@ -455,7 +460,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     const ready = new Promise((resolve) => { resolveReady = resolve; });
     const readyTimeout = setTimeout(() => resolveReady(false), 5000);
     const ch = supabase
-      .channel(`call:${callId}`, { config: { broadcast: { self: false } } })
+      .channel(`call:${callId}`, { config: { private: true, broadcast: { self: false } } })
       .on("broadcast", { event: "call_accepted" }, async () => {
         if (!mR.current) return;
         setStage("conn");
@@ -565,12 +570,13 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
             iceServers = await getCallIceServers();
           } catch (error) {
             console.error("[Call] TURN relay unavailable:", error);
-            setConnectionNotice("Relay unavailable. Trying a direct connection.");
+            setConnectionNotice("Trying another connection route…");
           }
-          if (!mR.current) return;
+          if (!mR.current || callCancelled.current) return;
           buildPC(iceServers);
           buildCh(callId);
           const ready = await signalingReady.current;
+          if (!mR.current || callCancelled.current) return;
           if (!ready) throw new Error("The call signaling channel could not be established.");
           await sendInvites(callId);
         } else {
@@ -596,28 +602,68 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
   useEffect(() => {
     if (stage === "live") {
       tiR.current = setInterval(() => { if (!mR.current) return; setSecs(s => { secsR.current = s + 1; return s + 1; }); }, 1000);
-      nqR.current = setInterval(() => { if (mR.current) setNetB(Math.floor(Math.random() * 2) + 3); }, 9000);
+      nqR.current = setInterval(async () => {
+        if (!mR.current) return;
+        const pc = pcR.current;
+        if (!pc || pc.connectionState !== "connected") {
+          setNetB(pc?.connectionState === "disconnected" ? 1 : 0);
+          setSpkIds(new Set());
+          return;
+        }
+
+        try {
+          const stats = await pc.getStats();
+          if (!mR.current) return;
+          let rttMs = null;
+          let jitterSeconds = null;
+          let packetLossPercent = null;
+          let remoteAudioLevel = 0;
+          let received = 0;
+          let lost = 0;
+
+          stats.forEach((report) => {
+            if (report.type === "candidate-pair" && report.state === "succeeded" && (report.selected || report.nominated)) {
+              if (Number.isFinite(report.currentRoundTripTime)) rttMs = report.currentRoundTripTime * 1000;
+            }
+            if (report.type === "inbound-rtp" && (report.kind === "audio" || report.mediaType === "audio")) {
+              if (Number.isFinite(report.jitter)) jitterSeconds = report.jitter;
+              if (Number.isFinite(report.audioLevel)) remoteAudioLevel = Math.max(remoteAudioLevel, report.audioLevel);
+              if (Number.isFinite(report.packetsReceived)) received += report.packetsReceived;
+              if (Number.isFinite(report.packetsLost)) lost += Math.max(0, report.packetsLost);
+            }
+          });
+
+          const previous = qualityCountersRef.current;
+          qualityCountersRef.current = { received, lost };
+          if (previous) {
+            const receivedDelta = Math.max(0, received - previous.received);
+            const lostDelta = Math.max(0, lost - previous.lost);
+            const totalDelta = receivedDelta + lostDelta;
+            if (totalDelta > 0) packetLossPercent = lostDelta / totalDelta * 100;
+          }
+
+          const level = getCallQualityLevel({
+            connectionState: pc.connectionState,
+            rttMs,
+            packetLossPercent,
+            jitterSeconds,
+          });
+          if (level !== null) setNetB(level);
+          setSpkIds(remoteAudioLevel > 0.025 ? new Set(["remote"]) : new Set());
+        } catch (error) {
+          console.warn("[Call] Could not read connection quality:", error);
+        }
+      }, 3000);
       return () => { clearInterval(tiR.current); clearInterval(nqR.current); };
     }
     return undefined;
   }, [stage]);
 
-  useEffect(() => {
-    if (stage !== "live") return;
-    const t = setInterval(() => {
-      if (!mR.current) return;
-      const ids = new Set();
-      if (Math.random() > .55) ids.add("local");
-      parts.forEach(pt => { if (Math.random() > .65) ids.add(pt.id); });
-      setSpkIds(ids);
-    }, 1100);
-    return () => clearInterval(t);
-  }, [stage, parts]);
-
   const handleAccept = useCallback(async () => {
     if (!mR.current) return;
     setStage("conn");
     const signalingIsReady = await signalingReady.current;
+    if (!mR.current || callCancelled.current) return;
     if (!signalingIsReady) {
       callService.declineCall(callIdRef.current, call.user?.id)
         .catch((error) => console.error("[Call] Could not decline after signaling failure:", error));
@@ -630,10 +676,11 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
       iceServers = await getCallIceServers();
     } catch (error) {
       console.error("[Call] TURN relay unavailable:", error);
-      setConnectionNotice("Relay unavailable. Trying a direct connection.");
+      setConnectionNotice("Trying another connection route…");
     }
-    if (!mR.current) return;
+    if (!mR.current || callCancelled.current) return;
     const s  = lsR.current || await getMedia();
+    if (!mR.current || callCancelled.current) return;
     if (!s) {
       callService.declineCall(callIdRef.current, call.user?.id)
         .catch((error) => console.error("[Call] Could not decline after microphone failure:", error));
@@ -644,7 +691,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     const pc = buildPC(iceServers);
     addTracks(pc, s);
     try {
-      await callService.answerCall(callIdRef.current);
+      await callService.answerCall(callIdRef.current, call);
     } catch (error) {
       console.error("[Call] Could not accept call:", error);
       setFailureDetail(error.message || "Could not accept this call.");
@@ -656,7 +703,13 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
       return;
     }
     sigR.current?.send({ type: "broadcast", event: "call_accepted", payload: { userId: currentUser?.id } });
-  }, [buildPC, addTracks, getMedia, currentUser?.id, call.user?.id, destroyPC]);
+  }, [buildPC, addTracks, getMedia, currentUser?.id, call, destroyPC]);
+
+  useEffect(() => {
+    if (!call.accepted || acceptedCallStarted.current) return;
+    acceptedCallStarted.current = true;
+    handleAccept();
+  }, [call.accepted, handleAccept]);
 
   const handleDecline = useCallback(() => {
     sigR.current?.send({ type: "broadcast", event: "call_declined", payload: { userId: currentUser?.id } });
@@ -714,18 +767,18 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
           <div>
             <div className="ac-name">{call.name}</div>
             <div className="ac-status">
-              {stage === "out"  && <span className="ac-pulse">Calling…</span>}
+              {stage === "out"  && <span className="ac-pulse">{callRinging ? "Ringing…" : "Calling…"}</span>}
               {stage === "in"   && <span className="ac-pulse">Incoming {isVid ? "video" : "voice"} call</span>}
               {stage === "conn" && <span className="ac-pulse">Connecting…</span>}
               {stage === "live" && <span className="ac-lrow"><Ic.Shield/><span style={{ color: "#22c55e", fontSize: 11 }}>E2E</span><span style={{ opacity: .4 }}>·</span>{isVid ? "📹" : "🎙️"} {fmt(secs)}</span>}
-              {connectionNotice && <span role="status" style={{ display: "block", marginTop: 4, color: "#fbbf24", fontSize: 11 }}>{connectionNotice}</span>}
+              {connectionNotice && <span role="status" style={{ display: "block", marginTop: 4, color: "#cbd5e1", fontSize: 11 }}>{connectionNotice}</span>}
             </div>
           </div>
         </div>
         {stage === "live" && (
           <div className="ac-top-r">
             <DataMeter presetId={qual} secs={secs}/>
-            <div className="ac-netbars">{[1, 2, 3, 4, 5].map(b => <div key={b} className="ac-netbar" style={{ height: `${b * 17}%`, background: b <= netB ? p.color : "rgba(255,255,255,.15)" }}/>)}</div>
+            <div className="ac-netbars" role="img" aria-label={netB ? `Connection quality ${netB} out of 5` : "Connection quality unavailable"} title={netB ? `Connection quality ${netB} of 5` : "Connection quality unavailable"}>{[1, 2, 3, 4, 5].map(b => <div key={b} className="ac-netbar" style={{ height: `${b * 17}%`, background: b <= netB ? p.color : "rgba(255,255,255,.15)" }}/>)}</div>
             <button className="ac-tbtn" onClick={() => setBgIdx(i => (i + 1) % BACKGROUNDS.length)}>🎨</button>
             <button className="ac-tbtn" onClick={() => setShowQ(true)}>{p.icon}</button>
           </div>

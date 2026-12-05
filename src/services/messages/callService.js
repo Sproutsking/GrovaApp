@@ -59,7 +59,6 @@ class CallService extends Emitter {
     this._pendingCandidates  = [];
     this._pendingOffer       = null;
     this._ringTimeout        = null;
-    this._connectFallback    = null;
     this._myChannel          = null;
     this._myChannelReady     = false;
     this._outbound           = new Map();
@@ -84,9 +83,10 @@ class CallService extends Emitter {
 
     this._myChannel = supabase
       .channel(`user_calls:${userId}`, {
-        config: { broadcast: { self: false, ack: false } },
+        config: { private: true, broadcast: { self: false, ack: false } },
       })
       .on("broadcast", { event: "incoming_call" }, ({ payload }) => this._onIncomingCall(payload))
+      .on("broadcast", { event: "call_ringing" }, ({ payload }) => this._onCallRinging(payload))
       .on("broadcast", { event: "call_answer"   }, ({ payload }) => this._onCallAnswer(payload))
       .on("broadcast", { event: "call_decline"  }, ({ payload }) => this._onCallDecline(payload))
       .on("broadcast", { event: "call_end"      }, ({ payload }) => this._onCallEnd(payload))
@@ -173,12 +173,20 @@ class CallService extends Emitter {
   // ==========================================================================
   // ANSWER CALL — THIS is where mic opens
   // ==========================================================================
-  async answerCall(callId) {
+  async answerCall(callId, incomingCall = null) {
     if (this._state === STATE.ANSWERING || this._state === STATE.CONNECTING) return;
 
     this._activeCallId = callId;
     this._callRole     = "callee";
     this._state        = STATE.ANSWERING;
+    if (incomingCall?.callId === callId) {
+      this._lastIncoming = {
+        ...this._lastIncoming,
+        ...incomingCall,
+        callerId: incomingCall.callerId || incomingCall.user?.id || incomingCall.caller?.id,
+        caller: incomingCall.caller || incomingCall.user || this._lastIncoming?.caller,
+      };
+    }
 
     const call     = this._lastIncoming;
     const targetId = call?.callerId || call?.caller?.id;
@@ -302,7 +310,10 @@ class CallService extends Emitter {
   cleanup() {
     this._clearRingTimeout();
     this._cleanupPeer();
-    this._outbound.forEach(({ ch }) => { try { supabase.removeChannel(ch); } catch {} });
+    this._outbound.forEach(({ ch, cleanupTimeout }) => {
+      clearTimeout(cleanupTimeout);
+      try { supabase.removeChannel(ch); } catch {}
+    });
     this._outbound.clear();
     try { supabase.removeChannel(this._myChannel); } catch {}
     this._myChannel      = null;
@@ -323,6 +334,22 @@ class CallService extends Emitter {
     if (this._state === STATE.IDLE) this._state = STATE.RINGING;
     this.emit("incoming_call", payload);
     try { window.dispatchEvent(new CustomEvent("nova:incoming_call", { detail: payload })); } catch {}
+    const callerId = payload.callerId || payload.caller?.id;
+    if (callerId) {
+      this._broadcastToUser(callerId, "call_ringing", {
+        callId: payload.callId,
+        calleeId: this._userId,
+      });
+    }
+  }
+
+  _onCallRinging(payload) {
+    if (
+      this._callRole !== "caller"
+      || payload?.callId !== this._activeCallId
+      || !payload?.calleeId
+    ) return;
+    this.emit("call_ringing", payload);
   }
 
   async _onSdpOffer(payload) {
@@ -371,7 +398,6 @@ class CallService extends Emitter {
         for (const c of this._pendingCandidates) await this._pc.addIceCandidate(c).catch(() => {});
         this._pendingCandidates = [];
         this._state = STATE.CONNECTING;
-        this._scheduleConnectFallback(payload.callId || this._activeCallId);
       }
     } catch (e) { console.warn("[callService] sdp answer:", e.message); }
   }
@@ -452,7 +478,6 @@ class CallService extends Emitter {
       const s = this._pc?.connectionState;
       this.emit("connection_state", { state: s });
       if (s === "connected") {
-        this._clearConnectFallback();
         this._state = STATE.CONNECTED;
         this.emit("call_connected", { callId: this._activeCallId });
       }
@@ -512,7 +537,6 @@ class CallService extends Emitter {
   }
 
   _cleanupPeer() {
-    this._clearConnectFallback();
     if (this._localStream) {
       this._localStream.getTracks().forEach(t => { try { t.stop(); t.enabled = false; } catch {} });
       this._localStream = null;
@@ -537,20 +561,6 @@ class CallService extends Emitter {
     if (this._ringTimeout) { clearTimeout(this._ringTimeout); this._ringTimeout = null; }
   }
 
-  _scheduleConnectFallback(callId) {
-    this._clearConnectFallback();
-    this._connectFallback = setTimeout(() => {
-      if (this._state === STATE.CONNECTING && this._pc?.connectionState !== "connected") {
-        this._state = STATE.CONNECTED;
-        this.emit("call_connected", { callId: callId || this._activeCallId });
-      }
-    }, 1400);
-  }
-
-  _clearConnectFallback() {
-    if (this._connectFallback) { clearTimeout(this._connectFallback); this._connectFallback = null; }
-  }
-
   _resetState() {
     this._state        = STATE.IDLE;
     this._activeCallId = null;
@@ -558,7 +568,6 @@ class CallService extends Emitter {
     this._calleeId     = null;
     this._lastIncoming = null;
     this._callType     = "audio";
-    this._clearConnectFallback();
   }
 
   // ==========================================================================
@@ -574,9 +583,9 @@ class CallService extends Emitter {
     if (existing?.ch) { try { supabase.removeChannel(existing.ch); } catch {} }
 
     const ch    = supabase.channel(`user_calls:${targetUserId}`, {
-      config: { broadcast: { self: false, ack: false } },
+      config: { private: true, broadcast: { self: false, ack: false } },
     });
-    const entry = { ch, ready: false, createdAt: now };
+    const entry = { ch, ready: false, createdAt: now, cleanupTimeout: null };
     this._outbound.set(targetUserId, entry);
 
     await new Promise((resolve) => {
@@ -590,7 +599,7 @@ class CallService extends Emitter {
       });
     });
 
-    setTimeout(() => {
+    entry.cleanupTimeout = setTimeout(() => {
       const e = this._outbound.get(targetUserId);
       if (e?.ch === ch) {
         try { supabase.removeChannel(ch); } catch {}
@@ -607,7 +616,16 @@ class CallService extends Emitter {
       const ch = await this._ensureOutboundChannel(targetUserId);
       if (event === "incoming_call"
         && (this._activeCallId !== payload?.callId || this._state !== STATE.RINGING)) return;
-      await ch.send({ type: "broadcast", event, payload });
+      try {
+        await ch.send({ type: "broadcast", event, payload });
+      } finally {
+        const entry = this._outbound.get(targetUserId);
+        if (entry?.ch === ch) {
+          clearTimeout(entry.cleanupTimeout);
+          this._outbound.delete(targetUserId);
+          await supabase.removeChannel(ch);
+        }
+      }
     } catch (e) { console.warn("[callService] broadcast to", targetUserId, ":", e.message); }
   }
 

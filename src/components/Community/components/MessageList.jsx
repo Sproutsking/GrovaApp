@@ -1,7 +1,7 @@
 // components/Community/components/MessageList.jsx - 0.5PX SHIFT UP ⚡
 import React from "react";
 import ReactDOM from "react-dom";
-import { MoreVertical, Reply } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreVertical, Reply } from "lucide-react";
 import mediaUrlService from "../../../services/shared/mediaUrlService";
 import LinkifiedText, { SharedContentMessage, getExternalUrls, parseSharedContent } from "../../Shared/LinkifiedText";
 import { getBoostNameDesign } from "../../../services/boost/boostThemes";
@@ -55,22 +55,38 @@ const getMessageAttachments = (message) => (
 
 const MessageAttachments = ({ message, onImageClick }) => {
   const items = getMessageAttachments(message);
-  const imageItems = items.filter((item) => item?.type === "image" && item.url);
-  const firstImageIndex = items.findIndex((item) => item?.type === "image" && item.url);
+  const imageItems = items.filter((item) => item?.type === "image");
+  const galleryItems = imageItems.filter((item) => item?.url);
+  const firstImageIndex = items.findIndex((item) => item?.type === "image");
   const [imageRatios, setImageRatios] = React.useState({});
   if (!items.length) return null;
   const renderImage = (item, index, imageCount, hiddenCount = 0) => {
-    const key = `${item.url}-${index}`;
+    const key = `${item.url || item.id || item.name}-${index}`;
+    if (!item.url) {
+      return (
+        <div
+          key={key}
+          className={`msg-image-item${imageCount === 1 ? " single" : ""} pending`}
+          role="status"
+          aria-label="Image uploading"
+        >
+          <span className="msg-image-frame" style={imageCount === 1 ? { aspectRatio: imageRatios[key] || "4 / 3" } : undefined}>
+            <span className="msg-attachment-placeholder">Uploading image…</span>
+          </span>
+        </div>
+      );
+    }
+    const knownRatio = item.width && item.height ? `${item.width} / ${item.height}` : null;
     return (
       <button
         key={key}
         type="button"
         className={`msg-image-item${imageCount === 1 ? " single" : ""}`}
-        onClick={(event) => { event.stopPropagation(); onImageClick?.(item.url); }}
+        onClick={(event) => { event.stopPropagation(); onImageClick?.(galleryItems, galleryItems.indexOf(item)); }}
         aria-label={hiddenCount ? `Open image, and ${hiddenCount} more images` : "Open image in full size"}
         title={hiddenCount ? `View ${hiddenCount + 1} images` : "Open image in full size"}
       >
-        <span className="msg-image-frame" style={imageCount === 1 ? { aspectRatio: imageRatios[key] || "4 / 3" } : undefined}>
+        <span className="msg-image-frame" style={imageCount === 1 ? { aspectRatio: imageRatios[key] || knownRatio || "4 / 3" } : undefined}>
           <img
             src={item.url}
             alt={item.name && item.name !== "Attachment" ? item.name : "Message image"}
@@ -91,7 +107,6 @@ const MessageAttachments = ({ message, onImageClick }) => {
     <div className="msg-attachments">
       {items.map((item, index) => {
         const url = item?.url;
-        if (!url) return null;
         if (item.type === "image") {
           if (index !== firstImageIndex) return null;
           const visibleImages = imageItems.slice(0, 4);
@@ -106,6 +121,12 @@ const MessageAttachments = ({ message, onImageClick }) => {
               ))}
             </div>
           );
+        }
+        if (!url) {
+          if (item?.pending) {
+            return <div key={`${item.id || item.name}-${index}`} className="msg-attachment-pending" role="status">Uploading {item.name || "attachment"}…</div>;
+          }
+          return null;
         }
         if (item.type === "video") return <video key={`${url}-${index}`} src={url} controls preload="metadata" style={{ display: "block", width: "100%", maxHeight: 360, borderRadius: 10 }} />;
         return <a key={`${url}-${index}`} href={url} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", maxWidth: "100%", color: "#bef264", overflowWrap: "anywhere" }}>{item.name || "Download attachment"}</a>;
@@ -190,6 +211,15 @@ const MessageList = ({
     const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (event) => {
       if (event.key === "Escape") setViewingImage(null);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        setViewingImage((current) => {
+          if (!current) return current;
+          const index = Math.max(0, Math.min(current.items.length - 1, current.index + direction));
+          return index === current.index ? current : { ...current, index };
+        });
+      }
     };
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
@@ -450,7 +480,8 @@ const MessageList = ({
                   )}
                   {messageTitle && <div className="announcement-title">{messageTitle}</div>}
                   {showMessageBody && <div className="msg-content">{parseSharedContent(messageBody) ? <SharedContentMessage onNavigate={onNavigate}>{messageBody}</SharedContentMessage> : renderContent(messageBody)}</div>}
-                  <MessageAttachments message={msg} onImageClick={setViewingImage} />
+                  <MessageAttachments message={msg} onImageClick={(items, index) => setViewingImage({ items, index })} />
+                  {msg._attachmentFailed && <div className="msg-attachment-failed" role="status">Attachment failed to upload</div>}
                   {externalUrls.map((url) => (
                     <div className="msg-external-preview" key={`message-preview-${url}`}>
                       <LinkifiedText previewOnly onNavigate={onNavigate}>{url}</LinkifiedText>
@@ -488,9 +519,14 @@ const MessageList = ({
 
       <div ref={messagesEndRef} />
       {viewingImage && ReactDOM.createPortal(
-        <div role="dialog" aria-modal="true" aria-label="Full-size message image" onClick={() => setViewingImage(null)} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "rgba(0,0,0,.92)" }}>
+        <div role="dialog" aria-modal="true" aria-label={`Message image ${viewingImage.index + 1} of ${viewingImage.items.length}`} onClick={() => setViewingImage(null)} style={{ position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "rgba(0,0,0,.92)" }}>
           <button type="button" onClick={() => setViewingImage(null)} aria-label="Close image viewer" style={{ position: "fixed", top: 16, right: 16, width: 40, height: 40, border: "1px solid rgba(255,255,255,.25)", borderRadius: "50%", background: "rgba(20,20,20,.8)", color: "white", fontSize: 25, lineHeight: 1, cursor: "pointer" }}>×</button>
-          <img src={viewingImage} alt="Full-size message" onClick={(event) => event.stopPropagation()} style={{ display: "block", maxWidth: "min(94vw, 1400px)", maxHeight: "92vh", objectFit: "contain", borderRadius: 4 }} />
+          {viewingImage.items.length > 1 && <>
+            <button type="button" disabled={viewingImage.index === 0} onClick={(event) => { event.stopPropagation(); setViewingImage((current) => ({ ...current, index: current.index - 1 })); }} aria-label="Previous image" style={{ position: "fixed", left: 16, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, display: "grid", placeItems: "center", border: "1px solid rgba(255,255,255,.25)", borderRadius: "50%", background: "rgba(20,20,20,.8)", color: "white", cursor: viewingImage.index === 0 ? "default" : "pointer", opacity: viewingImage.index === 0 ? 0.35 : 1 }}><ChevronLeft size={24} /></button>
+            <button type="button" disabled={viewingImage.index === viewingImage.items.length - 1} onClick={(event) => { event.stopPropagation(); setViewingImage((current) => ({ ...current, index: current.index + 1 })); }} aria-label="Next image" style={{ position: "fixed", right: 16, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, display: "grid", placeItems: "center", border: "1px solid rgba(255,255,255,.25)", borderRadius: "50%", background: "rgba(20,20,20,.8)", color: "white", cursor: viewingImage.index === viewingImage.items.length - 1 ? "default" : "pointer", opacity: viewingImage.index === viewingImage.items.length - 1 ? 0.35 : 1 }}><ChevronRight size={24} /></button>
+            <span aria-live="polite" style={{ position: "fixed", bottom: 18, left: "50%", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: 999, background: "rgba(20,20,20,.8)", color: "white", fontSize: 13 }}>{viewingImage.index + 1} / {viewingImage.items.length}</span>
+          </>}
+          <img src={viewingImage.items[viewingImage.index]?.url} alt={viewingImage.items[viewingImage.index]?.name || "Full-size message"} onClick={(event) => event.stopPropagation()} style={{ display: "block", maxWidth: "min(94vw, 1400px)", maxHeight: "92vh", objectFit: "contain", borderRadius: 4 }} />
         </div>,
         document.body,
       )}
@@ -508,7 +544,7 @@ const MessageList = ({
           gap: 0;
         }
 .dm-message-status{display:inline-flex;align-items:center;justify-content:center;min-width:15px;flex-shrink:0;align-self:flex-end;transform:translateY(-1px);margin-right:2px;}
-.dm-message-status-sent{color:#9ca3af;}
+.dm-message-status-sent,.dm-message-status-sending{color:#9ca3af;}
 .dm-message-status-delivered{color:#d1d5db;}
 .dm-message-status-read{color:#9cff00;text-shadow:0 0 7px rgba(156,255,0,.48);}
 .msg-meta.dm-meta-outgoing{justify-content:flex-end;align-items:flex-end;gap:6px;width:100%;}
@@ -601,6 +637,10 @@ const MessageList = ({
         .msg-image-frame img { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; object-fit:cover; }
         .msg-image-grid.single .msg-image-frame { height:auto; }
         .msg-image-grid.single .msg-image-frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+        .msg-image-item.pending { display:grid; place-items:center; cursor:default; }
+        .msg-attachment-placeholder { position:absolute; inset:0; display:grid; place-items:center; padding:12px; box-sizing:border-box; background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(255,255,255,.02)); color:rgba(255,255,255,.72); font-size:12px; text-align:center; }
+        .msg-attachment-pending { display:flex; align-items:center; min-height:54px; padding:10px 12px; box-sizing:border-box; border-radius:8px; background:rgba(255,255,255,.06); color:rgba(255,255,255,.72); font-size:12px; }
+        .msg-attachment-failed { margin:5px 4px 2px; color:#fca5a5; font-size:11px; }
         .msg-image-more { position:absolute; inset:0; display:grid; place-items:center; background:rgba(0,0,0,.54); color:#fff; font-size:clamp(20px,7vw,32px); font-weight:700; letter-spacing:-.03em; }
         .msg-external-preview{display:block;width:100%;margin:7px 0 0;padding:0;box-sizing:border-box;}
         .msg-external-preview .xeevia-link-card{width:100%;max-width:100%;}

@@ -286,57 +286,40 @@ class DMMessageService {
     if ((!content?.trim() && !files.length) || !conversationId || !senderId) return null;
     const rawFiles = files.map((item) => item?.file || item).filter(Boolean);
     const selected = validateMessageAttachments(rawFiles, 10);
-    const attachments = await Promise.all(selected.map(({ file }) => uploadService.uploadMessageAttachment(file)));
-    const primary = attachments[0] || null;
-
+    const messageContent = content?.trim() || "Attachment";
+    const stagesText = selected.length > 0;
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
-    // 1. Optimistic UI update
-    const optimisticMessage = {
-      id: tempId,
-      _tempId: tempId,
-      _optimistic: true,
-      conversation_id: conversationId,
-      sender_id: senderId,
-      content: content?.trim() || "Attachment",
-      media_url: primary?.url || null,
-      media_type: primary?.type || null,
-      attachments,
-      reply_to_id: replyToId || null,
-      created_at: new Date().toISOString(),
-      read: false,
-      delivered: false,
-    };
-    conversationState.addMessage(conversationId, optimisticMessage);
-    this.pendingMessages.set(tempId, optimisticMessage);
-    this._seenBroadcastIds.add(tempId);
-    setTimeout(() => this._seenBroadcastIds.delete(tempId), 30_000);
-
-    // 2. Broadcast to recipient via Realtime (for when they're online)
-    const channel = this.conversationChannels.get(
-      `conversation:${conversationId}`,
-    );
-    this._sendBroadcast(channel, "new_message", {
-      tempId,
-      conversation_id: conversationId,
-      sender_id: senderId,
-      content: content?.trim() || "Attachment",
-      media_url: primary?.url || null,
-      media_type: primary?.type || null,
-      attachments,
-      reply_to_id: replyToId || null,
-      created_at: optimisticMessage.created_at,
-    });
-
-    try {
-      // 3. Persist to DB
+    const previewAttachments = selected.map(({ file, type }, index) => ({
+      id: `${tempId}_${index}`,
+      url: typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(file)
+        : null,
+      type,
+      name: file.name || "Attachment",
+      mimeType: file.type || null,
+      bytes: file.size,
+    }));
+    const previewUrls = previewAttachments.map(({ url }) => url).filter(Boolean);
+    const pendingRecipientAttachments = previewAttachments.map(({ id, type, name, mimeType, bytes }) => ({
+      id,
+      type,
+      name,
+      mimeType,
+      bytes,
+      pending: true,
+    }));
+    let previewsRevoked = false;
+    let attachments = [];
+    let savedMessage = null;
+    const persistMessage = async (messageAttachments) => {
+      const primary = messageAttachments[0] || null;
       const insertData = {
         conversation_id: conversationId,
         sender_id: senderId,
-        content: content?.trim() || "Attachment",
+        content: messageContent,
         media_url: primary?.url || null,
         media_type: primary?.type || null,
-        attachments,
+        attachments: messageAttachments,
         delivered: false,
         read: false,
       };
@@ -345,16 +328,13 @@ class DMMessageService {
       let { data, error } = await supabase.rpc("send_direct_message", {
         p_conversation_id: conversationId,
         p_sender_id: senderId,
-        p_content: insertData.content,
+        p_content: messageContent,
         p_reply_to_id: replyToId || null,
         p_media_url: insertData.media_url,
         p_media_type: insertData.media_type,
-        p_attachments: attachments,
+        p_attachments: messageAttachments,
       });
 
-      // Older deployments may not have migration 061 yet. Keep sending usable
-      // while the RPC cache catches up, then let the server enforce blocks once
-      // the migration is present.
       if (error && /could not find the function|schema cache/i.test(error.message || "")) {
         let fallback = await supabase.from("messages").insert(insertData).select().single();
         if (fallback.error && /attachments|column/i.test(fallback.error.message || "")) {
@@ -366,8 +346,116 @@ class DMMessageService {
       }
 
       if (error) throw error;
-      const savedMessage = Array.isArray(data) ? data[0] : data;
-      if (!savedMessage?.id) throw new Error("The message was not saved. Please try again.");
+      const persisted = Array.isArray(data) ? data[0] : data;
+      if (!persisted?.id) throw new Error("The message was not saved. Please try again.");
+      return persisted;
+    };
+
+    // Show text and local media immediately while uploads run.
+    const optimisticMessage = {
+      id: tempId,
+      _tempId: tempId,
+      _optimistic: true,
+      conversation_id: conversationId,
+      sender_id: senderId,
+      content: messageContent,
+      media_url: previewAttachments[0]?.url || null,
+      media_type: previewAttachments[0]?.type || null,
+      attachments: previewAttachments,
+      reply_to_id: replyToId || null,
+      created_at: new Date().toISOString(),
+      read: false,
+      delivered: false,
+    };
+    conversationState.addMessage(conversationId, optimisticMessage);
+    this.pendingMessages.set(tempId, optimisticMessage);
+    this._seenBroadcastIds.add(tempId);
+    setTimeout(() => this._seenBroadcastIds.delete(tempId), 30_000);
+
+    const channel = this.conversationChannels.get(
+      `conversation:${conversationId}`,
+    );
+
+    try {
+      if (stagesText) {
+        savedMessage = await persistMessage([]);
+        const stagedMessage = {
+          ...optimisticMessage,
+          ...savedMessage,
+          _tempId: tempId,
+          _optimistic: true,
+          attachments: previewAttachments,
+          media_url: previewAttachments[0]?.url || null,
+          media_type: previewAttachments[0]?.type || null,
+        };
+        const current = conversationState.getMessages(conversationId);
+        conversationState.state.messagesByConversation.set(
+          conversationId,
+          current.map((message) => message._tempId === tempId ? stagedMessage : message),
+        );
+        conversationState.state.messageStatusById.set(savedMessage.id, "sent");
+        conversationState.emit();
+
+        this._sendBroadcast(channel, "new_message", {
+          tempId,
+          conversation_id: conversationId,
+          sender_id: senderId,
+          content: messageContent,
+          media_url: null,
+          media_type: previewAttachments[0]?.type || null,
+          attachments: pendingRecipientAttachments,
+          reply_to_id: replyToId || null,
+          created_at: savedMessage.created_at || optimisticMessage.created_at,
+        });
+        this._sendBroadcast(channel, "message_confirmed", {
+          tempId,
+          realId: savedMessage.id,
+          created_at: savedMessage.created_at,
+        });
+        this._triggerDmPush(conversationId, senderId, messageContent);
+      }
+
+      attachments = await Promise.all(
+        selected.map(({ file }) => uploadService.uploadMessageAttachment(file)),
+      );
+      const primary = attachments[0] || null;
+      conversationState.updateMessage(savedMessage?.id || tempId, {
+        media_url: primary?.url || null,
+        media_type: primary?.type || null,
+        attachments,
+      });
+      previewUrls.forEach((url) => URL.revokeObjectURL(url));
+      previewsRevoked = true;
+
+      if (stagesText) {
+        const { data, error } = await supabase.rpc("complete_direct_message_attachments", {
+          p_message_id: savedMessage.id,
+          p_sender_id: senderId,
+          p_media_url: primary.url,
+          p_media_type: primary.type,
+          p_attachments: attachments,
+        });
+        if (error && /could not find the function|schema cache/i.test(error.message || "")) {
+          throw new Error("Apply migration 154 to enable completing media uploads after text delivery.");
+        }
+        if (error) throw error;
+        savedMessage = Array.isArray(data) ? data[0] : data;
+        if (!savedMessage?.id) throw new Error("The attachment was not saved. Your text was sent.");
+      } else {
+        this._sendBroadcast(channel, "new_message", {
+          tempId,
+          conversation_id: conversationId,
+          sender_id: senderId,
+          content: messageContent,
+          media_url: primary?.url || null,
+          media_type: primary?.type || null,
+          attachments,
+          reply_to_id: replyToId || null,
+          created_at: optimisticMessage.created_at,
+        });
+        savedMessage = await persistMessage(attachments);
+        this._triggerDmPush(conversationId, senderId, messageContent);
+      }
 
       // Replace optimistic with real message
       const current = conversationState.getMessages(conversationId);
@@ -389,29 +477,63 @@ class DMMessageService {
         .eq("id", conversationId)
         .then();
 
-      // Broadcast real ID
-      this._sendBroadcast(channel, "message_confirmed", {
-        tempId,
-        realId: data.id,
-        created_at: savedMessage.created_at,
-      });
-
-      // Trigger push AFTER successful DB insert — never on optimistic
-      this._triggerDmPush(conversationId, senderId, content?.trim() || "Attachment");
+      if (stagesText) {
+        this._sendBroadcast(channel, "message_media_updated", {
+          messageId: savedMessage.id,
+          media_url: savedMessage.media_url,
+          media_type: savedMessage.media_type,
+          attachments: savedMessage.attachments || attachments,
+        });
+      } else {
+        this._sendBroadcast(channel, "message_confirmed", {
+          tempId,
+          realId: savedMessage.id,
+          created_at: savedMessage.created_at,
+        });
+      }
 
       return savedMessage;
     } catch (error) {
-      console.error("❌ [DM] DB insert failed:", error);
+      if (!previewsRevoked) {
+        previewUrls.forEach((url) => URL.revokeObjectURL(url));
+        previewsRevoked = true;
+      }
       const current = conversationState.getMessages(conversationId);
-      const updated = current.map((m) =>
-        m._tempId === tempId ? { ...m, _failed: true } : m,
-      );
+      const updated = current.map((message) => {
+        if (message._tempId !== tempId && message.id !== savedMessage?.id) return message;
+        return savedMessage
+          ? {
+              ...message,
+              _optimistic: false,
+              _attachmentFailed: true,
+              media_url: null,
+              media_type: null,
+              attachments: [],
+            }
+          : {
+              ...message,
+              _optimistic: false,
+              _failed: true,
+              media_url: attachments[0]?.url || null,
+              media_type: attachments[0]?.type || null,
+              attachments,
+            };
+      });
       conversationState.state.messagesByConversation.set(
         conversationId,
         updated,
       );
       conversationState.emit();
       this.pendingMessages.delete(tempId);
+      if (savedMessage) {
+        this._sendBroadcast(channel, "message_media_failed", {
+          messageId: savedMessage.id,
+        });
+        const partialError = new Error(`Message sent, but its attachment could not be uploaded: ${error.message}`);
+        partialError.messageSent = true;
+        throw partialError;
+      }
+      console.error("❌ [DM] Message send failed:", error);
       throw error;
     }
   }
@@ -543,6 +665,9 @@ class DMMessageService {
           conversation_id: payload.conversation_id,
           sender_id: payload.sender_id,
           content: payload.content,
+          media_url: payload.media_url || null,
+          media_type: payload.media_type || null,
+          attachments: Array.isArray(payload.attachments) ? payload.attachments : [],
           reply_to_id: payload.reply_to_id || null,
           created_at: payload.created_at,
           delivered: false,
@@ -586,6 +711,24 @@ class DMMessageService {
         );
         conversationState.emit();
       })
+      .on("broadcast", { event: "message_media_updated" }, ({ payload }) => {
+        if (!payload?.messageId) return;
+        conversationState.updateMessage(payload.messageId, {
+          media_url: payload.media_url || null,
+          media_type: payload.media_type || null,
+          attachments: Array.isArray(payload.attachments) ? payload.attachments : [],
+          _attachmentFailed: false,
+        });
+      })
+      .on("broadcast", { event: "message_media_failed" }, ({ payload }) => {
+        if (!payload?.messageId) return;
+        conversationState.updateMessage(payload.messageId, {
+          media_url: null,
+          media_type: null,
+          attachments: [],
+          _attachmentFailed: true,
+        });
+      })
       .on("broadcast", { event: "message_delivered" }, ({ payload }) => {
         if (payload.recipient_id === this.userId) return;
         const msgs = conversationState.getMessages(conversationId);
@@ -615,7 +758,13 @@ class DMMessageService {
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, ({ new: message }) => {
         if (!message?.id) return;
-        conversationState.updateMessage(message.id, { delivered: Boolean(message.delivered), read: Boolean(message.read) });
+        conversationState.updateMessage(message.id, {
+          delivered: Boolean(message.delivered),
+          read: Boolean(message.read),
+          media_url: message.media_url || null,
+          media_type: message.media_type || null,
+          attachments: Array.isArray(message.attachments) ? message.attachments : [],
+        });
         notify("onStatus", message);
       })
       .subscribe((status) => {

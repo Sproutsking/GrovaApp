@@ -107,10 +107,9 @@ const MediaPopup = ({
 
   // ─── FILE INPUT HANDLER ───────────────────────────────────────────
   const handleFileChange = (e) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      onFileSelect(files[0]);
-    }
+    const files = Array.from(e.target.files || []);
+    if (files.length) onFileSelect(files);
+    e.target.value = "";
     onClose();
   };
 
@@ -203,6 +202,7 @@ const MediaPopup = ({
         style={{ display: "none" }}
         onChange={handleFileChange}
         accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip"
+        multiple
       />
 
       {/* Sub-panels — rendered at computed position */}
