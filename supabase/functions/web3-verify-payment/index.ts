@@ -21,6 +21,10 @@ import {
   validateEnv,
   resolvePaymentPrice,
 } from "../_shared/payments.ts";
+import {
+  CARDANO_MIN_CONFIRMATIONS,
+  getCardanoConfirmations,
+} from "../_shared/cardanoConfirmations.ts";
 
 // ── EVM chains registry ───────────────────────────────────────────────────────
 const EVM_CHAINS: Record<string, {
@@ -248,11 +252,14 @@ async function verifyCardano(opts: {
     outputs: { address: string; amount: { unit: string; quantity: string }[] }[];
   };
 
-  const [utxoRes, transactionRes] = await Promise.all([
+  const [utxoRes, transactionRes, latestBlockRes] = await Promise.all([
     fetch(`https://cardano-mainnet.blockfrost.io/api/v0/txs/${txHash}/utxos`, {
       headers: { "project_id": blockfrostKey },
     }),
     fetch(`https://cardano-mainnet.blockfrost.io/api/v0/txs/${txHash}`, {
+      headers: { "project_id": blockfrostKey },
+    }),
+    fetch("https://cardano-mainnet.blockfrost.io/api/v0/blocks/latest", {
       headers: { "project_id": blockfrostKey },
     }),
   ]);
@@ -263,14 +270,27 @@ async function verifyCardano(opts: {
       pendingConfirmations: 1,
     };
   }
-  if (!utxoRes.ok || !transactionRes.ok) {
-    throw new Error(`Blockfrost HTTP ${!utxoRes.ok ? utxoRes.status : transactionRes.status}`);
+  if (!utxoRes.ok || !transactionRes.ok || !latestBlockRes.ok) {
+    const failedResponse = [utxoRes, transactionRes, latestBlockRes].find((response) => !response.ok);
+    throw new Error(`Blockfrost HTTP ${failedResponse?.status ?? "unknown"}`);
   }
 
-  const [utxo, transaction] = await Promise.all([
+  const [utxo, transaction, latestBlock] = await Promise.all([
     utxoRes.json() as Promise<Utxo>,
-    transactionRes.json() as Promise<{ block_time?: number }>,
+    transactionRes.json() as Promise<{ block_time?: number; block_height?: number }>,
+    latestBlockRes.json() as Promise<{ height?: number }>,
   ]);
+  const confirmations = getCardanoConfirmations(transaction.block_height, latestBlock.height);
+  if (confirmations === null) {
+    throw new Error("Blockfrost returned invalid Cardano block heights.");
+  }
+  const pendingConfirmation = confirmations < CARDANO_MIN_CONFIRMATIONS
+    ? {
+      ok: false,
+      message: `${confirmations}/${CARDANO_MIN_CONFIRMATIONS} confirmations. Please wait before retrying.`,
+      pendingConfirmations: CARDANO_MIN_CONFIRMATIONS - confirmations,
+    }
+    : null;
 
   // Verify sender is in inputs
   const senderMatch = utxo.inputs.some(i => i.address === senderWallet);
@@ -294,6 +314,7 @@ async function verifyCardano(opts: {
     if (treasuryLovelace < BigInt(opts.expectedLovelace)) {
       return { ok: false, message: "The ADA payment is below the locked quote amount." };
     }
+    if (pendingConfirmation) return pendingConfirmation;
     return { ok: true, message: "Cardano payment verified against its locked ADA quote." };
   }
 
@@ -321,6 +342,7 @@ async function verifyCardano(opts: {
         message: `Insufficient ADA. Received ${adaReceived.toFixed(4)} ADA ≈ $${usdReceived.toFixed(2)} (@ $${adaUSD.toFixed(4)}/ADA). Expected ~$${expectedUSD}.`,
       };
     }
+    if (pendingConfirmation) return pendingConfirmation;
     return { ok: true, message: `Cardano payment verified at $${adaUSD.toFixed(4)}/ADA.` };
   } catch (error) {
     return {

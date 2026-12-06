@@ -21,6 +21,7 @@ import {
   requireAuth, supabaseAdmin, checkPaymentRateLimit, validateEnv, AuthError,
   resolvePaymentPrice,
 } from "../_shared/payments.ts";
+import { getAllowedPaymentCallbackUrl } from "../_shared/paymentCallback.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -65,6 +66,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
       "Missing required fields: product_id or founders_order_id, idempotency_key, callback_url",
       400, "MISSING_FIELDS",
     );
+  }
+  const callbackOrigins = [
+    Deno.env.get("PAYMENT_CALLBACK_ORIGINS") ?? "",
+    Deno.env.get("ALLOWED_ORIGIN") ?? "",
+  ].join(",");
+  const safeCallbackUrl = getAllowedPaymentCallbackUrl(callback_url, callbackOrigins);
+  if (!safeCallbackUrl) {
+    return errorResponse("The payment callback URL is not an allowed HTTPS app URL.", 400, "INVALID_CALLBACK_URL");
   }
 
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -267,10 +276,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const reference     = founderOrder
     ? `xv_fc_${founderOrder.id.replace(/-/g, "")}`
     : `xv_${idempotency_key.replace(/-/g, "").slice(0, 18)}_${Date.now()}`;
-  const cleanCallback = callback_url.split("?")[0].split("#")[0];
-  const completeCallback = founderOrder
-    ? `${cleanCallback}?founders_order_id=${founderOrder.id}`
-    : `${cleanCallback}?ref=${reference}&product_id=${product?.id}`;
+  const callback = new URL(safeCallbackUrl);
+  if (founderOrder) {
+    callback.searchParams.set("founders_order_id", founderOrder.id);
+  } else {
+    callback.searchParams.set("ref", reference);
+    callback.searchParams.set("product_id", product?.id ?? "");
+  }
+  const completeCallback = callback.toString();
   const intentExpiry = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
   const paystackPayload: Record<string, unknown> = {
@@ -298,7 +311,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         purchase_kind: "founders_card",
         founders_order_id: founderOrder.id,
       } : {}),
-      cancel_action:    cleanCallback,
+      cancel_action:    safeCallbackUrl,
     },
   };
 
