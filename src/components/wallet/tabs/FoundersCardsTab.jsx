@@ -174,9 +174,6 @@ function FoundersCardPreview({ tier, serial, serialDisplay, status, diamondColor
   const content = (
     <>
       <span className="fc-preview-brand">XEEVIA · FOUNDERS</span>
-      {tier === "VIP" && (
-        <span className="fc-preview-edition">BLACK LABEL · OCEAN SERIES</span>
-      )}
       {tier === "Diamond" && (
         <span className="fc-preview-edition">RARE STONE · FOUR COLORS</span>
       )}

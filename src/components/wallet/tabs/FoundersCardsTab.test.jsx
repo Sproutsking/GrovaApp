@@ -137,7 +137,7 @@ describe("FoundersCardsTab supply gallery", () => {
     expect(container.querySelector("style").textContent).toContain("@media(prefers-reduced-motion:reduce)");
   });
 
-  it("gives VIP previews a distinct black-label ocean-series finish", async () => {
+  it("keeps the VIP preview finish without the black-label series text", async () => {
     foundersCardService.getCatalog.mockResolvedValue({
       tiers: [{
         tier: "VIP",
@@ -162,7 +162,7 @@ describe("FoundersCardsTab supply gallery", () => {
     const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /VIP/ }));
 
-    expect(screen.getByText("BLACK LABEL · OCEAN SERIES")).toBeInTheDocument();
+    expect(screen.queryByText(/BLACK LABEL|OCEAN SERIES/i)).not.toBeInTheDocument();
     expect(container.querySelector(".fc-preview-watermark.vip svg")).toBeInTheDocument();
     expect(container.querySelector("style").textContent).toContain(".fc-preview[data-tier=\"vip\"]");
   });
