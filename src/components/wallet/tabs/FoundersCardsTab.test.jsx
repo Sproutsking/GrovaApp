@@ -73,6 +73,7 @@ describe("FoundersCardsTab supply gallery", () => {
   it("sorts registered serials and paginates instead of rendering the whole supply", async () => {
     const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     const silverTier = await screen.findByRole("button", { name: /Silver/ });
+    expect(silverTier.style.getPropertyValue("--fc-backdrop")).toBe("#b9c2c6");
     expect(silverTier.querySelector(".fc-tier-crest img"))
       .toHaveAttribute("src", "/xeevia-crest.png");
     fireEvent.click(silverTier);
@@ -81,6 +82,8 @@ describe("FoundersCardsTab supply gallery", () => {
     await waitFor(() => {
       expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(24);
     });
+    expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ }).style.getPropertyValue("--fc-backdrop"))
+      .toBe("#b9c2c6");
     expect(container.querySelectorAll(".fc-preview-crest img[src='/xeevia-crest.png']")).toHaveLength(24);
     expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ })).toBeInTheDocument();
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
