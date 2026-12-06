@@ -660,7 +660,13 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-tier-card[data-tier="vip"] .fc-muted{color:rgba(239,246,247,.7)}
         .fc-tier-card[data-tier="vip"] .fc-tier-crest,.fc-preview[data-tier="vip"] .fc-preview-crest{border-color:rgba(125,194,209,.82);background:#030609}
         .fc-tier-crest{position:relative;display:grid;width:36px;height:36px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--fc-highlight) 64%,var(--fc-accent));border-radius:50%;background:#030609;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 2px rgba(0,0,0,.16)}.fc-tier-crest img{position:absolute;left:50%;top:50%;display:block;width:54px;height:54px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
-        .fc-progress{height:5px;margin-top:8px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.1)}.fc-progress span{display:block;height:100%;background:var(--fc-accent);border-radius:20px}
+        .fc-progress{position:relative;isolation:isolate;box-sizing:border-box;height:7px;margin-top:8px;overflow:hidden;border:1px solid rgba(255,255,255,.13);border-radius:20px;background:#141714;box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+        .fc-progress span{position:relative;z-index:1;display:block;height:100%;border-radius:20px;background:var(--fc-accent);box-shadow:0 0 9px color-mix(in srgb,var(--fc-accent) 72%,transparent);transform-origin:left;animation:fc-progress-fill .9s cubic-bezier(.2,.8,.2,1) both;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+        .fc-progress:after{content:"";position:absolute;z-index:2;top:0;bottom:0;left:0;width:25%;border-radius:20px;background:var(--fc-highlight);box-shadow:0 0 8px var(--fc-highlight);opacity:.82;pointer-events:none;animation:fc-progress-scan 3.2s ease-in-out infinite}
+        .fc-tier-card[data-tier="vip"] .fc-progress{border-color:rgba(216,189,121,.3);background:#101112}
+        .fc-tier-card[data-tier="diamond"] .fc-progress{border-color:rgba(226,249,255,.34)}
+        @keyframes fc-progress-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+        @keyframes fc-progress-scan{0%{transform:translateX(-110%);opacity:0}18%{opacity:.82}82%{opacity:.82}100%{transform:translateX(450%);opacity:0}}
         .fc-asset-row{display:flex;align-items:center;gap:11px;width:100%;min-width:0;padding:11px 12px;border:1px solid rgba(255,255,255,.085);border-radius:12px;background:rgba(255,255,255,.025);color:inherit;text-align:left;cursor:pointer}
         .fc-asset-row+.fc-asset-row{margin-top:7px}.fc-asset-row:hover{border-color:color-mix(in srgb,var(--fc-accent) 38%,transparent);background:rgba(255,255,255,.045)}
         .fc-asset-icon{position:relative;display:grid;place-items:center;width:40px;height:40px;overflow:hidden;border-radius:12px;background:color-mix(in srgb,var(--fc-accent) 15%,transparent);color:var(--fc-accent)}.fc-asset-icon.fc-founder-crest{border:1px solid color-mix(in srgb,var(--fc-accent) 54%,transparent);border-radius:50%;background:#030609;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}.fc-asset-icon img{position:absolute;left:50%;top:50%;display:block;width:58px;height:58px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
@@ -698,7 +704,7 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-preview-brand{font-size:9px;letter-spacing:.13em;text-shadow:0 1px 0 rgba(255,255,255,.24)}
         .fc-preview-serial{position:relative;align-self:flex-start;margin-top:5px;padding:4px 7px;border:1px solid color-mix(in srgb,var(--fc-text) 30%,transparent);border-radius:4px;background:color-mix(in srgb,var(--fc-text) 11%,transparent);font:750 10px ui-monospace,monospace;letter-spacing:.05em;color:var(--fc-text);font-variant-numeric:tabular-nums;text-shadow:0 1px 0 rgba(255,255,255,.16)}
         .fc-preview-status{position:absolute;right:11px;bottom:11px;padding:4px 7px;border:1px solid color-mix(in srgb,var(--fc-text) 32%,transparent);border-radius:4px;background:color-mix(in srgb,var(--fc-text) 12%,transparent);font-size:8px;font-weight:900;letter-spacing:.11em;color:var(--fc-text)}
-        @media(prefers-reduced-motion:reduce){.fc-preview,.fc-tier-card{transition:none;animation:none!important}}
+        @media(prefers-reduced-motion:reduce){.fc-preview,.fc-tier-card{transition:none;animation:none!important}.fc-progress:after,.fc-progress span{animation:none!important;transition:none!important;transform:none}}
         .fc-buy-controls{align-self:start;display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #323a30;border-radius:13px;background:#111410}
         .fc-buy-open{align-self:center;width:auto;max-width:100%;margin-top:12px;padding:0 22px;border-radius:12px;background:linear-gradient(135deg,rgba(198,255,0,.2),rgba(198,255,0,.09));box-shadow:inset 0 1px 0 rgba(213,255,96,.18),0 5px 16px rgba(0,0,0,.24);letter-spacing:.01em}
         .fc-buy-open:hover:not(:disabled){background:linear-gradient(135deg,rgba(198,255,0,.28),rgba(198,255,0,.13));box-shadow:inset 0 1px 0 rgba(213,255,96,.24),0 7px 20px rgba(0,0,0,.3)}
@@ -1003,7 +1009,19 @@ function TierGrid({ tiers, registryReady, onSelect }) {
               <span>{registryReady ? `${Number(tier.available || 0).toLocaleString()} available` : "Registry pending"}</span>
               <span>{registryReady ? `${soldPercent}% issued` : `${Number(tier.supply).toLocaleString()} total`}</span>
             </div>
-            {registryReady && <div className="fc-progress"><span style={{ width: `${soldPercent}%` }} /></div>}
+            {registryReady && (
+              <div
+                className="fc-progress"
+                role="progressbar"
+                aria-label={`${name} cards issued`}
+                aria-valuemin={0}
+                aria-valuemax={Number(tier.supply)}
+                aria-valuenow={Number(tier.owned || 0)}
+                aria-valuetext={`${Number(tier.owned || 0).toLocaleString()} of ${Number(tier.supply).toLocaleString()} cards issued`}
+              >
+                <span style={{ width: `${soldPercent}%` }} />
+              </div>
+            )}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 13, color: skin.accent, fontSize: 11, fontWeight: 800 }}>
               View full supply <ArrowRight size={14} />
             </div>

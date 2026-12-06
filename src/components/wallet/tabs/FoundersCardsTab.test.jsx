@@ -76,6 +76,13 @@ describe("FoundersCardsTab supply gallery", () => {
     expect(silverTier.style.getPropertyValue("--fc-backdrop")).toBe("#b9c2c6");
     expect(silverTier.querySelector(".fc-tier-crest img"))
       .toHaveAttribute("src", "/xeevia-crest.png");
+    const issuedProgress = silverTier.querySelector('[role="progressbar"]');
+    expect(issuedProgress).toHaveAttribute("aria-label", "Silver cards issued");
+    expect(issuedProgress).toHaveAttribute("aria-valuemax", "30");
+    expect(issuedProgress).toHaveAttribute("aria-valuenow", "0");
+    expect(silverTier.querySelector(".fc-progress span")).toHaveStyle({ width: "0%" });
+    expect(silverTier.closest("main").querySelector("style").textContent)
+      .toContain("@keyframes fc-progress-scan");
     fireEvent.click(silverTier);
 
     expect(screen.getByRole("main")).toHaveClass("fc-page-mobile-fullscreen", "fc-market-tier-page");
