@@ -71,13 +71,17 @@ describe("FoundersCardsTab supply gallery", () => {
   });
 
   it("sorts registered serials and paginates instead of rendering the whole supply", async () => {
-    render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
-    fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));
+    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    const silverTier = await screen.findByRole("button", { name: /Silver/ });
+    expect(silverTier.querySelector(".fc-tier-crest img"))
+      .toHaveAttribute("src", "/logo512.png");
+    fireEvent.click(silverTier);
 
     expect(screen.getByRole("main")).toHaveClass("fc-page-mobile-fullscreen", "fc-market-tier-page");
     await waitFor(() => {
       expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(24);
     });
+    expect(container.querySelectorAll(".fc-preview-crest img[src='/logo512.png']")).toHaveLength(24);
     expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ })).toBeInTheDocument();
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
 
