@@ -49,5 +49,8 @@ child.on("error", (error) => {
   process.exitCode = 1;
 });
 child.on("exit", (code, signal) => {
+  if (signal || (code !== 0 && code !== null)) {
+    console.error(`[env-check] react-scripts ${command} exited${signal ? ` after ${signal}` : ` with code ${code}`}.`);
+  }
   process.exitCode = signal ? 1 : (code ?? 1);
 });
