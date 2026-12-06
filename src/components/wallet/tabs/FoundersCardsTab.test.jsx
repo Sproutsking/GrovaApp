@@ -93,6 +93,43 @@ describe("FoundersCardsTab supply gallery", () => {
     expect(screen.getByRole("img", { name: /Silver card #000025\/0030/ })).toBeInTheDocument();
   });
 
+  it("shifts unminted Diamond previews and keeps each minted color fixed", async () => {
+    foundersCardService.getCatalog.mockResolvedValue({
+      tiers: [{
+        tier: "Diamond",
+        supply: 3,
+        list_price: 50,
+        price_currency: "USD",
+        max_per_user: 1,
+        sale_enabled: true,
+        available: 2,
+        reserved: 0,
+        owned: 1,
+      }],
+      cards: [
+        { tier: "Diamond", serial: 1, supply: 3, serial_display: "#000001/0003", status: "available" },
+        { tier: "Diamond", serial: 2, supply: 3, serial_display: "#000002/0003", status: "owned", diamond_color: "Ruby" },
+        { tier: "Diamond", serial: 3, supply: 3, serial_display: "#000003/0003", status: "available" },
+      ],
+    });
+
+    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Diamond/ }));
+
+    const firstAvailable = screen.getByRole("img", { name: /Diamond card #000001\/0003/ });
+    const mintedCard = screen.getByRole("img", { name: /Diamond card #000002\/0003/ });
+    const secondAvailable = screen.getByRole("img", { name: /Diamond card #000003\/0003/ });
+
+    expect(firstAvailable).toHaveClass("available");
+    expect(secondAvailable).toHaveClass("available");
+    expect(firstAvailable.style.getPropertyValue("--fc-diamond-delay")).toBe("0s");
+    expect(secondAvailable.style.getPropertyValue("--fc-diamond-delay")).toBe("-9s");
+    expect(mintedCard).toHaveClass("owned");
+    expect(mintedCard.style.getPropertyValue("--fc-diamond-color")).toBe("#873e55");
+    expect(container.querySelector("style").textContent).toContain("@keyframes fc-diamond-spectrum");
+    expect(container.querySelector("style").textContent).toContain("@media(prefers-reduced-motion:reduce)");
+  });
+
   it("keeps purchase controls closed until opened and dismisses the dialog with Escape", async () => {
     render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));

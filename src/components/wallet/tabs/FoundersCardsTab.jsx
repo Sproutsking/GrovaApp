@@ -24,6 +24,12 @@ import {
 
 const TIER_ORDER = ["Silver", "Gold", "Diamond", "VIP"];
 const SUPPLY_PAGE_SIZE = 24;
+const DIAMOND_COLORS = {
+  Sapphire: "#315c80",
+  Emerald: "#28684f",
+  Ruby: "#873e55",
+  Amethyst: "#5b4b83",
+};
 
 const TIER_SKINS = {
   Silver: {
@@ -41,18 +47,18 @@ const TIER_SKINS = {
     backdrop: "#c5a45f",
   },
   Diamond: {
-    accent: "#456574",
-    glow: "rgba(177,211,226,.26)",
-    highlight: "rgba(244,252,255,.8)",
-    text: "#1a2c35",
-    backdrop: "#b5c8d0",
+    accent: "#91cfdf",
+    glow: "rgba(108,186,211,.3)",
+    highlight: "rgba(226,249,255,.84)",
+    text: "#f7fbff",
+    backdrop: DIAMOND_COLORS.Sapphire,
   },
   VIP: {
-    accent: "#ead39a",
-    glow: "rgba(220,190,129,.22)",
-    highlight: "rgba(255,237,192,.72)",
+    accent: "#d8bd79",
+    glow: "rgba(88,174,197,.24)",
+    highlight: "rgba(137,207,222,.78)",
     text: "#f7f3e8",
-    backdrop: "#30312e",
+    backdrop: "#080d12",
   },
 };
 
@@ -160,8 +166,9 @@ function XeeviaCrest({ className }) {
   return <img className={className} src="/xeevia-crest.png" alt="" aria-hidden="true" />;
 }
 
-function FoundersCardPreview({ tier, serialDisplay, status, onClick, selected = false }) {
+function FoundersCardPreview({ tier, serial, serialDisplay, status, diamondColor, onClick, selected = false }) {
   const skin = getTierSkin(tier);
+  const diamondDelay = Number.isInteger(Number(serial)) ? -(((Number(serial) - 1) % 4) * 4.5) : "0s";
   const content = (
     <>
       <span className="fc-preview-brand">XEEVIA · FOUNDERS</span>
@@ -181,6 +188,10 @@ function FoundersCardPreview({ tier, serialDisplay, status, onClick, selected = 
     "--fc-highlight": skin.highlight,
     "--fc-text": skin.text,
     "--fc-backdrop": skin.backdrop,
+    ...(tier === "Diamond" && {
+      "--fc-diamond-delay": typeof diamondDelay === "number" ? `${diamondDelay}s` : diamondDelay,
+      ...(DIAMOND_COLORS[diamondColor] && { "--fc-diamond-color": DIAMOND_COLORS[diamondColor] }),
+    }),
   };
 
   if (!onClick) {
@@ -210,7 +221,7 @@ function AssetRow({ tier, cards, onClick }) {
   const skin = getTierSkin(tier);
   return (
     <button type="button" className="fc-asset-row" onClick={onClick} style={{ "--fc-accent": skin.accent }}>
-      <span className="fc-asset-icon"><XeeviaCrest /></span>
+      <span className="fc-asset-icon fc-founder-crest"><XeeviaCrest /></span>
       <span className="fc-asset-copy">
         <strong>Xeevia Founders · {tier}</strong>
         <small>{cards.length} individually numbered {cards.length === 1 ? "card" : "cards"}</small>
@@ -628,11 +639,17 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-tier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.fc-tier-card{position:relative;isolation:isolate;overflow:hidden;min-width:0;padding:13px;border:1px solid color-mix(in srgb,var(--fc-highlight) 70%,var(--fc-accent));border-radius:15px;background:var(--fc-backdrop);color:var(--fc-text);text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -2px 0 rgba(0,0,0,.2),0 5px 14px rgba(0,0,0,.22);transition:transform .18s,border-color .18s,box-shadow .18s}
         .fc-tier-card:before{content:"";position:absolute;z-index:0;inset:5px;pointer-events:none;border:1px solid color-mix(in srgb,var(--fc-highlight) 42%,transparent);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
         .fc-tier-card>*{position:relative;z-index:1}.fc-tier-card:hover{transform:translateY(-2px);border-color:var(--fc-highlight);box-shadow:inset 0 1px 0 rgba(255,255,255,.62),inset 0 -2px 0 rgba(0,0,0,.2),0 9px 20px var(--fc-glow)}.fc-tier-card h3{margin:0 0 5px;font-size:16px}.fc-tier-card .fc-muted{color:color-mix(in srgb,var(--fc-text) 72%,transparent)}.fc-tier-price{font-size:19px;font-weight:850;color:var(--fc-text)}.fc-tier-count{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:color-mix(in srgb,var(--fc-text) 82%,transparent);font-size:11px}
-        .fc-tier-crest{position:relative;display:grid;width:36px;height:36px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--fc-highlight) 64%,var(--fc-accent));border-radius:50%;background:rgba(18,22,22,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.32)}.fc-tier-crest img{position:absolute;left:50%;top:50%;display:block;width:54px;height:54px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
+        .fc-tier-card[data-tier="diamond"],.fc-preview[data-tier="diamond"]:not(.owned){animation:fc-diamond-spectrum 18s ease-in-out infinite;animation-delay:var(--fc-diamond-delay,0s)}
+        .fc-tier-card[data-tier="vip"],.fc-preview[data-tier="vip"]{border-color:rgba(216,189,121,.86);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.78),0 7px 20px rgba(0,0,0,.48)}
+        .fc-tier-card[data-tier="vip"]:before,.fc-preview[data-tier="vip"]:before{border-color:rgba(104,177,194,.58);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+        .fc-tier-card[data-tier="vip"] h3,.fc-tier-card[data-tier="vip"] .fc-tier-price,.fc-tier-card[data-tier="vip"] .fc-tier-count,.fc-preview[data-tier="vip"] .fc-preview-tier{color:#ead59b}
+        .fc-tier-card[data-tier="vip"] .fc-muted{color:rgba(239,246,247,.7)}
+        .fc-tier-card[data-tier="vip"] .fc-tier-crest,.fc-preview[data-tier="vip"] .fc-preview-crest{border-color:rgba(125,194,209,.82);background:#030609}
+        .fc-tier-crest{position:relative;display:grid;width:36px;height:36px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--fc-highlight) 64%,var(--fc-accent));border-radius:50%;background:#030609;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 2px rgba(0,0,0,.16)}.fc-tier-crest img{position:absolute;left:50%;top:50%;display:block;width:54px;height:54px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
         .fc-progress{height:5px;margin-top:8px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.1)}.fc-progress span{display:block;height:100%;background:var(--fc-accent);border-radius:20px}
         .fc-asset-row{display:flex;align-items:center;gap:11px;width:100%;min-width:0;padding:11px 12px;border:1px solid rgba(255,255,255,.085);border-radius:12px;background:rgba(255,255,255,.025);color:inherit;text-align:left;cursor:pointer}
         .fc-asset-row+.fc-asset-row{margin-top:7px}.fc-asset-row:hover{border-color:color-mix(in srgb,var(--fc-accent) 38%,transparent);background:rgba(255,255,255,.045)}
-        .fc-asset-icon{position:relative;display:grid;place-items:center;width:40px;height:40px;overflow:hidden;border-radius:12px;background:color-mix(in srgb,var(--fc-accent) 15%,transparent);color:var(--fc-accent)}.fc-asset-icon img{position:absolute;left:50%;top:50%;display:block;width:58px;height:58px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
+        .fc-asset-icon{position:relative;display:grid;place-items:center;width:40px;height:40px;overflow:hidden;border-radius:12px;background:color-mix(in srgb,var(--fc-accent) 15%,transparent);color:var(--fc-accent)}.fc-asset-icon.fc-founder-crest{border:1px solid color-mix(in srgb,var(--fc-accent) 54%,transparent);border-radius:50%;background:#030609;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}.fc-asset-icon img{position:absolute;left:50%;top:50%;display:block;width:58px;height:58px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
         .fc-asset-copy{display:grid;gap:3px;flex:1;min-width:0}.fc-asset-copy strong{font-size:13px;overflow-wrap:anywhere}.fc-asset-copy small{color:rgba(255,255,255,.52);font-size:11px}.fc-asset-balance{color:var(--fc-accent);font-size:15px;font-weight:850;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere}
         .fc-muted-icon{color:rgba(255,255,255,.38);flex-shrink:0}.fc-assets-list{display:grid;gap:7px}.fc-balance-row{cursor:default}.fc-wallet-assets{display:grid;gap:7px}.fc-empty-assets{margin:0;padding:12px;border:1px dashed rgba(255,255,255,.12);border-radius:11px;color:rgba(255,255,255,.58);font-size:12px;overflow-wrap:anywhere}
         .fc-market-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;margin-bottom:12px;border:1px solid rgba(198,255,0,.15);border-radius:14px;background:linear-gradient(125deg,rgba(198,255,0,.08),rgba(255,255,255,.015) 62%)}
@@ -646,13 +663,17 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-preview>span{z-index:1}
         .fc-preview.available{cursor:pointer}.fc-preview.available:hover,.fc-preview.selected{transform:translateY(-2px);border-color:var(--fc-highlight);box-shadow:inset 0 1px 0 rgba(255,255,255,.68),inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 1px color-mix(in srgb,var(--fc-accent) 32%,transparent),0 9px 18px var(--fc-glow)}
         .fc-preview.reserved,.fc-preview.owned{filter:saturate(.78);opacity:.76}.fc-preview.pending{opacity:.9}.fc-preview-brand{position:relative;font-size:8px;font-weight:900;letter-spacing:.16em;color:var(--fc-text)}
-        .fc-preview-crest{position:absolute;right:13px;top:31%;display:grid;width:42px;height:42px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--fc-highlight) 64%,var(--fc-accent));border-radius:50%;background:rgba(18,22,22,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 5px rgba(0,0,0,.12)}
+        .fc-preview[data-tier="diamond"].owned{background:var(--fc-diamond-color,var(--fc-backdrop));color:#f7fbff;filter:none;opacity:1}
+        .fc-preview[data-tier="vip"]{border-color:rgba(216,189,121,.86);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.78),0 7px 20px rgba(0,0,0,.48)}
+        .fc-preview[data-tier="vip"] .fc-preview-brand,.fc-preview[data-tier="vip"] .fc-preview-tier{color:#ead59b}
+        @keyframes fc-diamond-spectrum{0%,100%{background-color:#315c80;border-color:#95d8e6}25%{background-color:#28684f;border-color:#a6e2bb}50%{background-color:#873e55;border-color:#f0a8ba}75%{background-color:#5b4b83;border-color:#c5b6fa}}
+        .fc-preview-crest{position:absolute;right:13px;top:31%;display:grid;width:42px;height:42px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--fc-highlight) 64%,var(--fc-accent));border-radius:50%;background:#030609;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 2px rgba(0,0,0,.16),0 2px 5px rgba(0,0,0,.12)}
         .fc-preview-crest img{position:absolute;left:50%;top:50%;display:block;width:62px;height:62px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
         .fc-preview-tier{position:relative;margin-top:auto;font-size:15px;font-weight:950;letter-spacing:.09em;text-transform:uppercase;color:var(--fc-text);text-shadow:0 1px 0 rgba(255,255,255,.22)}
         .fc-preview-brand{font-size:9px;letter-spacing:.13em;text-shadow:0 1px 0 rgba(255,255,255,.24)}
         .fc-preview-serial{position:relative;align-self:flex-start;margin-top:5px;padding:4px 7px;border:1px solid color-mix(in srgb,var(--fc-text) 30%,transparent);border-radius:4px;background:color-mix(in srgb,var(--fc-text) 11%,transparent);font:750 10px ui-monospace,monospace;letter-spacing:.05em;color:var(--fc-text);font-variant-numeric:tabular-nums;text-shadow:0 1px 0 rgba(255,255,255,.16)}
         .fc-preview-status{position:absolute;right:11px;bottom:11px;padding:4px 7px;border:1px solid color-mix(in srgb,var(--fc-text) 32%,transparent);border-radius:4px;background:color-mix(in srgb,var(--fc-text) 12%,transparent);font-size:8px;font-weight:900;letter-spacing:.11em;color:var(--fc-text)}
-        @media(prefers-reduced-motion:reduce){.fc-preview{transition:none}}
+        @media(prefers-reduced-motion:reduce){.fc-preview,.fc-tier-card{transition:none;animation:none!important}}
         .fc-buy-controls{align-self:start;display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #323a30;border-radius:13px;background:#111410}
         .fc-buy-open{align-self:center;width:auto;max-width:100%;margin-top:12px;padding:0 22px;border-radius:12px;background:linear-gradient(135deg,rgba(198,255,0,.2),rgba(198,255,0,.09));box-shadow:inset 0 1px 0 rgba(213,255,96,.18),0 5px 16px rgba(0,0,0,.24);letter-spacing:.01em}
         .fc-buy-open:hover:not(:disabled){background:linear-gradient(135deg,rgba(198,255,0,.28),rgba(198,255,0,.13));box-shadow:inset 0 1px 0 rgba(213,255,96,.24),0 7px 20px rgba(0,0,0,.3)}
@@ -772,7 +793,14 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
               </div>
               <div className="fc-supply-grid" aria-label={`${selectedTier} card supply`}>
               {visibleSupplyCards.map((card) => (
-                <FoundersCardPreview key={`${card.tier}-${card.serial}`} tier={card.tier} serialDisplay={card.serial_display} status={card.status} />
+                <FoundersCardPreview
+                  key={`${card.tier}-${card.serial}`}
+                  tier={card.tier}
+                  serial={card.serial}
+                  serialDisplay={card.serial_display}
+                  status={card.status}
+                  diamondColor={card.diamond_color}
+                />
               ))}
               </div>
               {supplyPageCount > 1 && (
@@ -899,7 +927,7 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
             <div className="fc-owned-grid">
               {ownedInTier.map((card) => (
                 <div key={card.id} className="fc-owned-card" onClick={() => { setSelectedCard(card); setScreen("detail"); }} role="button" tabIndex={0} onKeyDown={(event) => event.key === "Enter" && (setSelectedCard(card), setScreen("detail"))}>
-                  <FoundersCardPreview tier={card.tier} serialDisplay={card.serial_display} status="owned" />
+                  <FoundersCardPreview tier={card.tier} serial={card.serial} serialDisplay={card.serial_display} status="owned" diamondColor={card.diamond_color} />
                 </div>
               ))}
             </div>
@@ -907,7 +935,7 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         </section>
       ) : screen === "detail" && selectedCard ? (
         <section className="fc-panel fc-card-detail">
-          <div className="fc-detail-preview"><FoundersCardPreview tier={selectedCard.tier} serialDisplay={selectedCard.serial_display} status="owned" /></div>
+          <div className="fc-detail-preview"><FoundersCardPreview tier={selectedCard.tier} serial={selectedCard.serial} serialDisplay={selectedCard.serial_display} status="owned" diamondColor={selectedCard.diamond_color} /></div>
           <div className="fc-detail-meta">
             <div className="fc-detail-item"><small>Series</small><strong>{selectedCard.tier}</strong></div>
             <div className="fc-detail-item"><small>Serial</small><strong>{selectedCard.serial_display}</strong></div>
@@ -940,7 +968,7 @@ function TierGrid({ tiers, registryReady, onSelect }) {
           ? Math.round((Number(tier.owned || 0) / Number(tier.supply)) * 100)
           : null;
         return (
-          <button key={name} type="button" className="fc-tier-card" onClick={() => onSelect(name)} style={{ "--fc-accent": skin.accent, "--fc-glow": skin.glow, "--fc-highlight": skin.highlight, "--fc-text": skin.text, "--fc-backdrop": skin.backdrop }}>
+          <button key={name} type="button" className="fc-tier-card" data-tier={name.toLowerCase()} onClick={() => onSelect(name)} style={{ "--fc-accent": skin.accent, "--fc-glow": skin.glow, "--fc-highlight": skin.highlight, "--fc-text": skin.text, "--fc-backdrop": skin.backdrop }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div><h3>{name}</h3><span className="fc-muted">{Number(tier.supply).toLocaleString()} total</span></div>
               <span className="fc-tier-crest"><XeeviaCrest className="fc-crest-image" /></span>
