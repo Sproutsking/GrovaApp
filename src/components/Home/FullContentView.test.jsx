@@ -43,9 +43,12 @@ describe('FullContentView', () => {
     );
 
     const dialog = screen.getByRole('dialog', { name: story.title });
+    const title = screen.getByRole('heading', { name: story.title });
     expect(parent).not.toContainElement(dialog);
-    expect(screen.getByText('A XEEVIA STORY')).toBeInTheDocument();
-    expect(screen.getByText(story.preview)).toBeInTheDocument();
+    expect(dialog.querySelector('.fullscreen-header')).toContainElement(title);
+    expect(screen.queryByText('A XEEVIA STORY')).not.toBeInTheDocument();
+    expect(screen.queryByText(story.preview)).not.toBeInTheDocument();
+    expect(screen.getByText(story.full_content)).toBeInTheDocument();
     expect(document.querySelector(".story-full-hero")).toHaveClass("no-cover");
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -30,13 +30,24 @@ opt-outs.
   membership, channel visibility, notification preferences, and the sender
   before attempting FCM or legacy Web Push delivery.
 - Added a per-member, per-community setting for all messages, mentions only,
-  or off. The community Notifications menu now loads and saves this setting;
-  off is enforced by the push function, rather than only changing the UI.
+  or off, plus per-channel overrides for inherit, all, mentions, or off. An
+  "Mute all except active" shortcut keeps channels explicitly set to all
+  active while muting the rest.
+- Connected the channel context-menu mute to a personal channel override;
+  moderators can still separately mute a channel for everyone.
 - Added migration 155 for the preference table and a service-role-only helper
   that checks channel visibility before a push can disclose message content.
-- These changes are local code only until migration 155 and the updated
-  `send-push-fcm` function are deployed. Device delivery still needs live
-  Android, iOS Home Screen PWA, and desktop browser verification.
+- Added migration 159 for per-channel overrides and an authenticated RPC that
+  saves the community default and channel changes atomically. Legacy per-user
+  channel modes for mentions or off are migrated to the new override table.
+- Push authorization now resolves channel override before community default,
+  honors the moderator channel-wide mute, and routes notification clicks to the
+  matching accessible channel.
+- Fanout is still initiated by the sending client and is best-effort; durable
+  retries and server-side queueing remain a reliability follow-up.
+- These changes are local code only until migrations 155 and 159 and the
+  updated `send-push-fcm` function are deployed. Device delivery still needs
+  live Android, iOS Home Screen PWA, and desktop browser verification.
 
 1. I traced a real direct-message notification through the push function. The
    function found six legacy subscriptions, no FCM subscriptions, and initially

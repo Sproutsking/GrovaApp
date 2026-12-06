@@ -29,6 +29,7 @@ import communityService from "../../../services/community/communityService";
 import communityCache from "../../../services/community/communityCache";
 import roleService from "../../../services/community/roleService";
 import communityUnreadService from "../../../services/community/communityUnreadService";
+import communityNotificationService from "../../../services/community/communityNotificationService";
 import UserProfileModal from "../../Modals/UserProfileModal";
 import CommunityProfileModal from "../components/CommunityProfileModal";
 import ForwardMessageModal from "../components/ForwardMessageModal";
@@ -58,6 +59,8 @@ const ChatTab = ({
   const [channels, setChannels] = useState([]);
   const [verificationRouting, setVerificationRouting] = useState(null);
   const [channelUnreadCounts, setChannelUnreadCounts] = useState({});
+  const [personalChannelNotificationModes, setPersonalChannelNotificationModes] = useState({});
+  const [channelNotificationPreferencesLoading, setChannelNotificationPreferencesLoading] = useState(true);
   const [channelsReady, setChannelsReady] = useState(false);
   const [channelsRefreshing, setChannelsRefreshing] = useState(false);
   const [messages, setMessages] = useState(() =>
@@ -161,6 +164,31 @@ const ChatTab = ({
       supabase.removeChannel(unreadChannel).catch(() => {});
     };
   }, [channels, community?.id, selectedChannel?.id, userId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!community?.id || !userId) {
+      setPersonalChannelNotificationModes({});
+      setChannelNotificationPreferencesLoading(false);
+      return undefined;
+    }
+
+    setChannelNotificationPreferencesLoading(true);
+    communityNotificationService.getPreferences(community.id, userId)
+      .then(({ channelModes }) => {
+        if (active) setPersonalChannelNotificationModes(channelModes);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error("[CommunityNotifications] Could not load channel overrides:", error);
+        setPersonalChannelNotificationModes({});
+      })
+      .finally(() => {
+        if (active) setChannelNotificationPreferencesLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [community?.id, userId]);
 
   useEffect(() => {
     if (!userId || currentUserBoost.loading) return;
@@ -1523,6 +1551,8 @@ const ChatTab = ({
         <ChannelContextMenu
           position={channelContextMenu}
           channel={channelContextMenu.channel}
+          mutedForMe={personalChannelNotificationModes[channelContextMenu.channel.id] === "none"}
+          notificationPreferencesLoading={channelNotificationPreferencesLoading}
           isOwner={isOwner}
           hasManagePermission={canManageChannels}
           isAdministrator={userPermissions.administrator || isOwner}
@@ -1539,6 +1569,18 @@ const ChatTab = ({
           }}
           onDelete={async () => {
             setChannelDeleteConfirm(channelContextMenu.channel);
+          }}
+          onToggleMuteForMe={async () => {
+            const channelId = channelContextMenu.channel.id;
+            const nextMode = personalChannelNotificationModes[channelId] === "none" ? "all" : "none";
+            try {
+              await communityNotificationService.setChannelMode(community.id, channelId, nextMode);
+              setPersonalChannelNotificationModes((current) => ({ ...current, [channelId]: nextMode }));
+              setChannelContextMenu(null);
+            } catch (error) {
+              console.error("Error updating personal channel notifications:", error);
+              alert(error.message || "Could not update your channel notification preference.");
+            }
           }}
           onTogglePrivacy={async () => {
             try {

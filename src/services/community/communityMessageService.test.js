@@ -132,7 +132,7 @@ describe("communityMessageService message pagination", () => {
         community_id: "community-1",
         channel_id: "channel-1",
         channel_name: "general",
-        url: "/community/community-1",
+        url: "/community/community-1?channel=channel-1",
       }),
     }));
   });

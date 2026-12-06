@@ -562,7 +562,12 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const targetId = decodeURIComponent(communityMatch[1]);
       setActiveTab("community");
       setMountedTabs((p) => new Set([...p, "community"]));
-      window.dispatchEvent(new CustomEvent("community:navigate", { detail: { communityId: targetId } }));
+      window.dispatchEvent(new CustomEvent("community:navigate", {
+        detail: {
+          communityId: targetId,
+          channelId: targetUrl.searchParams.get("channel"),
+        },
+      }));
     } else if (inviteMatch) {
       const inviteCode = decodeURIComponent(inviteMatch[1]);
       setActiveTab("community");

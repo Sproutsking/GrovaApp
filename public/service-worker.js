@@ -30,10 +30,10 @@
 // Force a fresh service-worker install when the app UI has been updated.
 // This is the cache-busting step that prevents stale browsers from continuing to
 // serve the old shell after a layout fix has already been pushed.
-const CACHE_NAME = "xeevia-v2026-sw21";
+const CACHE_NAME = "xeevia-v2026-sw22";
 const CLOUDINARY_CACHE = "xeevia-cloudinary-v1";
 const CLOUDINARY_DOMAINS = ["res.cloudinary.com"];
-const SW_VERSION = "xeevia-1.0.22";
+const SW_VERSION = "xeevia-1.0.23";
 const DB_NAME = "xeevia-sw-db";
 const DB_VERSION = 1;
 const STORE_NAME = "pending-payloads";
@@ -513,6 +513,8 @@ function _showOsNotification(payload) {
       call_type: data.call_type || data.callType || "audio",
       caller_avatar_id: data.caller_avatar_id || data.callerAvatarId || null,
       actor_user_id: data.actor_user_id || null,
+      community_id: data.community_id || null,
+      channel_id: data.channel_id || null,
     },
   };
 
@@ -539,6 +541,7 @@ function _defaultBody(type, data) {
     payment_confirmed: "Payment confirmed",
     transfer_received: "You received money",
     milestone_followers: "Milestone reached! 🎉",
+    community_message: "New message in your community",
   };
   return map[type] || "";
 }
@@ -564,6 +567,7 @@ function _defaultUrl(type, data) {
     transfer_received: "/account",
     transfer_sent: "/account",
     milestone_followers: "/account",
+    community_message: data?.url || "/",
   };
   return map[type] || data?.url || "/";
 }

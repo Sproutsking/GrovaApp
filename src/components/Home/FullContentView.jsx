@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import ReactDOM from "react-dom";
 import {
-  ArrowLeft, X, Heart, MessageCircle, Eye, Clock, BookOpen,
+  ArrowLeft, X, Heart, MessageCircle, Eye,
 } from "lucide-react";
 import ProfilePreview from "../Shared/ProfilePreview";
 import ReactionPanel from "../Shared/ReactionPanel";
@@ -40,12 +40,6 @@ const FullContentView = ({
   const coverImageUrl = story.cover_image_id
     ? mediaUrlService.getStoryImageUrl(story.cover_image_id, 1600)
     : null;
-
-  const getReadingTime = () => {
-    if (!story.full_content) return "5 min";
-    const wordCount = story.full_content.split(/\s+/).length;
-    return `${Math.ceil(wordCount / 200)} min read`;
-  };
 
   useEffect(() => {
     const handleScroll = (e) => {
@@ -89,12 +83,11 @@ const FullContentView = ({
 
           {/* Header */}
           <div className="fullscreen-header">
-            <button className="header-btn" onClick={onClose}><ArrowLeft size={24} /></button>
-            <div className="header-center">
-              <BookOpen size={20} />
-              <span className="header-title">Full Story</span>
+            <button className="header-btn" onClick={onClose} aria-label="Back to stories"><ArrowLeft size={21} /></button>
+            <div className="header-title-card">
+              <h1 className="header-title">{story.title}</h1>
             </div>
-            <button className="header-btn close-btn" onClick={onClose}><X size={24} /></button>
+            <button className="header-btn close-btn" onClick={onClose} aria-label="Close story"><X size={21} /></button>
           </div>
 
           {/* Content */}
@@ -102,18 +95,9 @@ const FullContentView = ({
             <div className={`story-full-hero${coverImageUrl ? "" : " no-cover"}`}>
               {coverImageUrl && <img src={coverImageUrl} alt="" className="story-full-hero-img" />}
               <div className="story-full-hero-gradient" />
-              <span className="story-full-hero-label"><BookOpen size={13} /> A XEEVIA STORY</span>
             </div>
 
             <div className="story-article-container">
-              <div className="story-full-category">
-                <span className="category-pill">{story.category}</span>
-                <span className="reading-time"><Clock size={14} />{getReadingTime()}</span>
-              </div>
-
-              <h1 className="story-full-title">{story.title}</h1>
-              {story.preview && <p className="story-full-deck">{story.preview}</p>}
-
               <div className="story-full-author">
                 <ProfilePreview profile={profile} onClick={onAuthorClick} size="large" />
                 <div className="author-meta">
@@ -197,11 +181,11 @@ const FullContentView = ({
 
         .fullscreen-header {
           display:flex; align-items:center; justify-content:space-between;
-          padding:16px 20px; background:rgba(0,0,0,0.95);
+          gap:14px; padding:12px 20px; background:rgba(0,0,0,0.95);
           border-bottom:1px solid rgba(132,204,22,0.15);
           position:sticky; top:0; z-index:50; backdrop-filter:blur(12px);
         }
-        .header-center { display:flex; align-items:center; gap:10px; color:#84cc16; font-weight:600; }
+        .header-title-card { flex:1; min-width:0; max-width:790px; margin:0 auto; padding:10px 16px; border:1px solid rgba(185,245,79,.18); border-radius:14px; background:linear-gradient(135deg,rgba(185,245,79,.075),rgba(255,255,255,.025)); box-shadow:inset 0 1px rgba(255,255,255,.04),0 8px 26px rgba(0,0,0,.2); }
         .header-btn {
           width:48px; height:48px; display:flex; align-items:center; justify-content:center;
           background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);
@@ -209,7 +193,7 @@ const FullContentView = ({
         }
         .header-btn:hover { background:rgba(132,204,22,0.2); border-color:rgba(132,204,22,0.4); color:#84cc16; transform:scale(1.05); }
         .close-btn:hover  { background:rgba(239,68,68,0.2); border-color:rgba(239,68,68,0.4); color:#ef4444; }
-        .header-title { font-size:calc((16px) + 1px); font-weight:600; color:#fff; margin:0; }
+        .header-title { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin:0; color:#f5f7f1; font-family:Georgia,'Times New Roman',serif; font-size:clamp(16px,2.1vw,22px); font-weight:750; line-height:1.25; letter-spacing:-.02em; text-align:center; overflow-wrap:anywhere; }
 
         .fullscreen-content { flex:1; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#84cc16 rgba(255,255,255,0.05); }
         .fullscreen-content::-webkit-scrollbar { width:10px; }
@@ -221,12 +205,6 @@ const FullContentView = ({
         .story-full-hero-gradient { position:absolute; bottom:0; left:0; right:0; height:50%; background:linear-gradient(to top,#000 0%,transparent 100%); }
 
         .story-article-container { max-width:720px; margin:0 auto; padding:40px 24px; }
-
-        .story-full-category { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; }
-        .category-pill { padding:8px 16px; background:rgba(132,204,22,0.15); border:1px solid rgba(132,204,22,0.3); border-radius:24px; font-size:calc((13px) + 1px); font-weight:700; color:#84cc16; text-transform:uppercase; letter-spacing:1px; }
-        .reading-time   { display:flex; align-items:center; gap:6px; color:#737373; font-size:calc((14px) + 1px); font-weight:500; }
-
-        .story-full-title { font-size:calc((40px) + 1px); font-weight:900; color:#fff; margin:0 0 32px; line-height:1.2; letter-spacing:-1px; background:linear-gradient(135deg,#fff 0%,#d4d4d4 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
 
         .story-full-author { display:flex; align-items:center; gap:16px; margin-bottom:32px; }
         .author-meta { display:flex; flex-direction:column; gap:4px; }
@@ -255,7 +233,6 @@ const FullContentView = ({
           .header-btn { width:44px; height:44px; }
           .story-full-hero { height:300px; }
           .story-article-container { padding:32px 16px; }
-          .story-full-title { font-size:calc((28px) + 1px); margin-bottom:24px; }
           .story-full-body { font-size:calc((16px) + 1px); line-height:1.7; }
           .story-stats-section { grid-template-columns:1fr; gap:12px; }
           .stat-box { padding:16px; }
@@ -268,26 +245,17 @@ const FullContentView = ({
           box-shadow:0 40px 110px rgba(0,0,0,.72),0 0 70px -50px rgba(185,245,79,.45);
         }
         .fullscreen-header { background:rgba(8,10,8,.95); border-bottom-color:#252a24; }
-        .header-center { color:#b9f54f; }
-        .header-btn { width:38px; height:38px; border-color:#30362e; background:#101310; }
-        .header-title { font-family:Georgia,'Times New Roman',serif; font-size:17px; }
+        .header-btn { width:42px; height:42px; flex:0 0 42px; border-color:#30362e; background:#101310; }
         .scroll-progress-bar { height:2px; background:#252a24; }
         .scroll-progress-fill { background:linear-gradient(90deg,#84cc16,#d9f99d); }
         .fullscreen-content { scrollbar-color:#48543e transparent; }
         .fullscreen-content::-webkit-scrollbar { width:5px; }
         .fullscreen-content::-webkit-scrollbar-thumb { background:#48543e; border-radius:8px; }
         .story-full-hero { position:relative; height:clamp(210px,34vh,330px); background:radial-gradient(ellipse at 68% 18%,rgba(185,245,79,.2),transparent 40%),linear-gradient(145deg,#202a1d,#070907 72%); }
-        .story-full-hero.no-cover { height:128px; }
+        .story-full-hero.no-cover { display:none; }
         .story-full-hero-img { position:absolute; inset:0; }
         .story-full-hero-gradient { height:78%; background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.2) 28%,#080a08 100%); }
-        .story-full-hero-label { position:absolute; top:18px; left:22px; display:inline-flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(0,0,0,.36); color:#ecf3e7; font-size:9px; font-weight:800; letter-spacing:.12em; backdrop-filter:blur(10px); }
-        .story-full-hero-label svg { color:#b9f54f; }
         .story-article-container { max-width:790px; padding:16px 34px 52px; }
-        .story-full-category { margin-bottom:13px; }
-        .category-pill { padding:6px 10px; border-color:rgba(185,245,79,.32); border-radius:999px; background:rgba(185,245,79,.08); color:#d7f2b4; font-size:10px; letter-spacing:.07em; }
-        .reading-time { color:#9aa296; font-size:11px; }
-        .story-full-title { margin:0 0 12px; font-family:Georgia,'Times New Roman',serif; font-size:clamp(34px,5vw,54px); line-height:1.04; letter-spacing:-.04em; background:linear-gradient(135deg,#fff,#c9d1c5); -webkit-background-clip:text; }
-        .story-full-deck { margin:0 0 19px; color:#b5beb0; font-family:Georgia,'Times New Roman',serif; font-size:19px; line-height:1.55; }
         .story-full-author { gap:12px; margin-bottom:20px; }
         .publish-date { color:#859080; font-size:11px; }
         .content-divider { margin:22px 0; background:linear-gradient(90deg,transparent,#343c31,transparent); }
@@ -305,16 +273,18 @@ const FullContentView = ({
           .fullscreen-container { width:100%; height:100dvh; border:0; border-radius:0; }
           .fullscreen-header { padding:calc(10px + env(safe-area-inset-top)) 14px 10px; }
           .story-full-hero { height:clamp(180px,30vh,270px); }
-          .story-full-hero.no-cover { height:92px; }
-          .story-full-hero-label { top:13px; left:14px; }
           .story-article-container { padding:14px 18px calc(38px + env(safe-area-inset-bottom)); }
-          .story-full-title { font-size:34px; margin-bottom:10px; }
-          .story-full-deck { font-size:17px; }
           .story-full-body { font-size:17px; line-height:1.8; }
           .story-stats-section { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
           .stat-box { flex-direction:column; align-items:flex-start; gap:5px; padding:10px; }
           .stat-value { font-size:14px; }
           .stat-label { font-size:8px; }
+        }
+        @media(max-width:480px) {
+          .fullscreen-header { gap:8px; padding-left:10px; padding-right:10px; }
+          .header-title-card { padding:8px 10px; border-radius:12px; }
+          .header-title { font-size:15px; }
+          .header-btn { width:38px; height:38px; flex-basis:38px; }
         }
       `}</style>
     </>

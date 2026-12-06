@@ -376,7 +376,7 @@ const CommunityMenu = ({
                 </div>
               </div>
             )}
-            {menuView === "notifications" && <NotificationsSection community={community} userId={userId} />}
+            {menuView === "notifications" && <NotificationsSection community={community} userId={userId} channels={channels} />}
             {menuView === "roles" && canManageRoles && (
               <>
               {roleActionError && <div className="cm-role-action-error" role="alert">{roleActionError}</div>}

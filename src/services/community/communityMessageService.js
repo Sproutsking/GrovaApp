@@ -289,7 +289,7 @@ class CommunityMessageService {
             channel_id: channelId,
             channel_name: channelName,
             notification_id: notificationId,
-            url: `/community/${encodeURIComponent(communityId)}`,
+            url: `/community/${encodeURIComponent(communityId)}?channel=${encodeURIComponent(channelId)}`,
           },
         })
       ));

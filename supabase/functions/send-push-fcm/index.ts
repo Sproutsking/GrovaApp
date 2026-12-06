@@ -313,6 +313,7 @@ function buildFcmMessage(params: {
   const data: Record<string, string> = {
     type,
     deeplink_path: deeplink,
+    url: deeplink,
     notification_id: notifId,
     entity_id: entityId ?? "",
     actor_user_id: actorUserId ?? "",
@@ -761,7 +762,7 @@ async function authorizePushEvent(
 
       const { data: channel, error: channelError } = await supa
         .from("community_channels")
-        .select("id, community_id")
+        .select("id, community_id, notifications_muted")
         .eq("id", channelId)
         .maybeSingle();
       if (channelError) {
@@ -785,7 +786,7 @@ async function authorizePushEvent(
       }
       if (canViewChannel !== true) return false;
 
-      const [{ data: recipientMembership, error: membershipError }, { data: communityPreferences, error: communityPreferenceError }, { data: channelPreferences, error: channelPreferenceError }] = await Promise.all([
+      const [{ data: recipientMembership, error: membershipError }, { data: communityPreferences, error: communityPreferenceError }, { data: channelPreference, error: channelPreferenceError }] = await Promise.all([
         supa
           .from("community_members")
           .select("user_id")
@@ -799,8 +800,9 @@ async function authorizePushEvent(
           .eq("user_id", recipientId)
           .maybeSingle(),
         supa
-          .from("channel_notification_preferences")
+          .from("community_user_channel_notification_preferences")
           .select("mode")
+          .eq("community_id", communityId)
           .eq("channel_id", channelId)
           .eq("user_id", recipientId)
           .maybeSingle(),
@@ -813,13 +815,18 @@ async function authorizePushEvent(
         return false;
       }
       if (!recipientMembership) return false;
+      if (channel.notifications_muted === true) return false;
 
-      const modes = [communityPreferences?.message_mode || "all", channelPreferences?.mode || "all"];
-      if (modes.includes("none")) return false;
-      if (
-        modes.includes("mentions")
-        && !await isCommunityMessageMentioned(supa, communityId, recipientId, String(message.content || ""))
-      ) return false;
+      const effectiveMode = channelPreference?.mode || communityPreferences?.message_mode || "all";
+      if (effectiveMode === "none") return false;
+      if (effectiveMode === "mentions") {
+        return isCommunityMessageMentioned(
+          supa,
+          communityId,
+          recipientId,
+          String(message.content || ""),
+        );
+      }
       return true;
     }
 
