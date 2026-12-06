@@ -682,6 +682,7 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-preview.reserved,.fc-preview.owned{filter:saturate(.78);opacity:.76}.fc-preview.pending{opacity:.9}.fc-preview-brand{position:relative;font-size:8px;font-weight:900;letter-spacing:.16em;color:var(--fc-text)}
         .fc-preview[data-tier="diamond"].owned{background:var(--fc-diamond-color,var(--fc-backdrop));color:#f7fbff;filter:none;opacity:1}
         .fc-preview[data-tier="vip"]{border-color:#b99c52;box-shadow:0 0 0 1px rgba(10,12,13,.9),0 0 0 2px rgba(185,156,82,.35),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.78),0 7px 20px rgba(0,0,0,.48)}
+        .fc-preview[data-tier="vip"].available{border-color:var(--fc-highlight);box-shadow:inset 0 1px 0 rgba(255,255,255,.68),inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 1px color-mix(in srgb,var(--fc-accent) 32%,transparent),0 9px 18px var(--fc-glow)}
         .fc-preview[data-tier="vip"]:before{inset:6px;border-color:rgba(104,177,194,.58);border-radius:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
         .fc-preview[data-tier="vip"] .fc-preview-brand,.fc-preview[data-tier="vip"] .fc-preview-tier{color:#ead59b;text-shadow:none}
         .fc-preview[data-tier="vip"] .fc-preview-tier{font-size:17px;letter-spacing:.16em}

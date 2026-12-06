@@ -164,7 +164,8 @@ describe("FoundersCardsTab supply gallery", () => {
 
     expect(screen.queryByText(/BLACK LABEL|OCEAN SERIES/i)).not.toBeInTheDocument();
     expect(container.querySelector(".fc-preview-watermark.vip svg")).toBeInTheDocument();
-    expect(container.querySelector("style").textContent).toContain(".fc-preview[data-tier=\"vip\"]");
+    expect(container.querySelector("style").textContent)
+      .toContain(".fc-preview[data-tier=\"vip\"].available{border-color:var(--fc-highlight)");
   });
 
   it("keeps purchase controls closed until opened and dismisses the dialog with Escape", async () => {
