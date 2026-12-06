@@ -130,6 +130,36 @@ describe("FoundersCardsTab supply gallery", () => {
     expect(container.querySelector("style").textContent).toContain("@media(prefers-reduced-motion:reduce)");
   });
 
+  it("gives VIP previews a distinct black-label ocean-series finish", async () => {
+    foundersCardService.getCatalog.mockResolvedValue({
+      tiers: [{
+        tier: "VIP",
+        supply: 1,
+        list_price: 500,
+        price_currency: "USD",
+        max_per_user: 1,
+        sale_enabled: true,
+        available: 1,
+        reserved: 0,
+        owned: 0,
+      }],
+      cards: [{
+        tier: "VIP",
+        serial: 1,
+        supply: 1,
+        serial_display: "#000001/0001",
+        status: "available",
+      }],
+    });
+
+    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    fireEvent.click(await screen.findByRole("button", { name: /VIP/ }));
+
+    expect(screen.getByText("BLACK LABEL · OCEAN SERIES")).toBeInTheDocument();
+    expect(container.querySelector(".fc-preview-watermark.vip svg")).toBeInTheDocument();
+    expect(container.querySelector("style").textContent).toContain(".fc-preview[data-tier=\"vip\"]");
+  });
+
   it("keeps purchase controls closed until opened and dismisses the dialog with Escape", async () => {
     render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));

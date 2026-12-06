@@ -6,7 +6,9 @@ import {
   BadgeCheck,
   ChevronRight,
   Coins,
+  Crown,
   CreditCard,
+  Gem,
   LoaderCircle,
   Zap,
   ShieldCheck,
@@ -172,6 +174,18 @@ function FoundersCardPreview({ tier, serial, serialDisplay, status, diamondColor
   const content = (
     <>
       <span className="fc-preview-brand">XEEVIA · FOUNDERS</span>
+      {tier === "VIP" && (
+        <span className="fc-preview-edition">BLACK LABEL · OCEAN SERIES</span>
+      )}
+      {tier === "Diamond" && (
+        <span className="fc-preview-edition">RARE STONE · FOUR COLORS</span>
+      )}
+      {tier === "VIP" && (
+        <span className="fc-preview-watermark vip" aria-hidden="true"><Crown /></span>
+      )}
+      {tier === "Diamond" && (
+        <span className="fc-preview-watermark diamond" aria-hidden="true"><Gem /></span>
+      )}
       <span className="fc-preview-crest"><XeeviaCrest /></span>
       <span className="fc-preview-tier">{tier}</span>
       <span className="fc-preview-serial">{serialDisplay}</span>
@@ -664,8 +678,19 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
         .fc-preview.available{cursor:pointer}.fc-preview.available:hover,.fc-preview.selected{transform:translateY(-2px);border-color:var(--fc-highlight);box-shadow:inset 0 1px 0 rgba(255,255,255,.68),inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 1px color-mix(in srgb,var(--fc-accent) 32%,transparent),0 9px 18px var(--fc-glow)}
         .fc-preview.reserved,.fc-preview.owned{filter:saturate(.78);opacity:.76}.fc-preview.pending{opacity:.9}.fc-preview-brand{position:relative;font-size:8px;font-weight:900;letter-spacing:.16em;color:var(--fc-text)}
         .fc-preview[data-tier="diamond"].owned{background:var(--fc-diamond-color,var(--fc-backdrop));color:#f7fbff;filter:none;opacity:1}
-        .fc-preview[data-tier="vip"]{border-color:rgba(216,189,121,.86);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 rgba(0,0,0,.78),0 7px 20px rgba(0,0,0,.48)}
-        .fc-preview[data-tier="vip"] .fc-preview-brand,.fc-preview[data-tier="vip"] .fc-preview-tier{color:#ead59b}
+        .fc-preview[data-tier="vip"]{border-color:#b99c52;box-shadow:0 0 0 1px rgba(10,12,13,.9),0 0 0 2px rgba(185,156,82,.35),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.78),0 7px 20px rgba(0,0,0,.48)}
+        .fc-preview[data-tier="vip"]:before{inset:6px;border-color:rgba(104,177,194,.58);border-radius:7px;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+        .fc-preview[data-tier="vip"] .fc-preview-brand,.fc-preview[data-tier="vip"] .fc-preview-tier{color:#ead59b;text-shadow:none}
+        .fc-preview[data-tier="vip"] .fc-preview-tier{font-size:17px;letter-spacing:.16em}
+        .fc-preview[data-tier="vip"] .fc-preview-serial{border-color:rgba(216,189,121,.58);background:rgba(216,189,121,.1);color:#f0d992;text-shadow:none}
+        .fc-preview[data-tier="diamond"] .fc-preview-brand,.fc-preview[data-tier="diamond"] .fc-preview-tier{color:#f7fbff;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+        .fc-preview-edition{position:relative;z-index:1;margin-top:-5px;font-size:7px;font-weight:850;letter-spacing:.12em;color:rgba(255,255,255,.78)}
+        .fc-preview[data-tier="vip"] .fc-preview-edition{color:#82c3d0}
+        .fc-preview[data-tier="diamond"] .fc-preview-edition{color:rgba(255,255,255,.84)}
+        .fc-preview-watermark{position:absolute!important;right:47px;bottom:9px;z-index:0!important;display:grid;place-items:center;width:42px;height:42px;opacity:.3;pointer-events:none}
+        .fc-preview-watermark svg{width:100%;height:100%;stroke-width:1.2}
+        .fc-preview-watermark.vip{color:#d8bd79;opacity:.34}
+        .fc-preview-watermark.diamond{color:#e8faff;opacity:.45}
         @keyframes fc-diamond-spectrum{0%,100%{background-color:#315c80;border-color:#95d8e6}25%{background-color:#28684f;border-color:#a6e2bb}50%{background-color:#873e55;border-color:#f0a8ba}75%{background-color:#5b4b83;border-color:#c5b6fa}}
         .fc-preview-crest{position:absolute;right:13px;top:31%;display:grid;width:42px;height:42px;place-items:center;overflow:hidden;border:1px solid color-mix(in srgb,var(--fc-highlight) 64%,var(--fc-accent));border-radius:50%;background:#030609;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 2px rgba(0,0,0,.16),0 2px 5px rgba(0,0,0,.12)}
         .fc-preview-crest img{position:absolute;left:50%;top:50%;display:block;width:62px;height:62px;max-width:none;object-fit:cover;object-position:center;transform:translate(-50%,-50%)}
