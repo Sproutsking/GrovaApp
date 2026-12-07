@@ -273,6 +273,7 @@ OfflineBanner.displayName = "OfflineBanner";
 const MainApp = memo(({ onInitialHomeReady }) => {
   const { user, profile, isAdmin, adminData, signOut, signOutAllDevices } = useAuth(); // eslint-disable-line
   const [liveAdminRole, setLiveAdminRole] = useState(null);
+  const [adminRoleResolvedFor, setAdminRoleResolvedFor] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -299,9 +300,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     let active = true;
     if (!user?.id) {
       setLiveAdminRole(null);
+      setAdminRoleResolvedFor(null);
       return undefined;
     }
 
+    setAdminRoleResolvedFor(null);
     supabase
       .from("admin_team")
       .select("role, status")
@@ -311,14 +314,26 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       .then(({ data }) => {
         if (!active) return;
         setLiveAdminRole(data?.role || null);
+        setAdminRoleResolvedFor(user.id);
       })
       .catch(() => {
-        if (active) setLiveAdminRole(null);
+        if (active) {
+          setLiveAdminRole(null);
+          setAdminRoleResolvedFor(user.id);
+        }
       });
 
     return () => { active = false; };
   }, [user?.id]);
 
+  const canUseLightTheme = Boolean(
+    user?.id &&
+    (
+      (adminData?.id === user.id && adminData.role === "ceo_owner") ||
+      (adminRoleResolvedFor === user.id && liveAdminRole === "ceo_owner")
+    ),
+  );
+  const themeRoleResolvedFor = adminRoleResolvedFor === user?.id || adminData?.id === user?.id;
   const effectiveIsAdmin = Boolean(isAdmin || !!liveAdminRole);
 
   const [currentUser, setCurrentUser] = useState(() => ({
@@ -354,15 +369,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [showOfflineBanner,  setShowOfflineBanner]  = useState(false);
   const [mountedTabs,        setMountedTabs]        = useState(() => new Set(["home"]));
   const [deepLinkTarget,     setDeepLinkTarget]     = useState(null);
-  const [themeMode,         setThemeMode]         = useState(() => {
-    if (typeof window === "undefined") return "dark";
-    const stored = window.localStorage.getItem("xv_theme_mode");
-    if (stored === "light" || stored === "dark") return stored;
-    return "dark";
-  });
-  const hasStoredThemeChoice = useRef(
-    typeof window !== "undefined" && ["light", "dark"].includes(window.localStorage.getItem("xv_theme_mode")),
-  );
+  const [themeMode, setThemeMode] = useState("dark");
+  const themeInitializedForUser = useRef(null);
+  const effectiveThemeMode = canUseLightTheme ? themeMode : "dark";
 
   // DM panel state
   const [showMessages,   setShowMessages]   = useState(false);
@@ -447,27 +456,46 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
-    root.classList.toggle("theme-light", themeMode === "light");
-    root.classList.toggle("theme-dark", themeMode === "dark");
+    root.classList.toggle("theme-light", effectiveThemeMode === "light");
+    root.classList.toggle("theme-dark", effectiveThemeMode === "dark");
     // Keep browser-owned status-bar chrome dark; apply the selected scheme to app controls.
-    document.body.style.colorScheme = themeMode;
-    window.localStorage.setItem("xv_theme_mode", themeMode);
-  }, [themeMode]);
+    document.body.style.colorScheme = effectiveThemeMode;
+  }, [effectiveThemeMode]);
 
   useEffect(() => {
-    const pref = profile?.preferences?.theme_mode || profile?.preferences?.themeMode;
-    const normalized = pref === "light" ? "light" : pref === "dark" ? "dark" : null;
-    if (normalized && !hasStoredThemeChoice.current) {
-      hasStoredThemeChoice.current = true;
-      setThemeMode(normalized);
+    if (!user?.id) {
+      themeInitializedForUser.current = null;
+      window.localStorage.removeItem("xv_theme_mode");
+      setThemeMode("dark");
+      return;
     }
-  }, [profile?.preferences, themeMode]);
+    if (!themeRoleResolvedFor || themeInitializedForUser.current === user.id) return;
+
+    if (!canUseLightTheme) {
+      themeInitializedForUser.current = user.id;
+      window.localStorage.removeItem("xv_theme_mode");
+      setThemeMode("dark");
+      return;
+    }
+
+    if (profile?.id !== user.id) return;
+    const preference = profile.preferences?.theme_mode || profile.preferences?.themeMode;
+    const stored = window.localStorage.getItem("xv_theme_mode");
+    const mode = preference === "light" || preference === "dark"
+      ? preference
+      : stored === "light" || stored === "dark"
+        ? stored
+        : "dark";
+    themeInitializedForUser.current = user.id;
+    setThemeMode(mode);
+  }, [user?.id, themeRoleResolvedFor, canUseLightTheme, profile]);
 
   const handleThemeModeChange = useCallback((mode) => {
     if (mode !== "light" && mode !== "dark") return;
-    hasStoredThemeChoice.current = true;
+    if (mode === "light" && !canUseLightTheme) return;
     setThemeMode(mode);
-  }, []);
+    if (canUseLightTheme) window.localStorage.setItem("xv_theme_mode", mode);
+  }, [canUseLightTheme]);
 
   useEffect(() => {
     const openCommunityDm = (event) => {
@@ -1125,8 +1153,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     refreshTrigger,
     deepLinkTarget,
     onInitialHomeReady,
-    themeMode,
-    setThemeMode,
+    themeMode: effectiveThemeMode,
+    setThemeMode: handleThemeModeChange,
+    canUseLightTheme,
     onNavigate: handleTabChange,
     onOpenDMUpdates: handleOpenStatusFeed,
   };
@@ -1487,8 +1516,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <DesktopHeader
             activeTab={activeTab}
             setActiveTab={handleTabChange}
-            themeMode={themeMode}
-            setThemeMode={handleThemeModeChange}
+            themeMode={effectiveThemeMode}
+            setThemeMode={canUseLightTheme ? handleThemeModeChange : undefined}
             userBalance={userBalance}
             currentUser={currentUser}
             getGreeting={getGreeting}
@@ -1509,8 +1538,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <MobileHeader
             userBalance={userBalance}
             getGreeting={getGreeting}
-            themeMode={themeMode}
-            setThemeMode={handleThemeModeChange}
+            themeMode={effectiveThemeMode}
+            setThemeMode={canUseLightTheme ? handleThemeModeChange : undefined}
             setActiveTab={handleTabChange}
             onNotificationClick={() => setShowNotifications(true)}
             onSupportClick={() => setShowSupport(true)}

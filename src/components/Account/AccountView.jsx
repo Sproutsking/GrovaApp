@@ -176,6 +176,7 @@ const AccountView = ({
   refreshTrigger,
   themeMode,
   setThemeMode,
+  canUseLightTheme,
   // Global view switcher from App.jsx — used by DashboardSection AND ProfileSection
   // Common names in App.jsx: setActiveTab, setView, navigateTo, onNavigate
   onNavigate,
@@ -330,6 +331,7 @@ const AccountView = ({
               onOpenUpgrade={() => onNavigate?.("upgrade")}
               themeMode={themeMode}
               setThemeMode={setThemeMode}
+              canUseLightTheme={canUseLightTheme}
             />
           </div>
         )}

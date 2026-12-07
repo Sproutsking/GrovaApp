@@ -380,36 +380,38 @@ const DropdownPortal = ({
         </div>
       </div>
 
-      <div style={{ padding: "10px 8px", borderBottom: "1px solid var(--surface-border)" }}>
-        <div role="group" aria-label="Color theme" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
-          {[
-            { mode: "light", label: "Light", Icon: Sun, color: "#fbbf24" },
-            { mode: "dark", label: "Dark", Icon: Moon, color: "#a3e635" },
-          ].map(({ mode, label, Icon, color }) => {
-            const active = themeMode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setThemeMode?.(mode)}
-                style={{
-                  minWidth: 0, display: "flex", alignItems: "center", gap: 7,
-                  padding: "9px 10px", borderRadius: 10,
-                  border: `1px solid ${active ? "rgba(132,204,22,0.55)" : "#303238"}`,
-                  background: active ? "rgba(132,204,22,0.12)" : "#101113",
-                  color: active ? "#d9f99d" : "#b7bcc3", cursor: "pointer",
-                  fontSize: 11, fontWeight: 750, fontFamily: "inherit",
-                }}
-              >
-                <Icon size={14} color={color} />
-                <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
-                <span style={{ fontSize: 9, fontWeight: 850, color: active ? "#a3e635" : "#737880" }}>{active ? "ON" : "OFF"}</span>
-              </button>
-            );
-          })}
+      {setThemeMode && (
+        <div style={{ padding: "10px 8px", borderBottom: "1px solid var(--surface-border)" }}>
+          <div role="group" aria-label="Color theme" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+            {[
+              { mode: "light", label: "Light", Icon: Sun, color: "#fbbf24" },
+              { mode: "dark", label: "Dark", Icon: Moon, color: "#a3e635" },
+            ].map(({ mode, label, Icon, color }) => {
+              const active = themeMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setThemeMode(mode)}
+                  style={{
+                    minWidth: 0, display: "flex", alignItems: "center", gap: 7,
+                    padding: "9px 10px", borderRadius: 10,
+                    border: `1px solid ${active ? "rgba(132,204,22,0.55)" : "#303238"}`,
+                    background: active ? "rgba(132,204,22,0.12)" : "#101113",
+                    color: active ? "#d9f99d" : "#b7bcc3", cursor: "pointer",
+                    fontSize: 11, fontWeight: 750, fontFamily: "inherit",
+                  }}
+                >
+                  <Icon size={14} color={color} />
+                  <span style={{ flex: 1, textAlign: "left" }}>{label}</span>
+                  <span style={{ fontSize: 9, fontWeight: 850, color: active ? "#a3e635" : "#737880" }}>{active ? "ON" : "OFF"}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="ad-menu">
         <button className="ad-item account" onClick={onAccount}>
