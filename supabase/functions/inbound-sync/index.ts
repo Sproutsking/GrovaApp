@@ -234,6 +234,7 @@ serve(async (req) => {
       const { data: run, error: runError } = await supabase.from("community_sync_runs").insert({ community_id: route.community_id, connection_id: route.connection_id, status: "running" }).select().single();
       if (runError) throw runError;
       try {
+        let xApiConnectionId: string | null = null;
         if (connection.provider !== "xeevia" && connection.connected_by) {
           const providers = connection.provider === "x" ? ["x", "twitter"] : [connection.provider];
           const { data: account, error: accountError } = await supabase.from("connections")
@@ -259,8 +260,20 @@ serve(async (req) => {
               connection.__access_token = connection.provider === "instagram"
                 ? await refreshInstagramTokenIfNeeded(supabase, account.id, providerToken, token.expires_at || null)
                 : providerToken;
+              if (connection.provider === "x") xApiConnectionId = account.id;
             }
           }
+        }
+        if (connection.provider === "x") {
+          if (!connection.__access_token || !xApiConnectionId) {
+            throw new Error("X community sync requires an active publishing connection.");
+          }
+          const { data: budget, error: budgetError } = await supabase.rpc("authorize_x_api_sync", {
+            p_connection_id: xApiConnectionId,
+            p_sync_kind: "community_sync",
+          });
+          if (budgetError) throw new Error(`X community sync budget check failed: ${budgetError.message}`);
+          if (!budget?.allowed) throw new Error(budget?.error || "X community sync is over the daily API budget.");
         }
         const activities = await fetchActivities(connection);
         const allowed = new Set(route.content_types || ["post", "video", "live"]);

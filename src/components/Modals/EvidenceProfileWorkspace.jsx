@@ -1091,7 +1091,7 @@ const ProfileEvidenceWorkspace = ({
       const xrcSkipped = !process.env.REACT_APP_XRC_FORCE_DEV && process.env.NODE_ENV !== "production";
       setSourceNotice(syncError
         ? `${provider} account-control binding recorded. Evidence sync failed: ${syncError.message}`
-        : `${provider} connected. OAuth proves account control only; ${syncResult?.evidenceItems?.length || 0} evidence items synced.${xrcSkipped ? " XRC appends are skipped in development." : ""}`);
+        : `${provider} connected. OAuth proves account control only; ${syncResult?.evidenceItems?.length || 0} evidence items synced.${syncResult?.activityError ? ` Recent activity could not be fetched: ${syncResult.activityError}` : ""}${xrcSkipped ? " XRC appends are skipped in development." : ""}`);
     } catch (error) {
       setSourceNotice(error?.message || `Could not connect ${provider}.`);
     } finally {
@@ -1103,7 +1103,7 @@ const ProfileEvidenceWorkspace = ({
     setSourceBusy(provider);
     setSourceNotice("");
     try {
-      await syncUserConnectorEvidence(targetId, provider);
+      const result = await syncUserConnectorEvidence(targetId, provider);
       const fresh = await evidenceService.getEvidenceForProfile(targetId, { limit: 50 });
       setEvidenceItems((current) => {
         const firstParty = current.filter((item) => item.provider === "Xeevia");
@@ -1112,7 +1112,9 @@ const ProfileEvidenceWorkspace = ({
       });
       await loadSourceConnections();
       if (String(provider).toLowerCase() === "github") await loadXrdClaims();
-      setSourceNotice(`${provider} evidence synchronized.`);
+      setSourceNotice(result?.activityError
+        ? `${provider} profile synchronized, but recent activity could not be fetched: ${result.activityError}`
+        : `${provider} evidence synchronized.`);
     } catch (error) {
       setSourceNotice(error?.message || `${provider} could not be synchronized.`);
     } finally {

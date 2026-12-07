@@ -706,6 +706,14 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       const result = contentType === "post"
         ? await distribution.distributePost(item.id)
         : await distribution.distributeContent(contentType, item.id);
+      const billingWarnings = (result?.results || []).filter((entry) => entry.billingWarning);
+      if (billingWarnings.length) {
+        showToast({
+          type: "warning",
+          message: "X post published; EP settlement is pending",
+          description: billingWarnings.map((entry) => entry.billingWarning).join("\n"),
+        });
+      }
       if (result && !result.success) {
         const failed = (result.results || []).filter((entry) => !entry.ok);
         const failedPlatforms = failed.map((entry) => entry.platform);

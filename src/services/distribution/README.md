@@ -243,6 +243,32 @@ account. It intentionally rejects unsupported media formats rather than
 silently omitting media. Facebook and Instagram require exactly one authorized
 publishing target; ambiguous account/page selection is reported as an error.
 Provider scopes, approvals, and deployment configuration are still required.
+The X budget and EP billing controls additionally require migration
+`supabase/migrations/161_x_api_budget_and_publish_ep.sql` and the matching
+`sync-x-evidence`, `inbound-sync`, and `publish-social-post` Edge Function
+versions to be deployed together.
+
+### X refresh and EP billing
+
+X evidence refreshes are user-triggered through the authenticated
+`sync-x-evidence` Edge Function. The browser sends the connection ID and makes
+no direct X profile or timeline requests; the function reads the stored
+provider credential server-side. Results are cached for 24 hours per linked X
+account. Profile refreshes are included for users; the shared server-side meter
+estimates a profile lookup plus up to five recent posts at $0.035 and enforces a
+$10 global cap per UTC day. Community inbound sync shares that cap and is
+estimated at $0.135 for a profile lookup plus up to 25 posts. Failed attempts
+still count toward the estimated budget so provider errors cannot bypass the
+cap. This meter covers app-managed reads; Supabase Auth's initial profile
+lookup during OAuth is provider-managed and is not included.
+
+Publishing to X reserves EP before the provider call. The server quotes from
+the current pricing configuration and adds a 25% buffer: currently 2 EP for a
+text post without a URL and 25 EP when a URL is included (100 EP = $1). EP is
+refunded when X explicitly rejects the post. If X does not confirm whether it
+accepted a post, the distribution stays pending and the reserved EP is held;
+check the X account before retrying. Repeated attempts for the same content
+cannot create a second active charge or post.
 
 ```
 1. User creates content in CreateView

@@ -423,10 +423,13 @@ class SocialConnectService {
       return { redirecting: false, alreadyConnected: true, platform };
     }
 
+    if (options.skipEvidenceSync) {
+      return this._openOAuthPopup(userId, platform, config, options.popup, { skipEvidenceSync: true });
+    }
     return this._openOAuthPopup(userId, platform, config, options.popup);
   }
 
-  _openOAuthPopup(userId, platform, config, existingPopup = null) {
+  _openOAuthPopup(userId, platform, config, existingPopup = null, options = {}) {
     return new Promise((resolve, reject) => {
       const nonce = crypto.randomUUID();
       const popup = existingPopup || (() => {
@@ -510,7 +513,7 @@ class SocialConnectService {
               provider: platform,
             });
           }
-          if (platform !== "instagram" && platform !== "facebook") {
+          if (platform !== "instagram" && platform !== "facebook" && !options.skipEvidenceSync) {
             await syncUserConnectorEvidence(userId, platform).catch((error) => {
               console.warn(`[SocialConnect] Evidence sync failed for ${platform}:`, error?.message);
             });

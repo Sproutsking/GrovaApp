@@ -12,12 +12,12 @@ jest.mock("../services/distribution/socialConnectService", () => ({
   },
 }));
 
-function Harness({ platform = "x", userId = "user-1" }) {
+function Harness({ platform = "x", userId = "user-1", purpose }) {
   const { openAccountLink } = useAccountLinking();
   const [result, setResult] = React.useState("");
   return (
     <>
-      <button type="button" onClick={() => openAccountLink({ userId, platform }).then((value) => setResult(JSON.stringify(value)))}>
+      <button type="button" onClick={() => openAccountLink({ userId, platform, purpose }).then((value) => setResult(JSON.stringify(value)))}>
         Open linker
       </button>
       <output data-testid="result">{result}</output>
@@ -55,6 +55,21 @@ describe("AccountLinkingProvider", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByTestId("result")).toHaveTextContent('"platform":"x"');
+  });
+
+  it("defers evidence refresh to the evidence workspace when that is the link purpose", async () => {
+    const popup = { closed: false, close: jest.fn() };
+    jest.spyOn(window, "open").mockReturnValue(popup);
+    socialConnectService.linkPlatform.mockResolvedValue({ platform: "x", platformUserId: "x-user" });
+    render(<AccountLinkingProvider><Harness purpose="evidence" /></AccountLinkingProvider>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open linker" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue to platform" }));
+    await waitFor(() => expect(socialConnectService.linkPlatform).toHaveBeenCalledWith(
+      "user-1",
+      "x",
+      expect.objectContaining({ readOnly: false, popup, skipEvidenceSync: true }),
+    ));
   });
 
   it("routes profile URLs through the shared validation flow and discloses that ownership is unverified", async () => {

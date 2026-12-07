@@ -133,7 +133,7 @@
       const session = data?.session;
       if (!session?.user) throw new Error("The provider did not return a verified account session.");
 
-      const providerAliases = { instagram: ["facebook"] };
+      const providerAliases = { x: ["x", "twitter"], instagram: ["facebook"] };
       const expected = providerAliases[platform] || [platform === "linkedin" ? "linkedin_oidc" : platform];
       const identity = (session.user.identities || []).find((item) => expected.includes(item.provider));
       if (!identity) throw new Error("The authorized identity did not match the platform requested.");

@@ -259,4 +259,27 @@ describe('distributionService publishing', () => {
       body: { contentType: 'post', contentId: 'post-1', platform: 'x' },
     });
   });
+
+  it("keeps an uncertain X delivery pending instead of inviting an unsafe retry", async () => {
+    const statusQuery = {
+      then: (resolve) => Promise.resolve({ error: null }).then(resolve),
+    };
+    const update = jest.fn(() => ({ eq: () => ({ eq: () => statusQuery }) }));
+    supabase.from.mockImplementation((table) => {
+      if (table === "post_distribution") return { update };
+      throw new Error(`Unexpected table: ${table}`);
+    });
+    supabase.functions.invoke.mockResolvedValue({
+      data: { deliveryStatus: "unknown", error: "Check X before retrying.", feeEp: 2 },
+      error: null,
+    });
+
+    await expect(
+      distributionService._publishToSinglePlatform("post-1", "user-1", {}, "x"),
+    ).resolves.toMatchObject({ platform: "x", status: "pending", feeEp: 2 });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      status: "pending",
+      error_message: "Check X before retrying.",
+    }));
+  });
 });

@@ -37,52 +37,21 @@ describe("evidence connector coverage", () => {
     expect(result.profile.avatar_url).toBe("https://images.example/instagram-avatar.jpg");
   });
 
-  it("uses the authenticated X profile endpoint when the linked identifier is numeric", async () => {
-    const fetcher = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: { id: "123", username: "sprouts", name: "Sprouts" } }),
-    });
-    const connector = new XConnector({ fetcher, baseUrl: "https://api.example/2" });
-    await connector.fetchProfile({ profileId: "123", accessToken: "test-token" });
-
-    expect(fetcher.mock.calls[0][0]).toContain("/users/me?");
-  });
-
-  it("uses available X identity metadata when no publishing token was granted", async () => {
-    const connector = new XConnector({ fetcher: jest.fn() });
-    const profile = await connector.fetchProfile({
-      username: "sprouts",
-      identityData: {
-        id: "x-user-1",
-        user_name: "sprouts",
-        full_name: "Sprouts",
-        profile_image_url: "https://images.example/x-avatar.jpg",
-      },
-    });
-
-    expect(profile).toMatchObject({
+  it("preserves X profile image URLs when normalizing server-fetched evidence", () => {
+    const connector = new XConnector();
+    const evidence = connector.normalizeProfile({
       id: "x-user-1",
       username: "sprouts",
       name: "Sprouts",
       profile_image_url: "https://images.example/x-avatar.jpg",
-    });
+    }, { username: "sprouts" });
+
+    expect(evidence.metadata.avatarUrl).toBe("https://images.example/x-avatar.jpg");
   });
 
-  it("requests and preserves X profile image URLs in connector evidence", async () => {
-    const fetcher = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: {
-        id: "x-user-1",
-        username: "sprouts",
-        name: "Sprouts",
-        profile_image_url: "https://images.example/x-avatar.jpg",
-      } }),
-    });
-    const connector = new XConnector({ fetcher, baseUrl: "https://api.example/2" });
-    const rawProfile = await connector.fetchProfile({ username: "sprouts", accessToken: "test-token" });
-    const evidence = connector.normalizeProfile(rawProfile, { username: "sprouts" });
-
-    expect(fetcher.mock.calls[0][0]).toContain("user.fields=profile_image_url");
-    expect(evidence.metadata.avatarUrl).toBe("https://images.example/x-avatar.jpg");
+  it("requires the authenticated Edge Function for X evidence reads", async () => {
+    const connector = new XConnector();
+    await expect(connector.sync({ accessToken: "provider-token" }))
+      .rejects.toThrow("authenticated sync-x-evidence function");
   });
 });

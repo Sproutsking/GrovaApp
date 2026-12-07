@@ -260,7 +260,7 @@ it("keeps the XRC navigation broad and opens at its overview", () => {
     ["CORE", ["Overview", "Identity"]],
     ["GRAPH", ["Records", "Evidence", "Graph", "Chains", "Remarks", "Verification", "Sources"]],
     ["COLLECTIONS", ["Projects", "Credentials", "Achievements"]],
-    ["CONTROL", ["Activity", "Permissions", "Audit", "XRC Oracle", "Settings"]],
+    ["CONTROL", ["Activity", "Engagement", "Permissions", "Audit", "XRC Oracle", "Settings"]],
   ]);
   expect(resolveXrcInitialSection()).toBe("Overview");
   expect(resolveXrcInitialSection("Records")).toBe("Records");

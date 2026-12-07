@@ -501,3 +501,8 @@ verify_jwt = false
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/xrd-institution-response/index.ts"
+
+[functions.sync-x-evidence]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/sync-x-evidence/index.ts"
