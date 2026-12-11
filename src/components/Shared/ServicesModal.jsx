@@ -17,9 +17,10 @@ import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   X, Zap, Home, Search, Users, Wallet, TrendingUp, Hash,
   Gift, BarChart2, BookMarked, UserCog, HelpCircle, Settings,
-  Radio, CreditCard, Sparkles, ChevronRight, Newspaper, Trophy, Megaphone, WalletCards,
+  Radio, CreditCard, Sparkles, ChevronRight, Newspaper, Trophy, Megaphone, WalletCards, ShoppingBag,
 } from "lucide-react";
 import ComingSoonModal from "./ComingSoonModal";
+import MerchandiseShop from "./MerchandiseShop";
 
 const OracleIcon = () => <span style={{ fontSize: 16, lineHeight: 1 }}>⛓</span>;
 
@@ -29,6 +30,7 @@ const ALL_SERVICES = [
   { id:"community", Icon:Users,      label:"Community",  color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Your communities"  },
   { id:"wallet",    Icon:Wallet,     label:"Wallet",     color:"#fbbf24", bg:"rgba(251,191,36,0.12)",  section:"Navigate", desc:"GT & EP balance"   },
   { id:"collections", Icon:WalletCards, label:"Collections", color:"#d5ff60", bg:"rgba(213,255,96,0.12)", section:"Discover", desc:"Digital collectibles" },
+  { id:"merchandise", Icon:ShoppingBag, label:"Merchandise", color:"#e9b97a", bg:"rgba(233,185,122,0.13)", section:"Discover", desc:"Xeevia goods, made for what’s next" },
   { id:"news",      Icon:Newspaper,  label:"News",       color:"#60a5fa", bg:"rgba(96,165,250,0.12)",  section:"Discover", desc:"Headlines & updates" },
   { id:"sports",    Icon:Trophy,     label:"Sports",     color:"#fb7185", bg:"rgba(251,113,133,0.12)", section:"Discover", desc:"Live moments & scores" },
   { id:"oracle",    Icon:OracleIcon, label:"XRC Oracle", color:"#a855f7", bg:"rgba(168,85,247,0.14)",  section:"Discover", desc:"Chain explorer"    },
@@ -52,6 +54,7 @@ const LENS_SERVICES = {
   gaming: [
     ["wallet", "Item Markets", "Trade game assets with escrow"],
     ["collections", "Collections", "Browse digital collectibles"],
+    ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
     ["community", "Matchmaking Hubs", "Find players, teams and clans"],
     ["community", "Clan Tools", "Build and manage your clan"],
     ["stream", "Live Gaming", "Watch and join live sessions"],
@@ -59,6 +62,7 @@ const LENS_SERVICES = {
   ],
   web3: [
     ["collections", "Collections", "Browse digital collectibles"],
+    ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
     ["analytics", "Block Analytics", "Track wallet and network activity"],
     ["trending", "Market Watch", "Monitor token and protocol activity"],
     ["wallet", "Web3 Wallet", "Sign, stake and swap assets"],
@@ -67,6 +71,7 @@ const LENS_SERVICES = {
   ],
   streaming: [
     ["collections", "Collections", "Browse digital collectibles"],
+    ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
     ["stream", "Live Sessions", "Find broadcasts and join the event around them"],
     ["community", "Creator Communities", "Find the communities where creators gather"],
     ["analytics", "Creator Activity", "Review participation and distribution signals"],
@@ -91,6 +96,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
   const [query,      setQuery]      = useState("");
   const [hovered,    setHovered]    = useState(null);
   const [comingSoonFeature, setComingSoonFeature] = useState(null);
+  const [showMerchandise, setShowMerchandise] = useState(false);
   const inputRef = useRef(null);
   const panelRef = useRef(null);
   const resizeTimerRef = useRef(null);
@@ -176,6 +182,10 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
   };
 
   const navigate = (id) => {
+    if (id === "merchandise") {
+      setShowMerchandise(true);
+      return;
+    }
     if (id === "collections") {
       if (onOpenCollections) onOpenCollections();
       else setActiveTab("wallet");
@@ -229,6 +239,15 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(onClose, 120);
   };
+
+  if (showMerchandise) {
+    return (
+      <MerchandiseShop
+        onBack={() => setShowMerchandise(false)}
+        onClose={close}
+      />
+    );
+  }
 
   // ── Desktop tile ──────────────────────────────────────────────────────────
   const renderDesktopItem = (svc, idx) => (

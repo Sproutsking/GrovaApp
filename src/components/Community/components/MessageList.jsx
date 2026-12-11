@@ -409,7 +409,7 @@ const MessageList = ({
                 <span style={{ height: 1, flex: 1, background: "rgba(251,113,133,.62)" }} />
               </div>
             )}
-            {welcomeMemberId ? <WelcomeMemberCard communityId={communityId} memberId={welcomeMemberId} viewerId={userId} community={community} createdAt={msg.created_at} onProfileClick={onWelcomeProfileClick} onIntroduce={onWelcomeIntroduce} onBrowse={onWelcomeBrowse} /> : (
+            {welcomeMemberId ? <WelcomeMemberCard communityId={communityId} memberId={welcomeMemberId} initialMember={String(msg.user?.id || msg.user?.user_id) === String(welcomeMemberId) ? msg.user : null} viewerId={userId} community={community} createdAt={msg.created_at} onProfileClick={onWelcomeProfileClick} onIntroduce={onWelcomeIntroduce} onBrowse={onWelcomeBrowse} /> : (
             <div
               data-message-id={messageId}
               className={`msg-item ${isMe ? "me" : "them"} ${isWithinCluster ? "clustered" : ""} ${sameAuthorAsNext ? "same-author-next" : "different-author-next"} ${isAnnouncementMessage ? "announcement" : ""} ${selectionMode ? "selection-mode" : ""}${selectedIds.has(String(messageId)) ? " selected-for-deletion" : ""} ${msg._optimistic ? "optimistic" : ""} ${msg._failed ? "failed" : ""}`}

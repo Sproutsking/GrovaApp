@@ -40,15 +40,27 @@ export function getWelcomeMemberId(content) {
   return String(content || "").match(/^\[\[welcome-member:([^\]]+)\]/)?.[1] || null;
 }
 
-export default function WelcomeMemberCard({ communityId, memberId, viewerId, community, createdAt, onProfileClick, onIntroduce, onBrowse }) {
-  const [member, setMember] = useState({
-    full_name: "new member",
-    username: "new member",
+export default function WelcomeMemberCard({ communityId, memberId, initialMember, viewerId, community, createdAt, onProfileClick, onIntroduce, onBrowse }) {
+  const cachedMember = initialMember && String(initialMember.id || initialMember.user_id) === String(memberId)
+    ? initialMember
+    : null;
+  const cachedMemberDisplayName = cachedMember?.full_name && cachedMember.full_name !== "Unknown User"
+    ? cachedMember.full_name
+    : cachedMember?.username && cachedMember.username !== "Unknown"
+      ? cachedMember.username
+      : null;
+  const cachedMemberName = cachedMemberDisplayName ? cachedMember : null;
+  const [member, setMember] = useState(() => ({
+    ...cachedMemberName,
+    full_name: cachedMemberDisplayName || "new member",
+    username: cachedMemberName?.username && cachedMemberName.username !== "Unknown"
+      ? cachedMemberName.username
+      : cachedMemberDisplayName || "new member",
     role: null,
-    verified: false,
-    subscription_tier: null,
-    boost_selections: null,
-  });
+    verified: cachedMemberName?.verified || false,
+    subscription_tier: cachedMemberName?.subscription_tier || null,
+    boost_selections: cachedMemberName?.boost_selections || null,
+  }));
   const [welcomeConfig, setWelcomeConfig] = useState({});
   const [browseDismissal, setBrowseDismissal] = useState({ key: null, dismissed: false });
   const browseDismissalKey = getBrowseDismissalKey(communityId, memberId, viewerId);
@@ -73,16 +85,22 @@ export default function WelcomeMemberCard({ communityId, memberId, viewerId, com
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const [{ data: membership }, { data: setting }] = await Promise.all([
+      const [{ data: membership }, { data: setting }, { data: profile }] = await Promise.all([
         supabase.from("community_members").select("role_id, role:community_roles(id,name,color,icon)").eq("community_id", communityId).eq("user_id", memberId).maybeSingle(),
         supabase.from("community_tool_settings").select("config").eq("community_id", communityId).eq("tool_type", "welcome").maybeSingle(),
+        supabase.from("profiles").select("id,username,full_name,avatar_id,avatar_metadata,verified,subscription_tier,boost_selections").eq("id", memberId).maybeSingle(),
       ]);
-      const { data: profile } = await supabase.from("profiles").select("id,username,full_name,avatar_id,avatar_metadata,verified,subscription_tier,boost_selections").eq("id", memberId).maybeSingle();
       if (active) {
         setMember({
-          ...((profile || {})),
-          full_name: profile?.full_name || profile?.username || "new member",
-          username: profile?.username || "new member",
+          ...(profile || cachedMemberName || {}),
+          full_name: (profile?.full_name !== "Unknown User" && profile?.full_name)
+            || (profile?.username !== "Unknown" && profile?.username)
+            || cachedMemberDisplayName
+            || "new member",
+          username: (profile?.username !== "Unknown" && profile?.username)
+            || (profile?.full_name !== "Unknown User" && profile?.full_name)
+            || cachedMemberDisplayName
+            || "new member",
           role: membership?.role || null,
         });
         setWelcomeConfig(setting?.config || {});

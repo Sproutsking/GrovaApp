@@ -34,8 +34,10 @@ jest.mock("../../Shared/VerifiedBadges", () => ({
 }));
 jest.mock("../verification/WelcomeMemberCard", () => ({
   __esModule: true,
-  default: () => null,
-  getWelcomeMemberId: () => null,
+  default: ({ initialMember }) => initialMember
+    ? <span data-testid="welcome-initial-member">{initialMember.full_name}</span>
+    : null,
+  getWelcomeMemberId: (content = "") => String(content).match(/^\[\[welcome-member:([^\]]+)\]/)?.[1] || null,
 }));
 jest.mock("../communityMentions", () => ({
   COMMUNITY_MENTION_PATTERN: /$^/,
@@ -146,6 +148,17 @@ describe("MessageList presentation", () => {
 
     expect(styles).toContain("--message-tail-fill: #111111;");
     expect(styles).toContain("--message-tail-fill: #144d37;");
+  });
+
+  it("passes the welcome message author's profile directly to the welcome card", () => {
+    const { getByTestId } = renderList([
+      makeMessage({
+        content: "[[welcome-member:friend]]",
+        user: { id: "friend", full_name: "Welcome member" },
+      }),
+    ]);
+
+    expect(getByTestId("welcome-initial-member").textContent).toBe("Welcome member");
   });
 
   it("keeps link previews inside the message bubble and labels shared GIFs as content", () => {

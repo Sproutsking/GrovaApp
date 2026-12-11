@@ -16,9 +16,9 @@
 import React, { useState, useEffect, useCallback, memo } from "react";
 import { pushService } from "../../services/notifications/pushService";
 import { isPromptDue, setPromptNever } from "../../services/notifications/appPromptManager";
+import { useToast } from "../../contexts/ToastContext";
 
 const PUSH_ENABLE_TIMEOUT_MS = 75000;
-const PUSH_RESULT_DURATION_MS = 4500;
 
 export function getPushEnableErrorMessage(permission, firebaseError = "") {
   if (permission === "denied") {
@@ -46,41 +46,53 @@ export function getPushEnableErrorMessage(permission, firebaseError = "") {
 }
 
 const PushPermissionNudge = memo(({ userId }) => {
+  const { success: showSuccessToast, error: showErrorToast } = useToast();
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const [progressMessage, setProgressMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
-  const resultTimerRef = React.useRef(null);
+  const successNotifiedRef = React.useRef(false);
 
   const showSuccess = useCallback(() => {
+    if (successNotifiedRef.current) return;
+    successNotifiedRef.current = true;
     setErrorMessage("");
-    setSuccessMessage("Notifications enabled on this device.");
-    setVisible(true);
-    clearTimeout(resultTimerRef.current);
-    resultTimerRef.current = setTimeout(() => setVisible(false), PUSH_RESULT_DURATION_MS);
-  }, []);
+    setProgressMessage("");
+    setVisible(false);
+    showSuccessToast(
+      "Notifications enabled",
+      "Push notifications are ready on this device.",
+      { duration: 5000 },
+    );
+  }, [showSuccessToast]);
 
   useEffect(() => {
     if (!pushService.isSupported()) return;
     if (Notification.permission !== "default") return;
     if (!isPromptDue("push")) return;
 
+    let nudgeTimer;
     const showNudge = async () => {
+      if (Notification.permission !== "default" || successNotifiedRef.current) return;
       const provider = await pushService.getProvider(userId || window.__pushUserId);
-      if (provider !== "none") setVisible(true);
+      if (provider !== "none" && Notification.permission === "default" && !successNotifiedRef.current) {
+        setVisible(true);
+      }
     };
 
+    const scheduleNudge = () => {
+      clearTimeout(nudgeTimer);
+      nudgeTimer = setTimeout(showNudge, 4000);
+    };
     const handler = () => {
-      setTimeout(showNudge, 4000);
+      scheduleNudge();
     };
 
     window.addEventListener("push:needs_permission", handler);
 
-    // If the app already knows the user ID or the event fired before this
-    // component mounted, still show the nudge on refresh.
     if (userId || window.__pushUserId) {
-      setTimeout(showNudge, 4000);
+      scheduleNudge();
     }
 
     const grantHandler = showSuccess;
@@ -89,7 +101,7 @@ const PushPermissionNudge = memo(({ userId }) => {
     return () => {
       window.removeEventListener("push:needs_permission", handler);
       window.removeEventListener("push:permission_granted", grantHandler);
-      clearTimeout(resultTimerRef.current);
+      clearTimeout(nudgeTimer);
     };
   }, [showSuccess, userId]);
 
@@ -98,26 +110,30 @@ const PushPermissionNudge = memo(({ userId }) => {
   const handleEnable = useCallback(async () => {
     if (requesting) return;
     if (!effectiveUserId) {
-      setErrorMessage("Could not identify your account. Please refresh and try again.");
+      const message = "Could not identify your account. Please refresh and try again.";
+      setErrorMessage(message);
+      showErrorToast("Could not enable notifications", message, { duration: 6000 });
       return;
     }
+    successNotifiedRef.current = false;
     setRequesting(true);
+    setProgressMessage("Waiting for your browser's permission…");
     setErrorMessage("");
-    setSuccessMessage("");
-    clearTimeout(resultTimerRef.current);
     try {
       const permissionGranted = await pushService.requestPermission();
       if (!permissionGranted) {
         const { firebaseLastError, pushLastError } = pushService.getStatus();
-        setErrorMessage(
-          getPushEnableErrorMessage(
-            pushService.getPermission(),
-            pushLastError || firebaseLastError,
-          ),
+        const message = getPushEnableErrorMessage(
+          pushService.getPermission(),
+          pushLastError || firebaseLastError,
         );
+        setProgressMessage("");
+        setErrorMessage(message);
+        showErrorToast("Notifications couldn't be enabled", message, { duration: 6500 });
         return;
       }
 
+      setProgressMessage("Permission received. Linking this device…");
       const granted = await new Promise((resolve, reject) => {
         const timeout = setTimeout(() => {
           const error = new Error("Push registration timed out");
@@ -139,26 +155,30 @@ const PushPermissionNudge = memo(({ userId }) => {
         showSuccess();
       } else {
         const { firebaseLastError, pushLastError } = pushService.getStatus();
-        setErrorMessage(
-          getPushEnableErrorMessage(
-            pushService.getPermission(),
-            pushLastError || firebaseLastError,
-          ),
+        const message = getPushEnableErrorMessage(
+          pushService.getPermission(),
+          pushLastError || firebaseLastError,
         );
+        setProgressMessage("");
+        setErrorMessage(message);
+        showErrorToast("Notifications couldn't be enabled", message, { duration: 6500 });
       }
     } catch (error) {
       console.error("[PushPermissionNudge] Could not enable notifications:", error);
       const { firebaseLastError, pushLastError } = pushService.getStatus();
-      setErrorMessage(error?.name === "PushEnableTimeoutError"
+      const message = error?.name === "PushEnableTimeoutError"
         ? "Enabling notifications took too long. Check your connection and try again."
         : getPushEnableErrorMessage(
           pushService.getPermission(),
           pushLastError || firebaseLastError,
-        ));
+        );
+      setProgressMessage("");
+      setErrorMessage(message);
+      showErrorToast("Notifications couldn't be enabled", message, { duration: 6500 });
     } finally {
       setRequesting(false);
     }
-  }, [effectiveUserId, requesting, showSuccess]);
+  }, [effectiveUserId, requesting, showErrorToast, showSuccess]);
 
   const handleDismiss = useCallback(() => {
     setVisible(false);
@@ -222,14 +242,13 @@ const PushPermissionNudge = memo(({ userId }) => {
               marginBottom: "2px",
             }}
           >
-            {successMessage ? "Notifications enabled" : "Stay in the loop"}
+            {requesting ? "Setting up notifications" : "Stay in the loop"}
           </div>
           <div
-            role={successMessage ? "status" : undefined}
-            aria-live={successMessage ? "polite" : undefined}
-            style={{ fontSize: "calc((11px) + 1px)", color: successMessage ? "#a3e635" : "#8a8a8a", lineHeight: 1.4 }}
+            aria-live={requesting ? "polite" : undefined}
+            style={{ fontSize: "calc((11px) + 1px)", color: requesting ? "#c4d6aa" : "#8a8a8a", lineHeight: 1.4 }}
           >
-            {successMessage || "Enable notifications for messages, calls and activity"}
+            {requesting ? progressMessage : "Enable notifications for messages, calls and activity"}
           </div>
           {errorMessage && (
             <div role="alert" style={{ fontSize: "11px", color: "#fca5a5", marginTop: "5px" }}>
@@ -239,7 +258,7 @@ const PushPermissionNudge = memo(({ userId }) => {
         </div>
 
         <button
-          onClick={successMessage ? handleDismiss : handleEnable}
+          onClick={pushService.getPermission() === "denied" ? handleDismiss : handleEnable}
           disabled={requesting}
           style={{
             padding: "8px 14px",
@@ -257,7 +276,7 @@ const PushPermissionNudge = memo(({ userId }) => {
             fontFamily: "inherit",
           }}
         >
-          {requesting ? "…" : successMessage ? "Done" : "Enable"}
+          {requesting ? "Setting up…" : pushService.getPermission() === "denied" ? "Got it" : "Enable"}
         </button>
 
         <button
