@@ -104,6 +104,10 @@ const STYLES = `
 .w3d-secondary-action:hover { color: #a3e635; }
 .w3d-spinner { animation: w3d-spin .9s linear infinite; }
 @keyframes w3d-spin { to { transform: rotate(360deg); } }
+@media(max-width:768px) {
+  .w3d-amount-row { grid-template-columns: minmax(0,1fr); align-items: stretch; gap: 9px; }
+  .w3d-amount-arrow { margin: 0 auto; transform: rotate(90deg); }
+}
 @media(max-width:440px) { .w3d-grid { grid-template-columns: 1fr; gap: 12px; } .w3d-minimum { grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 12px; } .w3d-minimum-asset-card { min-width: 72px; padding: 8px; } .w3d-minimum-asset { font-size: 13px; } }
 `;
 

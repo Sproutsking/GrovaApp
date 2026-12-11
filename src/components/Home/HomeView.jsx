@@ -52,6 +52,7 @@ import newsService     from "../../services/news/newsService";
 import SaveModel       from "../../models/SaveModel";
 import { supabase }    from "../../services/config/supabase";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import feedUnreadService from "../../services/home/feedUnreadService";
 
 import UserProfileModal    from "../Modals/UserProfileModal";
 import ActionMenu          from "../Shared/ActionMenu";
@@ -59,6 +60,7 @@ import CommentModal        from "../Modals/CommentModal";
 import TransactionPinModal from "../Modals/TransactionPinModal";
 import TwoFAModal          from "../Modals/TwoFAModal";
 import FullContentView     from "./FullContentView";
+import JourneyStoryReader from "./JourneyStoryReader";
 import SaveFolderModal     from "../Modals/SaveFolderModal";
 import EditPostModal       from "../Modals/EditPostModal";
 import FullScreenPost      from "./FullScreenPost";
@@ -377,6 +379,7 @@ const HomeView = ({
   activeHomeTab,
   setActiveHomeTab,
   onInitialHomeReady,
+  onFeedUnreadCountChange,
   onNavigate,
   onOpenDMUpdates,
 }) => {
@@ -392,6 +395,49 @@ const HomeView = ({
   const [reels,     setReels]     = useState(() => cachedHome.reels || []);
   const [stories,   setStories]   = useState(() => cachedHome.stories || []);
   const [currentUser, setCurrentUser] = useState(null);
+  const unreadUserId = currentUserProp?.id || userId;
+
+  const reportUnreadItems = useCallback((section, items) => {
+    const count = feedUnreadService.observeItems(unreadUserId, section, items);
+    onFeedUnreadCountChange?.(section, count);
+  }, [unreadUserId, onFeedUnreadCountChange]);
+
+  const markUnreadItemSeen = useCallback((section, itemKey) => {
+    const count = feedUnreadService.markSeen(unreadUserId, section, itemKey);
+    onFeedUnreadCountChange?.(section, count);
+  }, [unreadUserId, onFeedUnreadCountChange]);
+  const reportFeedItems = useCallback(
+    (items) => reportUnreadItems("feed", items),
+    [reportUnreadItems],
+  );
+  const reportStoryItems = useCallback(
+    (items) => reportUnreadItems("stories", items),
+    [reportUnreadItems],
+  );
+  const reportNewsItems = useCallback(
+    (items) => reportUnreadItems("news", items),
+    [reportUnreadItems],
+  );
+  const reportCultureItems = useCallback(
+    (items) => reportUnreadItems("culture", items),
+    [reportUnreadItems],
+  );
+  const markFeedItemSeen = useCallback(
+    (itemKey) => markUnreadItemSeen("feed", itemKey),
+    [markUnreadItemSeen],
+  );
+  const markStoryItemSeen = useCallback(
+    (itemKey) => markUnreadItemSeen("stories", itemKey),
+    [markUnreadItemSeen],
+  );
+  const markNewsItemSeen = useCallback(
+    (itemKey) => markUnreadItemSeen("news", itemKey),
+    [markUnreadItemSeen],
+  );
+  const markCultureItemSeen = useCallback(
+    (itemKey) => markUnreadItemSeen("culture", itemKey),
+    [markUnreadItemSeen],
+  );
 
   const hasCachedFeed = (cachedHome.posts?.length || 0) > 0 || (cachedHome.reels?.length || 0) > 0;
   const [showSkeleton,  setShowSkeleton]  = useState(!hasCachedFeed);
@@ -440,7 +486,16 @@ const HomeView = ({
   const savedFolders = ["Favorites", "Inspiration", "Later"];
   const resolvedUser = currentUser || currentUserProp;
 
-  const stableNews = useMemo(() => newsPosts, [newsPosts.length, newsPosts[0]?.id]); // eslint-disable-line
+  const stableNews = useMemo(() => newsPosts, [newsPosts]);
+
+  useEffect(() => {
+    reportFeedItems([
+      ...posts.map((post) => ({ ...post, type: "post" })),
+      ...reels.map((reel) => ({ ...reel, type: "reel" })),
+    ]);
+    reportStoryItems(stories.map((story) => ({ ...story, type: "story" })));
+    reportNewsItems(stableNews.map((article) => ({ ...article, type: "news" })));
+  }, [posts, reels, stories, stableNews, reportFeedItems, reportStoryItems, reportNewsItems]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -456,11 +511,11 @@ const HomeView = ({
   }, []); // eslint-disable-line
 
   useEffect(() => {
-    if (!showSkeleton && statusStripReady && !hasNotifiedInitialHomeReady.current) {
+    if (!showSkeleton && (currentTab !== "feed" || statusStripReady) && !hasNotifiedInitialHomeReady.current) {
       hasNotifiedInitialHomeReady.current = true;
       onInitialHomeReady?.();
     }
-  }, [showSkeleton, statusStripReady, onInitialHomeReady]);
+  }, [showSkeleton, currentTab, statusStripReady, onInitialHomeReady]);
 
   useEffect(() => { if (!hasLoaded.current) return; applyFilter(feedFilter); }, [feedFilter]); // eslint-disable-line
 
@@ -1038,11 +1093,13 @@ const HomeView = ({
           </div>
         )}
 
-        <StatusUpdatesStrip
-          currentUser={currentUserProp || resolvedUser}
-          onOpenStatus={(item) => onOpenDMUpdates?.(item)}
-          onReady={markStatusStripReady}
-        />
+        {currentTab === "feed" && (
+          <StatusUpdatesStrip
+            currentUser={currentUserProp || resolvedUser}
+            onOpenStatus={(item) => onOpenDMUpdates?.(item)}
+            onReady={markStatusStripReady}
+          />
+        )}
         <FilterChip filter={feedFilter} onClear={onClearFilter} />
 
         {filterLoading && (
@@ -1091,6 +1148,8 @@ const HomeView = ({
                   isLoadingMore={loadingMore}
                   isActive={currentTab==="feed"}
                   setActiveHomeTab={handlePipelineNavigate}
+                  onItemsChange={reportFeedItems}
+                  onItemSeen={markFeedItemSeen}
                 />
               ) : !showSkeleton ? (
                 <EmptyState icon={<Image size={38} />}
@@ -1111,6 +1170,8 @@ const HomeView = ({
                   onUnlock={handleUnlock}
                   onOpenFull={handleOpenStory}
                   isActive={currentTab==="stories"}
+                  onItemsChange={reportStoryItems}
+                  onItemSeen={markStoryItemSeen}
                 />
               ) : !showSkeleton ? (
                 <EmptyState icon={<BookOpen size={38} />}
@@ -1156,6 +1217,8 @@ const HomeView = ({
                 isLoadingMore={newsLoading}
                 isActive={currentTab==="news"}
                 sourceCategory={newsCategory}
+                onItemsChange={reportNewsItems}
+                onItemSeen={markNewsItemSeen}
               />
             </div>
 
@@ -1167,7 +1230,11 @@ const HomeView = ({
                 onAuthorClick={handleAuthorClick}
                 onActionMenu={handleActionMenu}
                 onComment={handleComment}
+                onUnlock={handleUnlock}
+                onOpenFull={handleOpenStory}
                 isActive={currentTab === "culture"}
+                onItemsChange={reportCultureItems}
+                onItemSeen={markCultureItemSeen}
               />
             </div>
         </div>
@@ -1318,14 +1385,27 @@ const HomeView = ({
           context="sensitive" />
       )}
       {readingStory && (
-        <FullContentView
-          story={readingStory}
-          currentUser={resolvedUser}
-          onClose={() => setReadingStory(null)}
-          onAuthorClick={handleAuthorClick}
-          onHashtagClick={(tag) => applyFilter({ type: "tag", value: tag })}
-          onMentionClick={(mention) => console.log("Mention clicked", mention)}
-        />
+        readingStory.story_format === "journey" ? (
+          <JourneyStoryReader
+            story={readingStory}
+            currentUser={resolvedUser}
+            onClose={() => setReadingStory(null)}
+            onAuthorClick={handleAuthorClick}
+            onStoryUpdate={(updatedStory) => {
+              setReadingStory(updatedStory);
+              setStories((previous) => previous.map((story) => story.id === updatedStory.id ? updatedStory : story));
+            }}
+          />
+        ) : (
+          <FullContentView
+            story={readingStory}
+            currentUser={resolvedUser}
+            onClose={() => setReadingStory(null)}
+            onAuthorClick={handleAuthorClick}
+            onHashtagClick={(tag) => applyFilter({ type: "tag", value: tag })}
+            onMentionClick={(mention) => console.log("Mention clicked", mention)}
+          />
+        )
       )}
       {modals.saveFolder && (
         <SaveFolderModal folders={savedFolders} onSave={handleSave} onClose={() => dispatchModal({ type:"CLOSE_SAVE" })} />

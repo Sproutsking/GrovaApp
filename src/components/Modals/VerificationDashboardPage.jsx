@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from "react";
 import ReactDOM from "react-dom";
-import { ArrowLeft, ShieldCheck, X } from "lucide-react";
+import {
+  Activity, ArrowLeft, ArrowUpRight, Eye, Heart, MessageCircle, Share2,
+  ShieldCheck, Users, X,
+} from "lucide-react";
 
 const SOCIAL_PROVIDERS = new Set([
   "x", "twitter", "facebook", "instagram", "linkedin", "tiktok", "threads",
@@ -16,17 +19,189 @@ const getSafeExternalUrl = (value) => {
   }
 };
 
+const facebookEmbedUrl = (value) => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !["www.facebook.com", "m.facebook.com", "facebook.com"].includes(url.hostname)) return null;
+    return `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(url.href)}&show_text=true&width=500`;
+  } catch {
+    return null;
+  }
+};
+
+const interactionIcon = (interaction) => ({
+  comment: MessageCircle,
+  reply: MessageCircle,
+  like: Heart,
+  reaction: Heart,
+  share: Share2,
+  repost: Share2,
+  mention: Users,
+}[interaction] || Activity);
+
+function EngagementSection({ engagement, onBack, onOpenXRC }) {
+  const [stream, setStream] = useState(null);
+  const [previewId, setPreviewId] = useState(null);
+  const internal = engagement?.internal || [];
+  const external = engagement?.external || [];
+  const selectedItems = stream === "internal" ? internal : external;
+
+  return (
+    <section className="vdp-engagement">
+      <div className="vdp-subnav">
+        <button type="button" onClick={stream ? () => { setStream(null); setPreviewId(null); } : onBack}>
+          <ArrowLeft size={14} /> {stream ? "Engagement" : "Evidence map"}
+        </button>
+        <span className="vdp-private"><ShieldCheck size={13} /> Private</span>
+      </div>
+      <h2>Engagement</h2>
+      {!stream ? (
+        <div className="vdp-engagement-grid">
+          <button type="button" className="vdp-stream-card" onClick={() => setStream("internal")}>
+            <Activity size={18} /><strong>Internal</strong><span>{internal.length}</span>
+          </button>
+          <button type="button" className="vdp-stream-card" onClick={() => setStream("external")}>
+            <Eye size={18} /><strong>External</strong><span>{external.length}</span>
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="vdp-stream-heading">
+            <h3>{stream === "internal" ? "Internal" : "External"}</h3>
+            <span>{selectedItems.length}</span>
+          </div>
+          {stream === "internal" && (
+            <div className="vdp-private-note">Owner-only XERC records · {onOpenXRC && (
+              <button type="button" onClick={() => onOpenXRC(null, "XRC Oracle")}>Ask Oracle</button>
+            )}</div>
+          )}
+          {engagement?.error?.includes("Internal engagement") && stream === "internal" && (
+            <div className="vdp-inline-error" role="alert">Internal engagement could not be loaded: {engagement.error}</div>
+          )}
+          {selectedItems.length === 0 ? (
+            <div className="vdp-empty" role="status">No {stream} engagement records.</div>
+          ) : stream === "internal" ? (
+            <div className="vdp-event-list">
+              {internal.map((event) => (
+                <article className="vdp-event-row" key={event.id}>
+                  <strong>{event.label}</strong><span>{event.direction}</span><time>{event.date}</time>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="vdp-event-list">
+              {external.map((item) => {
+                const Icon = interactionIcon(item.interaction);
+                const embedUrl = facebookEmbedUrl(item.postUrl);
+                const previewOpen = previewId === item.id;
+                return (
+                  <article className="vdp-external-row" key={item.id}>
+                    <div className="vdp-external-title"><Icon size={16} /><strong>{item.title}</strong><span>{item.provider}</span></div>
+                    <time>{item.date}</time>
+                    {item.text && <p>{item.text}</p>}
+                    {item.postUrl && (
+                      <div className="vdp-external-actions">
+                        <button type="button" onClick={() => setPreviewId(previewOpen ? null : item.id)}>
+                          <Eye size={13} /> {previewOpen ? "Close preview" : "Preview post"}
+                        </button>
+                        <a href={item.postUrl} target="_blank" rel="noopener noreferrer">Go to post <ArrowUpRight size={13} /></a>
+                      </div>
+                    )}
+                    {previewOpen && (
+                      <div className="vdp-post-preview">
+                        {embedUrl
+                          ? <iframe title={`${item.provider} post preview`} src={embedUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups" />
+                          : <span>Preview unavailable for this source.</span>}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function ManagePublicSection({ items, loading, error, onBack, onVisibilityChange }) {
+  const [savingKey, setSavingKey] = useState(null);
+  const [saveError, setSaveError] = useState("");
+  const groups = [
+    ["Records", items.filter((item) => item.kind === "record")],
+    ["Evidence", items.filter((item) => item.kind === "evidence")],
+    ["Identities", items.filter((item) => item.kind === "identity")],
+    ["Links", items.filter((item) => item.kind === "link")],
+  ].filter(([, rows]) => rows.length);
+
+  const toggle = async (item) => {
+    setSavingKey(item.key);
+    setSaveError("");
+    try {
+      await onVisibilityChange(item, !item.isPublic);
+    } catch (visibilityError) {
+      setSaveError(visibilityError?.message || "Visibility could not be saved.");
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  return (
+    <section className="vdp-manage">
+      <div className="vdp-subnav">
+        <button type="button" onClick={onBack}><ArrowLeft size={14} /> Evidence map</button>
+        <span className="vdp-private"><ShieldCheck size={13} /> Owner controls</span>
+      </div>
+      <h2>Manage XRD public</h2>
+      {loading && <div className="vdp-empty" role="status">Loading XRD content…</div>}
+      {error && <div className="vdp-inline-error" role="alert">Some XRD content could not be loaded: {error}</div>}
+      {saveError && <div className="vdp-inline-error" role="alert">{saveError}</div>}
+      {!loading && groups.length === 0 && <div className="vdp-empty">No public XRD content available to manage.</div>}
+      {groups.map(([group, rows]) => (
+        <div className="vdp-visibility-group" key={group}>
+          <h3>{group}</h3>
+          {rows.map((item) => (
+            <div className="vdp-visibility-row" key={item.key}>
+              <div><strong>{item.title}</strong><span>{item.category}</span></div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={item.isPublic}
+                aria-label={`Show ${item.title} publicly`}
+                disabled={savingKey === item.key || item.disabled}
+                className={`vdp-switch${item.isPublic ? " on" : ""}`}
+                onClick={() => toggle(item)}
+              >
+                <span />
+              </button>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 const VerificationDashboardPage = ({
   profile,
   dashboard,
   verificationItems = [],
+  isOwner = false,
+  engagement = null,
+  visibilityItems = [],
+  visibilityLoading = false,
+  visibilityError = "",
+  onVisibilityChange,
   loading,
   notice = "",
   title = "Xeevia Record Dashboard (XRD)",
   onBack,
+  onOpenXRC,
   onClose,
 }) => {
   const [selectedSection, setSelectedSection] = useState(null);
+  const [managePublic, setManagePublic] = useState(false);
   const selected = dashboard?.sections?.find(section => section.id === selectedSection);
   const verifiedCount = verificationItems.filter(item => item?.verified).length;
   const highTrustCount = verificationItems.filter(item => {
@@ -156,14 +331,101 @@ const VerificationDashboardPage = ({
         }
         @media(max-width:360px){.vdp-title{font-size:14px}.vdp-card{padding:11px}.vdp-card h3{font-size:13px}}
       `}</style>
+      <style>{`
+        .vdp-shell{max-width:1040px;padding:12px 16px 34px}
+        .vdp-nav{gap:8px;margin-bottom:14px}
+        .vdp-nav button{padding:8px 11px}
+        .vdp-hero{grid-template-columns:220px minmax(0,1fr)}
+        .vdp-visual-column{min-height:178px;padding:12px}
+        .vdp-platform-orbit{height:150px}
+        .vdp-main-avatar{width:100px;height:100px}
+        .vdp-platform-pyramid{transform:scale(.82);transform-origin:left center}
+        .vdp-hero-data{padding:16px 20px}
+        .vdp-stats{gap:7px;margin-top:12px}
+        .vdp-stat{padding:10px 12px}
+        .vdp-heading{margin:18px 0 9px}
+        .vdp-heading p{margin-top:3px}
+        .vdp-grid{gap:9px}
+        .vdp-card{min-height:98px;padding:13px;border-radius:13px}
+        .vdp-card p{margin-top:8px}
+        .vdp-subnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+        .vdp-subnav button,.vdp-external-actions button,.vdp-external-actions a{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.13);border-radius:9px;padding:7px 10px;background:rgba(255,255,255,.045);color:#e5e7eb;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer}
+        .vdp-private{display:inline-flex;align-items:center;gap:5px;color:#a8b6a0;font-size:11px}
+        .vdp-engagement,.vdp-manage{max-width:820px;margin:0 auto}
+        .vdp-engagement h2,.vdp-manage h2{margin:0 0 14px;font-size:22px}
+        .vdp-engagement-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+        .vdp-stream-card{display:flex;align-items:center;gap:10px;min-height:62px;padding:13px;border:1px solid rgba(255,255,255,.11);border-radius:13px;background:linear-gradient(145deg,rgba(255,255,255,.065),rgba(255,255,255,.02));color:#dbe5d4;text-align:left;cursor:pointer}
+        .vdp-stream-card svg{color:#84cc16}.vdp-stream-card strong{flex:1}.vdp-stream-card span,.vdp-stream-heading span{padding:3px 8px;border:1px solid rgba(132,204,22,.3);border-radius:8px;color:#bef264;font-size:12px}
+        .vdp-stream-heading{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}.vdp-stream-heading h3{margin:0;font-size:16px}
+        .vdp-private-note{margin:4px 0 10px;color:#8f9aaa;font-size:11px}.vdp-private-note button{border:0;background:none;color:#bef264;text-decoration:underline;cursor:pointer}
+        .vdp-event-list{display:grid;gap:7px}
+        .vdp-event-row,.vdp-external-row{padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.035)}
+        .vdp-event-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center}
+        .vdp-event-row strong,.vdp-external-title strong{font-size:13px}.vdp-event-row span,.vdp-event-row time,.vdp-external-row time{color:#97a2b1;font-size:11px}
+        .vdp-external-title{display:flex;align-items:center;gap:8px}.vdp-external-title svg{color:#84cc16}.vdp-external-title strong{flex:1}.vdp-external-title span{color:#9ba5b3;font-size:11px}
+        .vdp-external-row p{margin:8px 0;color:#d0d5dc;font-size:13px;white-space:pre-wrap}
+        .vdp-external-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+        .vdp-external-actions button,.vdp-external-actions a{padding:5px 8px;font-size:11px}
+        .vdp-post-preview{margin-top:10px;overflow:auto;border:1px solid rgba(255,255,255,.09);border-radius:10px}
+        .vdp-post-preview iframe{display:block;width:min(100%,500px);min-height:420px;border:0;background:#050505}
+        .vdp-post-preview span{display:block;padding:12px;color:#9ca3af;font-size:12px}
+        .vdp-inline-error{margin:8px 0;padding:9px 11px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;font-size:12px}
+        .vdp-visibility-group{margin:12px 0;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.025);overflow:hidden}
+        .vdp-visibility-group h3{margin:0;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px;color:#a3e635;text-transform:uppercase;letter-spacing:.08em}
+        .vdp-visibility-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.055)}
+        .vdp-visibility-row:last-child{border-bottom:0}
+        .vdp-visibility-row>div{display:grid;gap:2px;min-width:0}.vdp-visibility-row strong{overflow:hidden;text-overflow:ellipsis;font-size:12px;white-space:nowrap}.vdp-visibility-row>div span{color:#8f9aaa;font-size:10px;text-transform:capitalize}
+        .vdp-switch{width:38px;height:22px;flex:none;padding:2px;border:1px solid #49504a;border-radius:999px;background:#171a18;cursor:pointer;transition:background .15s,border-color .15s}
+        .vdp-switch span{display:block;width:16px;height:16px;border-radius:50%;background:#cbd5e1;transition:transform .15s}
+        .vdp-switch.on{border-color:#84cc16;background:#365314}.vdp-switch.on span{transform:translateX(16px);background:#d9f99d}.vdp-switch:disabled{opacity:.55;cursor:wait}
+        @media(max-width:700px){
+          .vdp-shell{padding:10px 10px 24px}
+          .vdp-nav{justify-content:flex-start;gap:7px}
+          .vdp-nav button{font-size:11px;padding:7px 9px}
+          .vdp-nav button:last-child{margin-left:auto}
+          .vdp-hero{grid-template-columns:112px minmax(0,1fr)}
+          .vdp-visual-column{min-height:130px;padding:8px;border-right:1px solid rgba(255,255,255,.1);border-bottom:0}
+          .vdp-platform-orbit{height:108px;justify-content:center}
+          .vdp-main-avatar{width:80px;height:80px}
+          .vdp-platform-pyramid{display:none}
+          .vdp-hero-data{padding:11px 10px}
+          .vdp-title{font-size:clamp(14px,4.2vw,18px);white-space:normal}
+          .vdp-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}
+          .vdp-stat{padding:7px 6px}
+          .vdp-stat strong{font-size:16px}
+          .vdp-stat span{font-size:8px}
+          .vdp-card{padding:10px;min-height:78px}
+          .vdp-card h3{font-size:12px}
+          .vdp-card p{font-size:10px;margin-top:5px}
+          .vdp-engagement h2,.vdp-manage h2{font-size:19px}
+          .vdp-event-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+          .vdp-event-row time{grid-column:1/-1}
+        }
+        @media(max-width:380px){.vdp-hero{grid-template-columns:88px minmax(0,1fr)}.vdp-visual-column{min-height:118px}.vdp-platform-orbit{height:96px}.vdp-main-avatar{width:68px;height:68px}.vdp-stat span{font-size:7px}}
+      `}</style>
       <div className="vdp-bg" /><div className="vdp-data-rain" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} style={{ "--stream": `${index * 7}%`, "--delay": `${index * -0.7}s` }} />)}</div>
       <main className="vdp-shell">
-        {!selected && <div className="vdp-nav">
+        {!selected && !managePublic && <div className="vdp-nav">
           <button type="button" onClick={onBack || onClose}><ArrowLeft size={15}/> Back to profile</button>
+          {isOwner && <button type="button" onClick={() => setManagePublic(true)}>Manage XRD public</button>}
           <button type="button" onClick={onClose} aria-label="Close dashboard"><X size={15}/> Close</button>
         </div>}
         {notice && <div role="status" style={{ marginBottom: 16, padding: "11px 14px", border: "1px solid rgba(132,204,22,.24)", borderRadius: 12, background: "rgba(132,204,22,.06)", color: "#d9f99d", fontSize: 13, lineHeight: 1.5 }}>{notice}</div>}
-        {selected ? renderSectionPage() : <>
+        {managePublic ? (
+          <ManagePublicSection
+            items={visibilityItems}
+            loading={visibilityLoading}
+            error={visibilityError}
+            onBack={() => setManagePublic(false)}
+            onVisibilityChange={onVisibilityChange}
+          />
+        ) : selectedSection === "engagement" ? (
+          <EngagementSection
+            engagement={engagement}
+            onBack={() => setSelectedSection(null)}
+            onOpenXRC={onOpenXRC}
+          />
+        ) : selected ? renderSectionPage() : <>
         <section className="vdp-hero">
           <div className="vdp-hero-grid" aria-hidden="true" /><div className="vdp-hero-scan" aria-hidden="true" />
           <div className="vdp-visual-column">
@@ -192,6 +454,12 @@ const VerificationDashboardPage = ({
               <p>{section.subtitle}</p>
             </button>
           ))}
+          {isOwner && (
+            <button className="vdp-card vdp-engagement-card" style={{ "--card-accent": "#38bdf8" }} type="button" onClick={() => setSelectedSection("engagement")}>
+              <div className="vdp-card-top"><h3>Engagement</h3><span className="vdp-count">{(engagement?.internal?.length || 0) + (engagement?.external?.length || 0)}</span></div>
+              <p>Internal · External</p>
+            </button>
+          )}
         </section>
         {selected && <section className="vdp-detail">
           <div className="vdp-detail-head"><div><h3>{selected.title}</h3><p>{selected.summary}</p></div><button className="vdp-detail-close" type="button" onClick={() => setSelectedSection(null)} aria-label="Close section"><X size={15}/></button></div>

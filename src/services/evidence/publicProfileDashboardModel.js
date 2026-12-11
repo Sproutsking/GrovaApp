@@ -74,10 +74,16 @@ export function buildProfileRecordSummary({
 
 export function getPublicProfileEvidenceItems(evidenceItems = []) {
   const items = Array.isArray(evidenceItems) ? evidenceItems : [];
-  return items.filter((item) => item?.verified === true
-    && String(item?.metadata?.visibility || "PUBLIC").toUpperCase() === "PUBLIC"
-    && !["comment", "reply", "like"].includes(String(item?.evidence_type || item?.type || "").toLowerCase())
-    && !["comment", "reply", "like"].includes(String(item?.metadata?.kind || "").toLowerCase()));
+  return items.filter((item) => {
+    const type = String(item?.evidence_type || item?.type || "").toLowerCase();
+    const kind = String(item?.metadata?.kind || "").toLowerCase();
+    const isEngagement = ["comment", "reply", "like", "reaction"].includes(type)
+      || /^(comment|reply)_/.test(kind)
+      || /_(liked|unliked)$/.test(kind)
+      || ["comment", "reply", "like", "reaction"].includes(kind);
+    const visibility = String(item?.metadata?.visibility || (isEngagement ? "" : "PUBLIC")).toUpperCase();
+    return item?.verified === true && visibility === "PUBLIC";
+  });
 }
 
 export function buildPublicProfileDashboard(profile, evidenceItems = [], { isOwner = false } = {}) {

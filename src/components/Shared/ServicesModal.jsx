@@ -241,7 +241,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
       onMouseEnter={() => setHovered(svc.id)}
       onMouseLeave={() => setHovered(null)}
     >
-      <div className="dsm-icon-wrap" style={{ background: svc.bg, borderColor: `${svc.color}22` }}>
+      <div className="dsm-icon-wrap" style={{ background: svc.bg, borderColor: `${svc.color}55` }}>
         <svc.Icon size={18} color={svc.color} />
       </div>
       <span className="dsm-label">{svc.label}</span>
@@ -258,7 +258,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
       onMouseEnter={() => setHovered(svc.id)}
       onMouseLeave={() => setHovered(null)}
     >
-      <div className="sm-item-icon" style={{ background: svc.bg, border: `1px solid ${svc.color}28` }}>
+      <div className="sm-item-icon" style={{ background: svc.bg, border: `1px solid ${svc.color}55` }}>
         <svc.Icon size={17} color={svc.color} />
       </div>
       <span className="sm-item-label">{svc.label}</span>
@@ -458,7 +458,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
           text-transform: uppercase;
           letter-spacing: 1.4px;
           /* FIX: was #2e2e2e (invisible). Now visible. */
-          color: #666666;
+          color: #a3acb8;
           padding: 0 2px;
           font-family: 'Manrope', sans-serif;
         }
@@ -478,8 +478,8 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
           gap: 7px;
           padding: 13px 8px 11px;
           border-radius: 12px;
-          border: 1px solid rgba(255,255,255,0.06);
-          background: rgba(255,255,255,0.025);
+          border: 1px solid rgba(255,255,255,0.17);
+          background: rgba(255,255,255,0.055);
           cursor: pointer;
           position: relative;
           overflow: hidden;
@@ -498,9 +498,14 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
         }
         .dsm-item:hover::before { opacity: 1; }
         .dsm-item:hover {
-          border-color: color-mix(in srgb, var(--c) 28%, transparent);
+          border-color: color-mix(in srgb, var(--c) 52%, transparent);
           transform: translateY(-2px);
           box-shadow: 0 6px 20px rgba(0,0,0,0.35), 0 0 0 1px color-mix(in srgb, var(--c) 12%, transparent);
+        }
+        .dsm-item:focus-visible {
+          outline: 2px solid var(--c);
+          outline-offset: 2px;
+          border-color: var(--c);
         }
         .dsm-item:active { transform: scale(0.93) !important; transition-duration: 0.08s; }
         .dsm-item[data-oracle="true"]:hover {
@@ -526,14 +531,15 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
           font-size: calc((11px) + 1px);
           font-weight: 700;
           /* FIX: was #3a3a3a (nearly invisible on dark bg). Now legible. */
-          color: #888888;
+          color: #e2e8f0;
           text-align: center;
           white-space: nowrap;
           transition: color 0.18s;
           font-family: 'Manrope', sans-serif;
           line-height: 1;
         }
-        .dsm-item:hover .dsm-label { color: var(--c); }
+        .dsm-item:hover .dsm-label,
+        .dsm-item:focus-visible .dsm-label { color: var(--c); }
 
         /* Search results */
         .dsm-res-label {
@@ -605,16 +611,18 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
         .sm-res-lbl { font-size: calc((9.5px) + 1px); font-weight: 800; color: #555; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px; padding: 0 2px; }
         .sm-no-res { text-align: center; padding: 32px 20px; color: #444; font-size: calc((13px) + 1px); font-weight: 600; }
         .sm-secs { padding: 0 16px; display: flex; flex-direction: column; gap: 20px; }
-        .sm-sec-lbl { font-size: calc((9.5px) + 1px); font-weight: 800; color: #555; text-transform: uppercase; letter-spacing: 1.2px; padding: 0 4px; margin-bottom: 8px; }
+        .sm-sec-lbl { font-size: calc((9.5px) + 1px); font-weight: 800; color: #a3acb8; text-transform: uppercase; letter-spacing: 1.2px; padding: 0 4px; margin-bottom: 8px; }
         .sm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
         @media (max-width: 340px) { .sm-grid { grid-template-columns: repeat(3, 1fr); } }
-        .sm-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 13px 6px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.05); background: rgba(255,255,255,0.025); cursor: pointer; position: relative; transition: all 0.22s cubic-bezier(0.34,1.4,0.64,1); animation: smItemIn 0.26s ease both; -webkit-tap-highlight-color: transparent; }
+        .sm-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 13px 6px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.17); background: rgba(255,255,255,0.055); cursor: pointer; position: relative; transition: all 0.22s cubic-bezier(0.34,1.4,0.64,1); animation: smItemIn 0.26s ease both; -webkit-tap-highlight-color: transparent; }
+        .sm-item:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-color: var(--c); }
         .sm-item:active { transform: scale(0.86) !important; }
-        .sm-item:hover { background: var(--bg); border-color: color-mix(in srgb, var(--c) 28%, transparent); transform: translateY(-3px) scale(1.04); box-shadow: 0 8px 22px rgba(0,0,0,0.32); }
+        .sm-item:hover { background: var(--bg); border-color: color-mix(in srgb, var(--c) 52%, transparent); transform: translateY(-3px) scale(1.04); box-shadow: 0 8px 22px rgba(0,0,0,0.32); }
         .sm-item-icon { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; transition: transform 0.2s; }
         .sm-item:hover .sm-item-icon { transform: scale(1.1); }
-        .sm-item-label { font-size: calc((9.5px) + 1px); font-weight: 700; color: #666; text-align: center; transition: color 0.2s; white-space: nowrap; }
-        .sm-item:hover .sm-item-label { color: #a3a3a3; }
+        .sm-item-label { font-size: calc((10.5px) + 1px); font-weight: 750; color: #e2e8f0; text-align: center; transition: color 0.2s; white-space: nowrap; }
+        .sm-item:hover .sm-item-label,
+        .sm-item:focus-visible .sm-item-label { color: var(--c); }
         .sm-item[data-oracle="true"]:hover { border-color: rgba(168,85,247,0.4); box-shadow: 0 8px 22px rgba(168,85,247,0.2); }
       `}</style>
 

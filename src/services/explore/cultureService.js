@@ -174,8 +174,9 @@ class CultureService {
       const { data } = await supabase
         .from("stories")
         .select(`
-          id, user_id, title, content, media_ids, category,
-          likes, views, created_at,
+          id, user_id, title, preview, cover_image_id, cover_image_metadata, category,
+          story_format, journey_type, is_journey_live,
+          likes, comments_count, views, created_at,
           profiles:user_id(id, full_name, username, avatar_id, verified)
         `)
         .in("id", storyIds)
@@ -328,7 +329,28 @@ class CultureService {
         return [];
       }
 
-      const result = data || [];
+      const ranked = data || [];
+      if (!ranked.length) {
+        cacheService.set(cacheKey, [], 300000);
+        return [];
+      }
+
+      const idsByType = ranked.reduce((groups, item) => {
+        if (["post", "reel", "story"].includes(item.content_type)) {
+          groups[item.content_type].push(item.content_id);
+        }
+        return groups;
+      }, { post: [], reel: [], story: [] });
+      const [posts, reels, stories] = await Promise.all([
+        this._getPostsByIds(idsByType.post),
+        this._getReelsByIds(idsByType.reel),
+        this._getStoriesByIds(idsByType.story),
+      ]);
+      const itemsByType = { post: posts, reel: reels, story: stories };
+      const result = ranked.flatMap((entry) => {
+        const content = itemsByType[entry.content_type]?.find((item) => item.id === entry.content_id);
+        return content ? [{ ...content, type: entry.content_type, culture_category: entry.culture_categories }] : [];
+      });
       cacheService.set(cacheKey, result, 300000); // 5 min cache
       return result;
     } catch (error) {

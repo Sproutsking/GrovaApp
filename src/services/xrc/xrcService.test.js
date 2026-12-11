@@ -57,3 +57,39 @@ test("non-triggered events use the server-computed v4 append RPC", async () => {
     }),
   );
 });
+
+test("authorized engagement reads are constrained to the current profile and XERC", async () => {
+  const query = {
+    select: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    or: jest.fn().mockReturnThis(),
+    order: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockResolvedValue({ data: [], error: null }),
+  };
+  const supabase = { from: jest.fn(() => query) };
+  const service = createXRCService(supabase);
+
+  await expect(service.listAuthorizedEngagementRecords(ACTOR_ID, 250)).resolves.toEqual([]);
+
+  expect(supabase.from).toHaveBeenCalledWith("xrc_records");
+  expect(query.select).toHaveBeenCalledWith(
+    "record_id,stream_type,actor_id,timestamp,created_at,stream_sequence,event:payload->>event,subject_id:payload->>subject_id,subject_ids:payload->subject_ids",
+  );
+  expect(query.eq).toHaveBeenCalledWith("stream_type", "XERC");
+  expect(query.or).toHaveBeenCalledWith(
+    `actor_id.eq.${ACTOR_ID},payload->>subject_id.eq.${ACTOR_ID},payload->subject_ids.cs.["${ACTOR_ID}"]`,
+  );
+  expect(query.limit).toHaveBeenCalledWith(250);
+});
+
+test.each([
+  ["invalid-profile", 20],
+  [ACTOR_ID, 501],
+  [ACTOR_ID, 0],
+])("authorized engagement reads reject invalid input (%s, %s)", async (profileId, limit) => {
+  const supabase = { from: jest.fn() };
+  const service = createXRCService(supabase);
+
+  await expect(service.listAuthorizedEngagementRecords(profileId, limit)).rejects.toThrow();
+  expect(supabase.from).not.toHaveBeenCalled();
+});

@@ -10,7 +10,7 @@
 // ============================================================================
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Bot, Check, Link2, RefreshCw } from "lucide-react";
+import { Bot, Check, Info, Link2, RefreshCw } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
 import distributionService from "../../services/distribution/distributionService";
 import socialConnectService from "../../services/distribution/socialConnectService";
@@ -70,6 +70,8 @@ const CSS = `
   .psCard:disabled .psToggle::after { background:#62626a; }
   .psNotice { display:flex; align-items:flex-start; gap:7px; padding:8px 10px; border:1px solid rgba(255,255,255,.07); border-radius:9px; color:#a1a1aa; font-size:calc((10.5px) + 1px); line-height:1.45; }
   .psNotice svg { flex:none; margin-top:1px; color:#fbbf24; }
+  .psXFeeNotice { border-color:rgba(190,242,100,.14); color:#c8d6b3; }
+  .psXFeeNotice svg { color:#bef264; }
   .psNotice.psError { border-color:rgba(248,113,113,.24); color:#fca5a5; }
   .psNotice.psError svg { color:#f87171; }
   .psSummary { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; padding:7px 9px; border-top:1px solid rgba(255,255,255,.07); }
@@ -301,6 +303,15 @@ const PlatformSelector = ({ userId, onSelection, selectedPlatforms = [] }) => {
             );
           })}
         </div>
+
+        {selected.includes("x") && (
+          <div className="psNotice psXFeeNotice" role="status">
+            <Info size={13} />
+            <span>
+              X posts use <strong>2 EP</strong> for text without a URL or <strong>25 EP</strong> with a URL (current X usage estimate plus a 25% buffer). EP is reserved before publishing, refunded when X clearly rejects a post, and held for delivery checks if X’s response is uncertain.
+            </span>
+          </div>
+        )}
 
         {communityTargets.length > 0 && (
           <>

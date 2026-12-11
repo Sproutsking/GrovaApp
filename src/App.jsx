@@ -55,6 +55,10 @@ import { listPwaInstallReports }   from "./services/notifications/pwaInstallatio
 import notificationService         from "./services/notifications/notificationService";
 import communityUnreadService      from "./services/community/communityUnreadService";
 import { getVisibleUnreadNotifications } from "./services/unread/unreadModel";
+import {
+  getNotificationHomeTab,
+  isHomeActivityNotification,
+} from "./services/unread/homeTabUnreadModel";
 import MessageNotificationService  from "./services/messages/MessageNotificationService";
 import callService                 from "./services/messages/callService";
 import { useNavigation }           from "./hooks/useNavigation";
@@ -269,6 +273,7 @@ OfflineBanner.displayName = "OfflineBanner";
 const MainApp = memo(({ onInitialHomeReady }) => {
   const { user, profile, isAdmin, adminData, signOut, signOutAllDevices } = useAuth(); // eslint-disable-line
   const [liveAdminRole, setLiveAdminRole] = useState(null);
+  const [adminRoleResolvedFor, setAdminRoleResolvedFor] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -295,9 +300,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     let active = true;
     if (!user?.id) {
       setLiveAdminRole(null);
+      setAdminRoleResolvedFor(null);
       return undefined;
     }
 
+    setAdminRoleResolvedFor(null);
     supabase
       .from("admin_team")
       .select("role, status")
@@ -307,14 +314,26 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       .then(({ data }) => {
         if (!active) return;
         setLiveAdminRole(data?.role || null);
+        setAdminRoleResolvedFor(user.id);
       })
       .catch(() => {
-        if (active) setLiveAdminRole(null);
+        if (active) {
+          setLiveAdminRole(null);
+          setAdminRoleResolvedFor(user.id);
+        }
       });
 
     return () => { active = false; };
   }, [user?.id]);
 
+  const canUseLightTheme = Boolean(
+    user?.id &&
+    (
+      (adminData?.id === user.id && adminData.role === "ceo_owner") ||
+      (adminRoleResolvedFor === user.id && liveAdminRole === "ceo_owner")
+    ),
+  );
+  const themeRoleResolvedFor = adminRoleResolvedFor === user?.id || adminData?.id === user?.id;
   const effectiveIsAdmin = Boolean(isAdmin || !!liveAdminRole);
 
   const [currentUser, setCurrentUser] = useState(() => ({
@@ -350,16 +369,15 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [showOfflineBanner,  setShowOfflineBanner]  = useState(false);
   const [mountedTabs,        setMountedTabs]        = useState(() => new Set(["home"]));
   const [deepLinkTarget,     setDeepLinkTarget]     = useState(null);
-  const [themeMode,         setThemeMode]         = useState(() => {
-    if (typeof window === "undefined") return "dark";
-    const stored = window.localStorage.getItem("xv_theme_mode");
-    if (stored === "light" || stored === "dark") return stored;
-    return "dark";
-  });
+  const [themeMode, setThemeMode] = useState("dark");
+  const themeInitializedForUser = useRef(null);
+  const effectiveThemeMode = canUseLightTheme ? themeMode : "dark";
 
   // DM panel state
   const [showMessages,   setShowMessages]   = useState(false);
   const [dmTargetUserId, setDmTargetUserId] = useState(null);
+  const [dmFocusComposer, setDmFocusComposer] = useState(false);
+  const [dmNavigationKey, setDmNavigationKey] = useState(0);
   const [dmInitialTab,   setDmInitialTab]   = useState("chats");
   const [dmInitialStatusId, setDmInitialStatusId] = useState(null);
   const [dmCreateStatusOnOpen, setDmCreateStatusOnOpen] = useState(false);
@@ -375,6 +393,18 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
   const [activeHomeTab, setActiveHomeTab] = useState("feed");
   const [unreadSnapshot, setUnreadSnapshot] = useState({ notifications: 0, community: 0 });
+  const [feedUnreadSnapshot, setFeedUnreadSnapshot] = useState({
+    feed: 0,
+    stories: 0,
+    news: 0,
+    culture: 0,
+  });
+  const homeTabUnreadCounts = { ...unreadSnapshot, ...feedUnreadSnapshot };
+  const handleFeedUnreadCountChange = useCallback((section, count) => {
+    setFeedUnreadSnapshot((previous) => (
+      previous[section] === count ? previous : { ...previous, [section]: count }
+    ));
+  }, []);
 
   const feedRef        = useRef(null);
   const refreshTimeout = useRef(null);
@@ -426,26 +456,53 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
-    root.classList.toggle("theme-light", themeMode === "light");
-    root.classList.toggle("theme-dark", themeMode === "dark");
+    root.classList.toggle("theme-light", effectiveThemeMode === "light");
+    root.classList.toggle("theme-dark", effectiveThemeMode === "dark");
     // Keep browser-owned status-bar chrome dark; apply the selected scheme to app controls.
-    document.body.style.colorScheme = themeMode;
-    window.localStorage.setItem("xv_theme_mode", themeMode);
-  }, [themeMode]);
+    document.body.style.colorScheme = effectiveThemeMode;
+  }, [effectiveThemeMode]);
 
   useEffect(() => {
-    const pref = profile?.preferences?.theme_mode || profile?.preferences?.themeMode;
-    const normalized = pref === "light" ? "light" : pref === "dark" ? "dark" : null;
-    if (normalized && normalized !== themeMode) {
-      setThemeMode(normalized);
+    if (!user?.id) {
+      themeInitializedForUser.current = null;
+      window.localStorage.removeItem("xv_theme_mode");
+      setThemeMode("dark");
+      return;
     }
-  }, [profile?.preferences, themeMode]);
+    if (!themeRoleResolvedFor || themeInitializedForUser.current === user.id) return;
+
+    if (!canUseLightTheme) {
+      themeInitializedForUser.current = user.id;
+      window.localStorage.removeItem("xv_theme_mode");
+      setThemeMode("dark");
+      return;
+    }
+
+    if (profile?.id !== user.id) return;
+    const preference = profile.preferences?.theme_mode || profile.preferences?.themeMode;
+    const stored = window.localStorage.getItem("xv_theme_mode");
+    const mode = preference === "light" || preference === "dark"
+      ? preference
+      : stored === "light" || stored === "dark"
+        ? stored
+        : "dark";
+    themeInitializedForUser.current = user.id;
+    setThemeMode(mode);
+  }, [user?.id, themeRoleResolvedFor, canUseLightTheme, profile]);
+
+  const handleThemeModeChange = useCallback((mode) => {
+    if (mode !== "light" && mode !== "dark") return;
+    if (mode === "light" && !canUseLightTheme) return;
+    setThemeMode(mode);
+    if (canUseLightTheme) window.localStorage.setItem("xv_theme_mode", mode);
+  }, [canUseLightTheme]);
 
   useEffect(() => {
     const openCommunityDm = (event) => {
       const targetId = event.detail?.userId;
       if (!targetId || targetId === user?.id) return;
       setDmTargetUserId(targetId);
+      setDmNavigationKey((key) => key + 1);
       setShowMessages(true);
     };
     window.addEventListener("community:open-dm", openCommunityDm);
@@ -478,18 +535,31 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   // ── Notification deep-link navigate ──────────────────────────────────────
   const handleNotificationNavigate = useCallback((path) => {
     if (!path || path === "/") return;
-    let pathname = path;
+    let targetUrl;
     try {
-      pathname = new URL(path, window.location.origin).pathname;
+      targetUrl = new URL(path, window.location.origin);
     } catch {
-      pathname = String(path).split("?")[0].split("#")[0];
+      targetUrl = new URL(String(path).split("#")[0], window.location.origin);
     }
+    const { pathname } = targetUrl;
     setShowMessages(false);
     setDmTargetUserId(null);
+    setDmFocusComposer(false);
 
     if (pathname === "/messages" || pathname.startsWith("/messages/")) {
       setShowMessages(true);
-      setDmTargetUserId(null);
+      setDmTargetUserId(targetUrl.searchParams.get("openUser") || null);
+      setDmFocusComposer(targetUrl.searchParams.get("focusComposer") === "1");
+      setDmNavigationKey((key) => key + 1);
+      if (targetUrl.searchParams.has("openUser") || targetUrl.searchParams.has("focusComposer")) {
+        targetUrl.searchParams.delete("openUser");
+        targetUrl.searchParams.delete("focusComposer");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
+        );
+      }
       return;
     }
 
@@ -520,7 +590,12 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const targetId = decodeURIComponent(communityMatch[1]);
       setActiveTab("community");
       setMountedTabs((p) => new Set([...p, "community"]));
-      window.dispatchEvent(new CustomEvent("community:navigate", { detail: { communityId: targetId } }));
+      window.dispatchEvent(new CustomEvent("community:navigate", {
+        detail: {
+          communityId: targetId,
+          channelId: targetUrl.searchParams.get("channel"),
+        },
+      }));
     } else if (inviteMatch) {
       const inviteCode = decodeURIComponent(inviteMatch[1]);
       setActiveTab("community");
@@ -550,8 +625,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     const isAppLink = /^\/(post|reel|story|profile|community|invite)\//.test(path);
-    if (isAppLink) {
-      handleNotificationNavigate(path);
+    if (isAppLink || (path === "/messages" && params.has("openUser"))) {
+      handleNotificationNavigate(window.location.href);
       return;
     }
     if (params.has("invite")) {
@@ -622,13 +697,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const count = (predicate) => notifications.filter((item) => predicate(item)).length;
       const isWallet = (item) => item.metadata?.category === "wallet" || item.metadata?.category === "paywave" || item.metadata?.pw_type;
       const isCommunity = (item) => item.metadata?.community_id || item.metadata?.channel_id || String(item.type || "").startsWith("community_");
-      const isStory = (item) => item.type === "new_story" || item.metadata?.content_type === "story";
-      const isExplicitHomeTab = (item, tab) => item.metadata?.home_tab === tab || item.metadata?.home_section === tab;
-      const isHomeActivity = (item) => !isWallet(item) && !isCommunity(item);
+      const isHomeActivity = isHomeActivityNotification;
       const homeTabs = Object.fromEntries(["stories", "news", "culture", "clips", "alpha", "tokens", "signals", "live", "events", "network"].map((tab) => [
-        tab, count((item) => item.metadata?.home_tab === tab || item.metadata?.home_section === tab),
+        tab, count((item) => getNotificationHomeTab(item) === tab),
       ]));
-      homeTabs.feed = count((item) => isHomeActivity(item) && (isExplicitHomeTab(item, "feed") || (!isStory(item) && !isExplicitHomeTab(item, "news") && !isExplicitHomeTab(item, "culture"))));
+      homeTabs.feed = count((item) => getNotificationHomeTab(item) === "feed");
       setUnreadSnapshot({
         ...homeTabs,
         home: count(isHomeActivity),
@@ -640,6 +713,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const stopCommunity = communityUnreadService.subscribe(syncUnread);
     syncUnread();
     return () => { stopNotifications(); stopCommunity(); };
+  }, [user?.id]);
+
+  useEffect(() => {
+    setFeedUnreadSnapshot({ feed: 0, stories: 0, news: 0, culture: 0 });
   }, [user?.id]);
 
   useEffect(() => {
@@ -666,35 +743,23 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       if (!callData) return;
       callService._onIncomingCall({
         callId:         callData.call_id          || callData.callId,
-        callType:       callData.call_type         || callData.callType        || "audio",
-        type:           callData.call_type         || callData.callType        || "audio",
-        callerId:       callData.actor_user_id     || callData.callerId,
-        callerName:     callData.caller_name       || callData.callerName      || "Caller",
-        name:           callData.caller_name       || callData.callerName      || "Caller",
-        callerAvatarId: callData.caller_avatar_id  || callData.callerAvatarId  || null,
-        callerAvId:     callData.caller_avatar_id  || callData.callerAvatarId  || null,
-        caller: {
-          id:        callData.actor_user_id     || null,
-          full_name: callData.caller_name       || "Caller",
-          avatar_id: callData.caller_avatar_id  || null,
-        },
       });
     });
 
     // ── OS notification: user tapped "Accept" on call notification ────────
-    const unsubAcceptNotif = pushService.on("call_accepted_from_notification", (callData) => {
+    const unsubAcceptNotif = pushService.on("call_accepted_from_notification", async (callData) => {
       if (!callData) return;
-      setAcceptedCallData({
-        callId:   callData.call_id     || callData.callId,
-        name:     callData.caller_name || callData.callerName || "Caller",
-        type:     callData.call_type   || callData.callType   || "audio",
-        outgoing: false,
-        user: {
-          id:        callData.actor_user_id    || null,
-          full_name: callData.caller_name      || "Caller",
-          avatar_id: callData.caller_avatar_id || null,
-        },
-      });
+      let verifiedCall;
+      try {
+        verifiedCall = await callService.getVerifiedIncomingCall({
+          callId: callData.call_id || callData.callId,
+        });
+      } catch (error) {
+        console.warn("[App] Could not verify accepted call notification:", error.message);
+        return;
+      }
+      if (!verifiedCall) return;
+      setAcceptedCallData({ ...verifiedCall, outgoing: false, accepted: true });
       setShowActiveCall(true);
       setShowMessages(false);
     });
@@ -733,20 +798,71 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const handleInAppAccept = (e) => {
       const callData = e.detail;
       if (!callData) return;
-      setAcceptedCallData({ ...callData, outgoing: false });
+      setAcceptedCallData({
+        ...callData,
+        outgoing: false,
+        accepted: true,
+        user: callData.user || callData.caller || {
+          id: callData.callerId,
+          full_name: callData.callerName || callData.name || "Caller",
+          avatar_id: callData.callerAvatarId || callData.callerAvId || null,
+        },
+      });
       setShowActiveCall(true);
       setShowMessages(false);
     };
     window.addEventListener("nova:accept_call", handleInAppAccept);
 
     // ── Cold start: app opened via ?accept_call=<id> deep link ───────────
-    const params           = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location.search);
     const coldAcceptCallId = params.get("accept_call");
     if (coldAcceptCallId) {
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete("accept_call");
       window.history.replaceState({}, "", cleanUrl.toString());
-      setShowMessages(true);
+      (async () => {
+        try {
+          const { data: activeCall, error } = await supabase
+            .from("active_calls")
+            .select("id, caller_id, callee_ids, call_type, status")
+            .eq("id", coldAcceptCallId)
+            .maybeSingle();
+          if (error) throw error;
+          if (
+            !activeCall
+            || activeCall.status !== "ringing"
+            || activeCall.caller_id === user.id
+            || !activeCall.callee_ids?.includes(user.id)
+          ) {
+            throw new Error("This call is no longer available to answer.");
+          }
+
+          const { data: caller, error: profileError } = await supabase
+            .from("profiles")
+            .select("id, full_name, avatar_id")
+            .eq("id", activeCall.caller_id)
+            .maybeSingle();
+          if (profileError) throw profileError;
+
+          setAcceptedCallData({
+            callId: activeCall.id,
+            name: caller?.full_name || "Caller",
+            type: activeCall.call_type || "audio",
+            outgoing: false,
+            accepted: true,
+            user: caller || { id: activeCall.caller_id, full_name: "Caller" },
+          });
+          setShowActiveCall(true);
+          setShowMessages(false);
+        } catch (error) {
+          console.error("[Call] Could not open accepted call:", error);
+          addToastRef.current?.({
+            type: "error",
+            title: "Call unavailable",
+            message: error.message || "This call could not be opened.",
+          });
+        }
+      })();
     }
 
     return () => {
@@ -1037,8 +1153,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     refreshTrigger,
     deepLinkTarget,
     onInitialHomeReady,
-    themeMode,
-    setThemeMode,
+    themeMode: effectiveThemeMode,
+    setThemeMode: handleThemeModeChange,
+    canUseLightTheme,
     onNavigate: handleTabChange,
     onOpenDMUpdates: handleOpenStatusFeed,
   };
@@ -1097,6 +1214,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
                 onJoinStream={handleJoinStream}
                 activeHomeTab={activeHomeTab}
                 setActiveHomeTab={setActiveHomeTab}
+                onFeedUnreadCountChange={handleFeedUnreadCountChange}
               />
             </div>
           </Suspense>
@@ -1318,7 +1436,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onOpenDashboard={() => setShowAdminDashboard(true)}
             onOpenAdsCentre={() => setShowAdsCentre(true)}
             xrcService={xrcService}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       );
@@ -1341,7 +1459,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           setActiveHomeTab={setActiveHomeTab}
           onOpenAdsCentre={() => setShowAdsCentre(true)}
           onOpenCollections={openWalletCollections}
-          unreadCounts={unreadSnapshot}
+          unreadCounts={homeTabUnreadCounts}
         />
       </Suspense>
     );
@@ -1398,6 +1516,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <DesktopHeader
             activeTab={activeTab}
             setActiveTab={handleTabChange}
+            themeMode={effectiveThemeMode}
+            setThemeMode={canUseLightTheme ? handleThemeModeChange : undefined}
             userBalance={userBalance}
             currentUser={currentUser}
             getGreeting={getGreeting}
@@ -1409,7 +1529,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onSignOut={handleSignOut}
             activeHomeTab={activeHomeTab}
             setActiveHomeTab={setActiveHomeTab}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       )}
@@ -1418,6 +1538,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <MobileHeader
             userBalance={userBalance}
             getGreeting={getGreeting}
+            themeMode={effectiveThemeMode}
+            setThemeMode={canUseLightTheme ? handleThemeModeChange : undefined}
             setActiveTab={handleTabChange}
             onNotificationClick={() => setShowNotifications(true)}
             onSupportClick={() => setShowSupport(true)}
@@ -1428,7 +1550,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             activeTab={activeTab}
             activeHomeTab={activeHomeTab}
             setActiveHomeTab={setActiveHomeTab}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       )}
@@ -1438,7 +1560,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       {!isMobile && (
         <div className={`desktop-layout${wantsTrendingSidebar && !showTrending ? " desktop-layout--without-trending" : ""}`}>
           {sidebarOpen && <div className="left-sidebar-placeholder" />}
-          <main ref={containerRef} className="main-content-desktop">
+          <main
+            ref={containerRef}
+            className={`main-content-desktop${activeTab === "home" ? " main-content-desktop--home" : ""}`}
+          >
             {renderContent()}
           </main>
           {wantsTrendingSidebar && (
@@ -1457,7 +1582,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       )}
 
       {isMobile && (
-        <main ref={containerRef} className="main-content-mobile">
+        <main
+          ref={containerRef}
+          className={`main-content-mobile${activeTab === "home" ? " main-content-mobile--home" : ""}`}
+        >
           <PullToRefreshIndicator
             indicatorRef={indicatorRef}
             isRefreshing={isRefreshing}
@@ -1476,7 +1604,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             xrcService={xrcService}
             onOpenAdsCentre={() => setShowAdsCentre(true)}
             onOpenCollections={openWalletCollections}
-            unreadCounts={unreadSnapshot}
+            unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
       )}
@@ -1529,11 +1657,14 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onClose={() => {
               setShowMessages(false);
               setDmTargetUserId(null);
+              setDmFocusComposer(false);
               setDmInitialTab("chats");
               setDmInitialStatusId(null);
               setDmCreateStatusOnOpen(false);
             }}
             initialOtherUserId={dmTargetUserId}
+            focusComposer={dmFocusComposer}
+            navigationKey={dmNavigationKey}
             initialTab={dmInitialTab}
             initialStatusId={dmInitialStatusId}
             openCreateStatus={dmCreateStatusOnOpen}
@@ -1556,10 +1687,6 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
       <Suspense fallback={null}>
         <IncomingCallToast
-          onAccept={(callData) => {
-            setAcceptedCallData({ ...callData, outgoing: false });
-            setShowActiveCall(true);
-          }}
           onDecline={(callId) => {
             callService.declineCall(callId);
           }}

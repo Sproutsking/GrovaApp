@@ -306,7 +306,7 @@ const SupportSidebar = ({ isOpen, onClose, isMobile, userId, adminData }) => {
         }}>
           <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, background: "linear-gradient(90deg, transparent, rgba(132,204,22,.5), transparent)" }} />
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 18px 12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "calc(14px + env(safe-area-inset-top, 0px)) 18px 12px" }}>
             <div style={{
               width: 36, height: 36, borderRadius: 11, flexShrink: 0,
               background: "linear-gradient(135deg, #84cc16, #4d7c0f)",

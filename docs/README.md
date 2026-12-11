@@ -11,10 +11,11 @@ This directory contains the canonical product and architecture documents. Root-l
 3. [Capability Status](CAPABILITY_STATUS.md) - what is shipped, partial, planned, or dependent on external providers.
 4. [Evidence and Trust Principles](EVIDENCE_AND_TRUST.md) - the rules that keep Xeevia honest and useful.
 5. [XRD and XRC Data Contract](XRD_XRC_DATA_CONTRACT.md) - canonical entities, graph relations, visibility, and lifecycle transitions.
-6. [Development Roadmap](ROADMAP.md) - the order of work required to turn the thesis into measurable advantage.
-7. [Legacy and Operations Index](LEGACY_AND_OPERATIONS.md) - deployment guides, historical records, and specialist implementation notes.
-8. [Ripple Economy](RIPPLE_ECONOMY.md) - the engagement genealogy, settlement rules, and economic invariants.
-9. [Patent Invention Disclosure](PATENT_INVENTION_DISCLOSURE.md) - confidential technical disclosure draft for qualified patent counsel.
+6. [XCoC Research and Vision](XCOC_RESEARCH_AND_VISION.md) - the chain-of-chains proposal, current trust boundary, and staged verification roadmap.
+7. [Development Roadmap](ROADMAP.md) - the order of work required to turn the thesis into measurable advantage.
+8. [Legacy and Operations Index](LEGACY_AND_OPERATIONS.md) - deployment guides, historical records, and specialist implementation notes.
+9. [Ripple Economy](RIPPLE_ECONOMY.md) - the engagement genealogy, settlement rules, and economic invariants.
+10. [Patent Invention Disclosure](PATENT_INVENTION_DISCLOSURE.md) - confidential technical disclosure draft for qualified patent counsel.
 
 ## Operational Guides
 
@@ -22,6 +23,7 @@ This directory contains the canonical product and architecture documents. Root-l
 - [Help and FAQ](HELP_FAQ.md) - user-facing support content.
 - [Sports and News Pipelines](SPORTS_AND_NEWS_PIPELINES.md) - domain-specific pipeline notes.
 - [Push Notifications](PUSH_NOTIFICATIONS.md) - Firebase configuration, secure rollout, and no-send verification.
+- [Calling System](CALLING_SYSTEM.md) - WebRTC and Supabase calling architecture, strengths, security boundaries, and deployment checks.
 - [Distribution README](../src/services/distribution/README.md) - cross-platform publishing implementation.
 - [Web3 Payment Reference](../WEB3_PAYMENT_SYSTEM_REFERENCE.md) - payment architecture and security model.
 - [Founders Cards](FOUNDERS_CARDS.md) - registry setup, CEO controls, reservation expiry, and payment/refund boundaries.

@@ -68,6 +68,22 @@ class EvidenceService {
     return data || [];
   }
 
+  async updateEvidenceVisibility(item, visibility) {
+    if (!item?.id || !item?.profile_id) throw new Error("An owner-scoped evidence item is required.");
+    if (!["PUBLIC", "PRIVATE"].includes(visibility)) throw new Error("Choose a valid evidence visibility.");
+
+    const metadata = { ...(item.metadata || {}), visibility };
+    const { data, error } = await supabase.from("evidence_items")
+      .update({ metadata })
+      .eq("id", item.id)
+      .eq("profile_id", item.profile_id)
+      .select()
+      .single();
+    if (error) throw error;
+    if (!data) throw new Error("Evidence visibility could not be updated.");
+    return data;
+  }
+
   async searchEvidence(profileId, queryText = "", options = {}) {
     const query = supabase
       .from("evidence_items")

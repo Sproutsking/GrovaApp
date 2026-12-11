@@ -169,6 +169,10 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const [storyCategory,     setStoryCategory]     = useState("Folklore");
   const [storyContent,      setStoryContent]      = useState("");
   const [storyPreview,      setStoryPreview]      = useState("");
+  const [storyFormat,       setStoryFormat]       = useState("article");
+  const [journeyType,       setJourneyType]       = useState("journey");
+  const [journeyMomentType, setJourneyMomentType] = useState("happened");
+  const [journeyIsLive,     setJourneyIsLive]     = useState(true);
   const [unlockPrice,       setUnlockPrice]       = useState(10);
   const [maxAccesses,       setMaxAccesses]       = useState(1000);
   const [isUnlimitedAccess, setIsUnlimitedAccess] = useState(false);
@@ -441,6 +445,8 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
     } else if (activeTab === "story") {
       setStoryTitle(""); setStoryCategory("Folklore");
       setStoryContent(""); setStoryPreview("");
+      setStoryFormat("article"); setJourneyType("journey");
+      setJourneyMomentType("happened"); setJourneyIsLive(true);
       setUnlockPrice(10); setMaxAccesses(1000);
       setIsUnlimitedAccess(false); setStoryCover(null);
       setTitleColor("#ffffff"); setTextColor("#d4d4d4");
@@ -601,7 +607,11 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           fullContent: storyContent.trim(),
           coverImage:  storyCover,
           category:    storyCategory,
-          unlockCost:  unlockPrice,
+          storyFormat,
+          journeyType,
+          journeyFirstMomentType: journeyMomentType,
+          isJourneyLive: journeyIsLive,
+          unlockCost:  storyFormat === "journey" ? 0 : unlockPrice,
           maxAccesses: isUnlimitedAccess ? 999999 : maxAccesses,
           titleColor,
           textColor,
@@ -696,6 +706,14 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       const result = contentType === "post"
         ? await distribution.distributePost(item.id)
         : await distribution.distributeContent(contentType, item.id);
+      const billingWarnings = (result?.results || []).filter((entry) => entry.billingWarning);
+      if (billingWarnings.length) {
+        showToast({
+          type: "warning",
+          message: "X post published; EP settlement is pending",
+          description: billingWarnings.map((entry) => entry.billingWarning).join("\n"),
+        });
+      }
       if (result && !result.success) {
         const failed = (result.results || []).filter((entry) => !entry.ok);
         const failedPlatforms = failed.map((entry) => entry.platform);
@@ -1113,13 +1131,25 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           <div className="create-form">
             <div className="create-story-intro">
               <BookOpen size={18} />
-              <div><strong>Build a story people can follow</strong><span>Start with a clear title and free preview, then add the full story and choose how readers can access it.</span></div>
+              <div><strong>{storyFormat === "journey" ? "Start a story people can follow" : "Give your story room to breathe"}</strong><span>{storyFormat === "journey" ? "Share the first moment now and add updates as the journey unfolds." : "Create a standalone article with a strong opening, a considered reading experience and optional paid access."}</span></div>
             </div>
             <div className="create-story-layout">
               <div className="create-story-fields">
 
             <div className="form-group">
-              <label className="form-label"><BookOpen size={12} /> Story Title</label>
+              <label className="form-label"><BookOpen size={12} /> Story Format</label>
+              <div className="story-format-options" role="group" aria-label="Story format">
+                <button type="button" className={storyFormat === "article" ? "active" : ""} onClick={() => setStoryFormat("article")} disabled={loading}>
+                  <BookOpen size={15} /><span><strong>Standalone</strong><small>One complete article</small></span>
+                </button>
+                <button type="button" className={storyFormat === "journey" ? "active" : ""} onClick={() => setStoryFormat("journey")} disabled={loading}>
+                  <Sparkles size={15} /><span><strong>Journey</strong><small>Build it moment by moment</small></span>
+                </button>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label"><BookOpen size={12} /> {storyFormat === "journey" ? "Journey Title" : "Story Title"}</label>
               <input type="text" className="form-input"
                 placeholder="Enter your story title (3–200 characters)…"
                 value={storyTitle}
@@ -1137,6 +1167,32 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                 {storyCategories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
               </select>
             </div>
+
+            {storyFormat === "journey" && (
+              <>
+                <div className="form-group">
+                  <label className="form-label"><Compass size={12} /> Journey Style</label>
+                  <select className="category-select" value={journeyType} onChange={(e) => setJourneyType(e.target.value)} disabled={loading}>
+                    <option value="journey">Journey — follow as it happens</option>
+                    <option value="how">How I did it — steps others can repeat</option>
+                    <option value="notes">Notes — short, honest lessons</option>
+                    <option value="phase">Life phase — chapters of a life</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label"><Sparkles size={12} /> First Moment Type</label>
+                  <select className="category-select" value={journeyMomentType} onChange={(e) => setJourneyMomentType(e.target.value)} disabled={loading}>
+                    <option value="happened">Happened</option><option value="did">I did</option>
+                    <option value="won">Win</option><option value="lesson">Lesson</option>
+                    <option value="setback">Setback</option><option value="note">Note</option>
+                  </select>
+                </div>
+                <label className="journey-live-setting">
+                  <input type="checkbox" checked={journeyIsLive} onChange={(e) => setJourneyIsLive(e.target.checked)} disabled={loading} />
+                  <span><strong>Keep this journey live</strong><small>Leave it open for new moments as the journey unfolds.</small></span>
+                </label>
+              </>
+            )}
 
             <div className="form-group">
               <label className="form-label"><Image size={12} /> Cover Image (Optional)</label>
@@ -1193,12 +1249,12 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
             </div>
 
             <div className="form-group">
-              <label className="form-label"><Eye size={12} /> Story Preview (Free)</label>
+              <label className="form-label"><Eye size={12} /> {storyFormat === "journey" ? "Journey Introduction" : "Story Preview (Free)"}</label>
               <SmartTextarea
                 value={storyPreview}
                 onChange={(e) => setStoryPreview(e.target.value)}
                 onInsert={setStoryPreview}
-                placeholder="Write a preview to hook readers (10–500 characters)…"
+                placeholder={storyFormat === "journey" ? "What is this journey about? (10–500 characters)…" : "Write a preview to hook readers (10–500 characters)…"}
                 rows={3}
                 disabled={loading}
                 textareaRef={storyPreviewRef}
@@ -1207,19 +1263,19 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
             </div>
 
             <div className="form-group">
-              <label className="form-label"><Lock size={12} /> Full Story Content (Locked)</label>
+              <label className="form-label">{storyFormat === "journey" ? <Sparkles size={12} /> : <Lock size={12} />} {storyFormat === "journey" ? "First Moment" : "Full Story Content"}</label>
               <SmartTextarea
                 value={storyContent}
                 onChange={(e) => setStoryContent(e.target.value)}
                 onInsert={setStoryContent}
-                placeholder="Write your full story here…"
-                rows={10}
+                placeholder={storyFormat === "journey" ? "What happened first? Write the opening moment of this journey…" : "Write your full story here…"}
+                rows={storyFormat === "journey" ? 5 : 10}
                 disabled={loading}
                 textareaRef={storyContentRef}
               />
             </div>
 
-            <div className="monetization-section">
+            {storyFormat === "article" && <div className="monetization-section">
               <div className="monetization-header"><DollarSign size={14} /><span>Monetisation</span></div>
 
               <div className="form-group">
@@ -1274,7 +1330,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                   <div className="stat-value">{unlockPrice === 0 ? "Free" : `${unlockPrice} XEV`}</div>
                 </div>
               </div>
-            </div>
+            </div>}
 
             {/* [D3] Distribution — story tab */}
             <DistributionBlock label="story" userId={currentUser?.id} distribution={distribution} />
@@ -1284,7 +1340,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                 disabled={loading || !storyTitle.trim() || !storyPreview.trim() || !storyContent.trim() || !currentUser}>
                 {loading
                   ? <><Loader size={15} className="spinner" /> Publishing…</>
-                  : <><Send size={15} /> Publish Story</>}
+                  : <><Send size={15} /> Publish {storyFormat === "journey" ? "Journey" : "Story"}</>}
               </button>
             </div>
               </div>
@@ -1292,7 +1348,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
               <aside className="creator-live-preview story-live-preview" aria-label="Story preview">
                 <div className="creator-live-preview-heading">
                   <span>LIVE PREVIEW</span>
-                  <span className="creator-preview-type"><BookOpen size={12} /> STORY</span>
+                  <span className="creator-preview-type"><BookOpen size={12} /> {storyFormat === "journey" ? "JOURNEY" : "STORY"}</span>
                 </div>
                 <article className="story-preview-card">
                   <div className="story-preview-art" style={storyCoverPreview ? { backgroundImage: `linear-gradient(155deg, rgba(10,14,7,.18), rgba(10,14,7,.86)), url("${storyCoverPreview}")` } : undefined}>
@@ -1303,7 +1359,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                     <strong style={{ color: titleColor }}>{storyTitle.trim() || "Your story title"}</strong>
                     <p style={{ color: textColor }}>{storyPreview.trim() || "Your free preview will appear here as readers discover your story."}</p>
                     <div className="story-preview-footer">
-                      <span>{unlockPrice > 0 ? `${unlockPrice} XEV to unlock` : "Free to read"}</span>
+                      <span>{storyFormat === "journey" ? (journeyIsLive ? "LIVE JOURNEY" : "JOURNEY") : unlockPrice > 0 ? `${unlockPrice} XEV to unlock` : "Free to read"}</span>
                       <span>{storyContent.trim() ? `${Math.max(1, Math.ceil(storyContent.trim().split(/\s+/).length / 200))} min read` : "A new story"}</span>
                     </div>
                   </div>

@@ -1,9 +1,12 @@
 import React from "react";
-import { Check, CheckCheck } from "lucide-react";
+import { Check, CheckCheck, Clock3 } from "lucide-react";
 
 const MessageStatusIcon = ({ status, size = 14 }) => {
   if (status === "failed") {
     return <span aria-hidden="true">!</span>;
+  }
+  if (status === "sending") {
+    return <Clock3 size={size} aria-hidden="true" focusable="false" />;
   }
 
   const Icon = status === "read" || status === "delivered" ? CheckCheck : Check;

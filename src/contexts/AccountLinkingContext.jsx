@@ -140,7 +140,11 @@ function AccountLinkDialog({ request, onClose, onComplete }) {
       }
       const result = isProfileLink
         ? await socialConnectService.saveProfileLink(request.userId, request.platform, profileUrl)
-        : await socialConnectService.linkPlatform(request.userId, request.platform, { readOnly: request.readOnly, popup });
+        : await socialConnectService.linkPlatform(request.userId, request.platform, {
+          readOnly: request.readOnly,
+          popup,
+          skipEvidenceSync: request.purpose === "evidence",
+        });
       if (result?.alreadyConnected && popup && !popup.closed) popup.close();
       setState("success");
       setMessage(isProfileLink

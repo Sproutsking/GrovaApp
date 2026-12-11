@@ -191,6 +191,14 @@ class CommentModel {
     }
   }
 
+  async recordView(commentId) {
+    const { data, error } = await supabase.rpc("record_comment_view", {
+      p_comment_id: commentId,
+    });
+    if (error) throw handleError(error, "Record comment view failed");
+    return Number(data) || 0;
+  }
+
   // ==================== UPDATE COMMENT ====================
   async updateComment(commentId, userId, newText) {
     try {
@@ -248,6 +256,7 @@ class CommentModel {
       verified:     profile.verified || false,
       text:         comment.text,
       likes:        comment.likes || 0,
+      views:        Number(comment.views) || 0,
       parentId:     comment.parent_id,
       createdAt:    comment.created_at,
       updatedAt:    comment.updated_at,

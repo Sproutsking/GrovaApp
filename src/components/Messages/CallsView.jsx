@@ -659,7 +659,7 @@ const CallsView = ({ onStartCall, currentUser }) => {
 
 /* ─── STYLES ─── */
 const cvStyles = `
-  .cv-root { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #000; padding-bottom: 20px; }
+  .cv-root { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: #000; padding-bottom: 20px; }
   .cv-root::-webkit-scrollbar { width: 3px; }
   .cv-root::-webkit-scrollbar-thumb { background: rgba(132,204,22,0.15); border-radius: 2px; }
 

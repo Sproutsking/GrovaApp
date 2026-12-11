@@ -569,10 +569,10 @@ const CSS = `
 
   @media(max-width:768px) {
     .ns {
-      width:100%; border-left:none; border-radius:22px 22px 0 0;
-      height:90vh; top:auto; bottom:0;
+      width:100%; border-left:none; border-radius:0;
+      height:100vh; height:100dvh; top:0; bottom:0;
       animation:nsSlideUp .28s cubic-bezier(.22,1,.36,1);
-      box-shadow:0 -12px 50px rgba(0,0,0,.7);
+      box-shadow:0 12px 50px rgba(0,0,0,.7);
     }
     @keyframes nsSlideUp { from{transform:translateY(100%)} to{transform:translateY(0)} }
   }
@@ -580,7 +580,7 @@ const CSS = `
   /* ── Header ── */
   .ns__head {
     display:flex; align-items:center; justify-content:space-between;
-    padding:14px 16px 12px;
+    padding:calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
     border-bottom:1px solid var(--surface-border);
     flex-shrink:0;
     background:color-mix(in srgb, var(--surface) 90%, white 10%);
@@ -656,7 +656,7 @@ const CSS = `
 
   /* ── List ── */
   .ns__list {
-    flex:1; overflow-y:auto; padding:4px 6px 16px;
+    flex:1; overflow-y:auto; padding:4px 6px calc(16px + env(safe-area-inset-bottom, 0px));
     overscroll-behavior:contain;
   }
   .ns__list::-webkit-scrollbar { width:3px; }

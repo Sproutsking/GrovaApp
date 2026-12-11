@@ -3,6 +3,7 @@ import { supabase } from "../config/supabase";
 import communityState from "./CommunityStateManager";
 import roleService from "./roleService";
 import messageDeletionService from "../messages/messageDeletionService";
+import pushService from "../notifications/pushService";
 
 const COMMUNITY_MESSAGE_PAGE_SIZE = 50;
 
@@ -180,7 +181,17 @@ class CommunityMessageService {
       communityState.addMessage(channelId, optimisticMessage);
       this.pendingMessages.set(tempId, optimisticMessage);
 
-      return await this.saveToDatabase(channelId, userId, content, tempId, userObject, options.reply_to_id, options.attachments || []);
+      return await this.saveToDatabase(
+        channelId,
+        userId,
+        content,
+        tempId,
+        userObject,
+        options.reply_to_id,
+        options.attachments || [],
+        options.communityId,
+        options.channel,
+      );
     } catch (error) {
       console.error("❌ Error sending message:", error);
       this.pendingMessages.delete(tempId);
@@ -189,7 +200,17 @@ class CommunityMessageService {
     }
   }
 
-  async saveToDatabase(channelId, userId, content, tempId, userObject, replyToId = null, attachments = []) {
+  async saveToDatabase(
+    channelId,
+    userId,
+    content,
+    tempId,
+    userObject,
+    replyToId = null,
+    attachments = [],
+    communityId = null,
+    channel = null,
+  ) {
     try {
       const { data, error } = await supabase.rpc("send_community_message", {
         p_channel_id: channelId,
@@ -213,12 +234,69 @@ class CommunityMessageService {
 
       communityState.replaceMessage(channelId, tempId, realMessage);
       this.pendingMessages.delete(tempId);
+      if (communityId && realMessage.id) {
+        this._triggerCommunityMessagePush({
+          channelId,
+          communityId,
+          messageId: realMessage.id,
+          senderId: userId,
+          content,
+          channelName: channel?.name || "community",
+        }).catch((error) => {
+          console.warn("[CommunityMessage] Push fanout failed:", error?.message || error);
+        });
+      }
 
       return realMessage;
     } catch (error) {
       console.error("❌ Database save error:", error);
       this.pendingMessages.delete(tempId);
       throw error;
+    }
+  }
+
+  async _triggerCommunityMessagePush({
+    channelId,
+    communityId,
+    messageId,
+    senderId,
+    content,
+    channelName,
+  }) {
+    const { data: members, error } = await supabase
+      .from("community_members")
+      .select("user_id")
+      .eq("community_id", communityId);
+    if (error) throw error;
+
+    const recipientIds = [...new Set((members || [])
+      .map((member) => member.user_id)
+      .filter((recipientId) => recipientId && recipientId !== senderId))];
+    const notificationId = `community_message_${messageId}`;
+    const concurrency = 10;
+
+    for (let index = 0; index < recipientIds.length; index += concurrency) {
+      const batch = recipientIds.slice(index, index + concurrency);
+      const results = await Promise.allSettled(batch.map((recipientUserId) =>
+        pushService.sendPushToUser({
+          recipientUserId,
+          actorUserId: senderId,
+          type: "community_message",
+          entityId: messageId,
+          message: content.slice(0, 500),
+          metadata: {
+            community_id: communityId,
+            channel_id: channelId,
+            channel_name: channelName,
+            notification_id: notificationId,
+            url: `/community/${encodeURIComponent(communityId)}?channel=${encodeURIComponent(channelId)}`,
+          },
+        })
+      ));
+      const failedCount = results.filter((result) => result.status === "rejected").length;
+      if (failedCount) {
+        console.warn(`[CommunityMessage] Push failed for ${failedCount} recipient(s) in this batch.`);
+      }
     }
   }
 

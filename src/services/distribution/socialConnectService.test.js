@@ -279,6 +279,26 @@ describe('linkPlatform', () => {
       undefined,
     );
   });
+
+  it("can defer evidence sync for callers that perform their own refresh", async () => {
+    supabase.auth.getUser.mockResolvedValue({
+      data: { user: { id: "user-1", identities: [] } },
+      error: null,
+    });
+    jest.spyOn(socialConnectService, "getConnections").mockResolvedValue({});
+    const popup = jest.spyOn(socialConnectService, "_openOAuthPopup")
+      .mockResolvedValue({ platform: "x", platformUserId: "x-user" });
+
+    await socialConnectService.linkPlatform("user-1", "x", { skipEvidenceSync: true });
+
+    expect(popup).toHaveBeenCalledWith(
+      "user-1",
+      "x",
+      expect.objectContaining({ provider: "x" }),
+      undefined,
+      { skipEvidenceSync: true },
+    );
+  });
 });
 
 describe('getConnections', () => {

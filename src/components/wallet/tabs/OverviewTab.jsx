@@ -1,12 +1,8 @@
 // src/components/wallet/tabs/OverviewTab.jsx
 // ════════════════════════════════════════════════════════════════
 //  LAYOUT FIX:
-//    Action buttons redesigned into 2 clean rows:
-//      Row 1 (primary):   Send · Receive · Deposit · Withdraw
-//      Row 2 (secondary): [PayWave] · Settings
-//    The "More" expand panel is removed — all actions are always
-//    visible. On narrow screens both rows wrap gracefully because
-//    each button is flex-based with a minimum width, not a rigid grid.
+//    Wallet actions use content-width, single-line buttons that wrap
+//    together when the available width requires it.
 //
 //  FIX (carried from v-fix): EP AssetCard always shows the same
 //  integer as BalanceCard.
@@ -269,8 +265,8 @@ function TxDirectionChip({ isIn, isPending }) {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// CSS — REDESIGNED ACTION BUTTONS
-// Two clean rows, no "More" panel needed, flex-wrap safe.
+// CSS — CONTENT-WIDTH ACTION BUTTONS
+// One wrapping row keeps every action compact and readable.
 // ─────────────────────────────────────────────────────────────────
 const CSS = `
   .ov-section-head{display:flex;align-items:center;gap:10px;margin:22px 0 12px;justify-content:center;}
@@ -279,58 +275,73 @@ const CSS = `
   .ov-overview{width:100%;min-height:100%;padding:12px 20px 32px;box-sizing:border-box;}
   @media(max-width:767px){.ov-overview{padding:10px 14px 28px;}}
 
-  /* ── Action rows ─────────────────────────────────────────────── */
-  /* Row 1: 4 primary actions always in one line */
-  .ov-actions-primary {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+  .ov-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     margin: 8px 0 0;
   }
 
-  /* Row 2: secondary actions — up to 4, flex so PayWave slot appears/disappears cleanly */
-  .ov-actions-secondary {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin: 7px 0 0;
-  }
-
-  .ov-actions-secondary.two-cols {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  /* On very small screens (< 360px) allow wrapping in primary row too */
-  @media (max-width: 359px) {
-    .ov-actions-primary,
-    .ov-actions-secondary {
-      grid-template-columns: repeat(2, 1fr);
+  @media(max-width:767px) {
+    .ov-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .ov-actions .ov-act-btn {
+      width: 100%;
+      min-width: 0;
+      gap: 5px;
+      padding: 5px 6px;
+      font-size: 11px;
+    }
+    .ov-actions .ov-act-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+    }
+    .ov-actions .ov-act-icon svg { width: 15px; height: 15px; }
+    .ov-actions .ov-act-label { font-size: 11px; }
+    .ov-act-btn[data-action="assets"] { grid-area: 1 / 1; }
+    .ov-act-btn[data-action="send"] { grid-area: 1 / 2; }
+    .ov-act-btn[data-action="receive"] { grid-area: 1 / 3; }
+    .ov-act-btn[data-action="deposit"] { grid-area: 2 / 1; }
+    .ov-act-btn[data-action="withdraw"] { grid-area: 2 / 2; }
+    .ov-act-btn[data-action="settings"] { grid-area: 2 / 3; }
+    .ov-act-btn[data-action="paywave"] {
+      grid-column: 1 / -1;
+      grid-row: 3;
     }
   }
 
   /* ── Button base ─────────────────────────────────────────────── */
   .ov-act-btn {
-    display: flex;
-    flex-direction: column;
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: row;
     align-items: center;
-    gap: 5px;
-    padding: 9px 5px 8px;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 6px 14px;
     border-radius: 12px;
-    border: 1px solid rgba(255,255,255,0.17);
-    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.07);
     cursor: pointer;
     transition: all .18s;
-    color: rgba(255,255,255,0.78);
-    font-size: 12px;
-    font-weight: 600;
+    color: rgba(255,255,255,0.94);
+    font-size: 13px;
+    font-weight: 700;
     font-family: inherit;
     letter-spacing: 0.01em;
     white-space: nowrap;
-    min-width: 0;
+    box-sizing: border-box;
   }
   .ov-act-btn:hover {
-    background: rgba(255,255,255,0.09);
-    border-color: rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.46);
     color: #fff;
     transform: translateY(-1px);
   }
@@ -341,47 +352,47 @@ const CSS = `
 
   /* Primary: Send */
   .ov-act-btn.primary {
-    background: rgba(163,230,53,0.08);
-    border-color: rgba(163,230,53,0.4);
-    color: #bef264;
+    background: rgba(163,230,53,0.11);
+    border-color: rgba(163,230,53,0.5);
+    color: #d9ff9d;
   }
   .ov-act-btn.primary:hover {
-    background: rgba(163,230,53,0.13);
-    border-color: rgba(163,230,53,0.58);
+    background: rgba(163,230,53,0.18);
+    border-color: rgba(163,230,53,0.72);
   }
 
   /* Withdraw: red-orange */
   .ov-act-btn.withdraw {
-    background: rgba(248,113,113,0.06);
-    border-color: rgba(248,113,113,0.34);
-    color: #ff8e8e;
+    background: rgba(248,113,113,0.09);
+    border-color: rgba(248,113,113,0.46);
+    color: #ffaaaa;
   }
   .ov-act-btn.withdraw:hover {
-    background: rgba(248,113,113,0.12);
-    border-color: rgba(248,113,113,0.52);
+    background: rgba(248,113,113,0.16);
+    border-color: rgba(248,113,113,0.68);
   }
 
   /* PayWave: cyan */
   .ov-act-btn.paywave {
-    background: rgba(34,211,238,0.05);
-    border-color: rgba(34,211,238,0.32);
-    color: #67e8f9;
+    background: rgba(34,211,238,0.08);
+    border-color: rgba(34,211,238,0.46);
+    color: #a5f3fc;
   }
   .ov-act-btn.paywave:hover {
-    background: rgba(34,211,238,0.10);
-    border-color: rgba(34,211,238,0.5);
+    background: rgba(34,211,238,0.15);
+    border-color: rgba(34,211,238,0.68);
   }
 
   /* Icon circle */
   .ov-act-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-    display: flex;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255,255,255,0.09);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.11);
+    border: 1px solid rgba(255,255,255,0.14);
     flex-shrink: 0;
   }
   .ov-act-btn.primary .ov-act-icon  { background: rgba(163,230,53,0.16); border-color: rgba(163,230,53,0.22); }
@@ -390,14 +401,12 @@ const CSS = `
 
   /* Button label */
   .ov-act-label {
-    font-size: calc((10.5px) + 1px);
-    font-weight: 700;
-    text-align: center;
-    line-height: 1.2;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 750;
+    text-align: left;
+    line-height: 1.25;
     white-space: nowrap;
-    width: 100%;
+    flex-shrink: 0;
   }
 
   /* ── EP balance card ────────────────────────────────────────── */
@@ -537,6 +546,7 @@ function ActionBtn({ icon: Icon, label, tab, variant = "default", onClick }) {
     <button
       type="button"
       className={`ov-act-btn ${variant}`}
+      data-action={tab}
       onClick={() => onClick(tab)}
       aria-label={label}
     >
@@ -577,6 +587,7 @@ export default function OverviewTab({
 
   // ── Primary action definitions ─────────────────────────────────
   const primaryActions = [
+    { icon: WalletCards, label: "Assets", tab: "assets", variant: "default" },
     { icon: ArrowUpRight,  label: "Send",     tab: "send",     variant: "primary"  },
     { icon: ArrowDownLeft, label: "Receive",  tab: "receive",  variant: "default"  },
     { icon: Download,      label: "Deposit",  tab: "deposit",  variant: "default"  },
@@ -585,12 +596,11 @@ export default function OverviewTab({
 
   // ── Secondary action definitions ───────────────────────────────
   const secondaryActions = [
-    { icon: WalletCards, label: "Assets", tab: "assets", variant: "default" },
     ...(showPayWave ? [{ icon: Wifi, label: "PayWave", tab: "paywave", variant: "paywave" }] : []),
     { icon: Settings, label: "Settings", tab: "settings", variant: "default" },
   ];
 
-  const secondaryCols = secondaryActions.length === 2 ? "two-cols" : "";
+  const actions = [...primaryActions, ...secondaryActions];
 
   return (
     <div className="view-enter ov-overview">
@@ -604,23 +614,9 @@ export default function OverviewTab({
         username={username}
       />
 
-      {/* ── Primary actions: Send / Deposit / Receive / Withdraw ── */}
-      <div className="ov-actions-primary">
-        {primaryActions.map(({ icon, label, tab, variant }) => (
-          <ActionBtn
-            key={tab}
-            icon={icon}
-            label={label}
-            tab={tab}
-            variant={variant}
-            onClick={setActiveTab}
-          />
-        ))}
-      </div>
-
-      {/* ── Secondary actions ── */}
-      <div className={`ov-actions-secondary ${secondaryCols}`}>
-        {secondaryActions.map(({ icon, label, tab, variant }) => (
+      {/* ── Wallet actions ── */}
+      <div className="ov-actions">
+        {actions.map(({ icon, label, tab, variant }) => (
           <ActionBtn
             key={tab}
             icon={icon}

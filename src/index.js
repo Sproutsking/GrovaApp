@@ -761,9 +761,11 @@ const isLocalhost = Boolean(
   ),
 );
 
-// Never let the production offline cache mask HMR/source changes during development,
-// including Codespaces forwarded hosts that are not technically localhost.
-if (process.env.NODE_ENV === "development" || (isLocalhost && !process.env.REACT_APP_SW_LOCALHOST)) {
+// Development gets a push-only worker that never intercepts app requests, so it
+// can support push without masking HMR/source changes on Codespaces or localhost.
+if (process.env.NODE_ENV === "development") {
+  serviceWorkerRegistration.register({ pushOnly: true });
+} else if (isLocalhost && !process.env.REACT_APP_SW_LOCALHOST) {
   serviceWorkerRegistration.unregister();
 } else {
   serviceWorkerRegistration.register({

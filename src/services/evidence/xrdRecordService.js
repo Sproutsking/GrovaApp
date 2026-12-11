@@ -1,5 +1,6 @@
 import xrcService, { STREAM_TYPES } from "../xrc";
 import { supabase } from "../config/supabase";
+import { XRD_EDUCATION_LEVEL_IDS } from "./xrdEducationLevels";
 
 const SNAPSHOT_FIELDS = ["title", "summary", "url", "external_id", "evidence_type"];
 
@@ -75,22 +76,170 @@ export function createXrdRecordService(supabase, recordService = xrcService) {
     }));
   };
 
-  const createClaim = async ({ profileId, actorId, recordType, title, claimText, structuredClaim = {}, visibility = "private" }) => {
+  const createClaim = async ({ profileId, actorId, recordType, educationLevel, title, claimText, structuredClaim = {}, visibility = "private" }) => {
+    if (recordType === "education") {
+      if (!XRD_EDUCATION_LEVEL_IDS.has(educationLevel)) {
+        throw new Error("Choose Primary, Secondary, or Tertiary for this Education record.");
+      }
+      if (!profileId || !actorId) throw new Error("A profile and actor are required to create an Education record.");
+      if (educationLevel === "primary" || educationLevel === "secondary") {
+        const { data: existing, error: existingError } = await supabase.from("xrd_records")
+          .select("id")
+          .eq("profile_id", profileId)
+          .eq("record_type", "education")
+          .eq("education_level", educationLevel)
+          .eq("lifecycle_status", "published")
+          .limit(1);
+        if (existingError) throw existingError;
+        if (existing?.length) {
+          throw new Error(`A ${educationLevel} education record already exists. Update that stage entry instead of creating another.`);
+        }
+      }
+    } else if (educationLevel) {
+      throw new Error("An education level can only be set on an Education record.");
+    }
+
+    const savedStructuredClaim = recordType === "education"
+      ? { ...structuredClaim, educationLevel }
+      : structuredClaim;
     const { data, error } = await supabase.from("xrd_records").insert({
       profile_id: profileId,
       created_by: actorId,
       record_type: recordType,
+      education_level: recordType === "education" ? educationLevel : null,
       title: title.trim(),
       claim_text: claimText.trim(),
-      structured_claim: structuredClaim,
+      structured_claim: savedStructuredClaim,
       lifecycle_status: "published",
       visibility,
     }).select().single();
-    if (error) throw error;
+    if (error) {
+      if (error.code === "23505" && (educationLevel === "primary" || educationLevel === "secondary")) {
+        throw new Error(`A ${educationLevel} education record already exists. Update that entry instead of creating another.`);
+      }
+      throw error;
+    }
     const audit = await appendAuditEvent({
       profileId, actorId, eventType: "xrd_claim_created", entityType: "xrd_record", entityId: data.id,
-      details: { record_type: recordType, visibility }, streamType: STREAM_TYPES.XCRC,
+      details: {
+        record_type: recordType,
+        ...(recordType === "education" ? { education_level: educationLevel } : {}),
+        visibility,
+      },
+      streamType: STREAM_TYPES.XDRC,
     });
+    return { ...data, audit };
+  };
+
+  const setClaimEducationLevel = async ({ profileId, actorId, recordId, educationLevel }) => {
+    if (!profileId || !actorId || !recordId) throw new Error("A profile, actor, and record are required to categorize Education.");
+    if (!XRD_EDUCATION_LEVEL_IDS.has(educationLevel)) {
+      throw new Error("Choose Primary, Secondary, or Tertiary for this Education record.");
+    }
+
+    const { data: previous, error: previousError } = await supabase.from("xrd_records")
+      .select("id,record_type,education_level,structured_claim")
+      .eq("id", recordId)
+      .eq("profile_id", profileId)
+      .single();
+    if (previousError) throw previousError;
+    if (!previous || previous.record_type !== "education") {
+      throw new Error("The Education record was not found.");
+    }
+
+    const savedStructuredClaim = {
+      ...(previous.structured_claim || {}),
+      educationLevel,
+    };
+    const { data, error } = await supabase.from("xrd_records")
+      .update({
+        education_level: educationLevel,
+        structured_claim: savedStructuredClaim,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", recordId)
+      .eq("profile_id", profileId)
+      .select()
+      .single();
+    if (error) {
+      if (error.code === "23505") {
+        throw new Error(`A ${educationLevel} education record already exists. Keep only one record for that stage.`);
+      }
+      throw error;
+    }
+    if (!data) throw new Error("The Education record could not be categorized.");
+
+    let audit;
+    try {
+      audit = await appendAuditEvent({
+        profileId,
+        actorId,
+        eventType: "xrd_education_level_set",
+        entityType: "xrd_record",
+        entityId: recordId,
+        details: { previous_education_level: previous.education_level || null, education_level: educationLevel },
+        streamType: STREAM_TYPES.XDRC,
+      });
+    } catch (error) {
+      throw new Error(`The education level was saved, but its audit event could not be recorded: ${error.message}`);
+    }
+    return { ...data, audit };
+  };
+
+  const updateClaimVisibility = async ({ profileId, actorId, recordId, visibility }) => {
+    if (!profileId || !actorId || !recordId) throw new Error("A profile, actor, and record are required to update visibility.");
+    if (!["private", "public"].includes(visibility)) throw new Error("Choose a valid record visibility.");
+    const { data: previous, error: previousError } = await supabase.from("xrd_records")
+      .select("visibility").eq("id", recordId).eq("profile_id", profileId).single();
+    if (previousError) throw previousError;
+    if (!previous?.visibility) throw new Error("The XRD record was not found.");
+
+    const { data, error } = await supabase.from("xrd_records")
+      .update({ visibility, updated_at: new Date().toISOString() })
+      .eq("id", recordId).eq("profile_id", profileId).select().single();
+    if (error) throw error;
+    if (!data) throw new Error("The XRD record visibility could not be updated.");
+
+    let audit;
+    try {
+      audit = await appendAuditEvent({
+        profileId, actorId, eventType: "xrd_claim_visibility_changed", entityType: "xrd_record", entityId: recordId,
+        details: { previous_visibility: previous.visibility, visibility }, streamType: STREAM_TYPES.XDRC,
+      });
+    } catch (error) {
+      throw new Error(`Record visibility was updated, but its audit event could not be saved: ${error.message}`);
+    }
+    return { ...data, audit };
+  };
+
+  const updateIdentityBindingVisibility = async ({ profileId, actorId, bindingId, visibility }) => {
+    if (!profileId || !actorId || !bindingId) throw new Error("A profile, actor, and identity binding are required to update visibility.");
+    if (!["private", "public"].includes(visibility)) throw new Error("Choose a valid identity visibility.");
+    const { data: previous, error: previousError } = await supabase.from("xrd_identity_bindings")
+      .select("visibility").eq("id", bindingId).eq("profile_id", profileId).single();
+    if (previousError) throw previousError;
+    if (!previous) throw new Error("The XRD identity binding was not found.");
+
+    const { data, error } = await supabase.from("xrd_identity_bindings")
+      .update({ visibility, updated_at: new Date().toISOString() })
+      .eq("id", bindingId).eq("profile_id", profileId).select().single();
+    if (error) throw error;
+    if (!data) throw new Error("The XRD identity visibility could not be updated.");
+
+    let audit;
+    try {
+      audit = await appendAuditEvent({
+        profileId,
+        actorId,
+        eventType: "xrd_identity_visibility_changed",
+        entityType: "xrd_identity_binding",
+        entityId: bindingId,
+        details: { previous_visibility: previous.visibility, visibility },
+        streamType: STREAM_TYPES.XDRC,
+      });
+    } catch (error) {
+      throw new Error(`Identity visibility was updated, but its audit event could not be saved: ${error.message}`);
+    }
     return { ...data, audit };
   };
 
@@ -104,7 +253,7 @@ export function createXrdRecordService(supabase, recordService = xrcService) {
     if (error) throw error;
     const audit = await appendAuditEvent({
       profileId, actorId, eventType: `xrd_evidence_${relation}`, entityType: "xrd_record", entityId: recordId,
-      details: { evidence_item_id: evidenceId, relation }, streamType: STREAM_TYPES.XCRC,
+      details: { evidence_item_id: evidenceId, relation }, streamType: STREAM_TYPES.XDRC,
     });
     return { ...data, audit };
   };
@@ -189,7 +338,7 @@ export function createXrdRecordService(supabase, recordService = xrcService) {
     return { ...data, audit };
   };
 
-  return { listClaims, listIdentityBindings, createClaim, linkEvidence, createIdentityBinding, revokeIdentityBindings, saveSourceCheck, appendAuditEvent };
+  return { listClaims, listIdentityBindings, createClaim, setClaimEducationLevel, updateClaimVisibility, updateIdentityBindingVisibility, linkEvidence, createIdentityBinding, revokeIdentityBindings, saveSourceCheck, appendAuditEvent };
 }
 
 const xrdRecordService = createXrdRecordService(supabase, xrcService);

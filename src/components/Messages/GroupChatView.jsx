@@ -14,6 +14,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from "react";
 import { ChevronDown } from "lucide-react";
 import groupDMService from "../../services/messages/groupDMService";
+import { getMessageAttachmentType } from "../../services/messages/attachmentPolicy";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import backgroundService from "../../services/messages/BackgroundService";
 import LinkifiedText from "../Shared/LinkifiedText";
@@ -526,6 +527,12 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
   const containerRef = useRef(null);
   const typTimer     = useRef(null);
   const isAtBottom   = useRef(true);
+  const previewUrlsRef = useRef(new Set());
+
+  useEffect(() => () => {
+    previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrlsRef.current.clear();
+  }, []);
 
   // Stable uid — normalise every possible currentUser field
   const uid     = String(currentUser?.id||currentUser?.uid||currentUser?.userId||"");
@@ -562,6 +569,20 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         }, {})
       : {},
   }));
+  const selectedMessages = communityMessages.filter((message) =>
+    selectedMessageIds.includes(String(message.id)),
+  );
+  const toggleMessageSelection = useCallback((message) => {
+    const messageId = String(message.id);
+    setSelectedMessageIds((current) => current.includes(messageId)
+      ? current.filter((id) => id !== messageId)
+      : [...current, messageId]);
+  }, []);
+
+  useEffect(() => {
+    setSelectionMode(false);
+    setSelectedMessageIds([]);
+  }, [group?.id]);
 
   const bgStyle     = backgroundService.getBgStyle?.(selectedBg) ?? {};
   const bgs         = backgroundService.getBackgrounds?.() ?? [];
@@ -652,12 +673,22 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
     if ((!text && !files.length)||sending||!group?.id) return;
     const replyRef=replyTo;
     setInput(""); setReplyTo(null); setSending(true);
+    const previewUrls=[];
+    const attachments=files.map((item)=>{
+      const file=item?.file||item;
+      const url=typeof URL.createObjectURL==="function"?URL.createObjectURL(file):null;
+      if(url){previewUrls.push(url);previewUrlsRef.current.add(url);}
+      return {url,name:file.name,type:getMessageAttachmentType(file),mimeType:file.type||null,bytes:file.size,_local:true};
+    });
     // Create optimistic with BOTH user_id and sender_id set to uid
     const tempId=`tmp_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
     const optimistic={
       id:tempId,_tempId:tempId,_optimistic:true,
       user_id:uid,sender_id:uid,          // ← both fields → isSentByMe will match
       content:text,
+      attachments,
+      media_url:attachments[0]?.url||null,
+      media_type:attachments[0]?.type||null,
       created_at:new Date().toISOString(),
       reply_to_id:replyRef?.id||null,
       user:{id:uid,full_name:currentUser?.fullName||currentUser?.full_name||"You"},
@@ -674,6 +705,12 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
           const without=prev.filter(m=>m._tempId!==tempId);
           return without.some(m=>m.id===msg.id)?without:[...without,{...msg,user:norm}];
         });
+        setTimeout(()=>{
+          previewUrls.forEach((url)=>{
+            URL.revokeObjectURL(url);
+            previewUrlsRef.current.delete(url);
+          });
+        },1000);
       }
     } catch(e){
       setMessages(prev=>prev.map(m=>m._tempId===tempId?{...m,_failed:true}:m));
@@ -805,6 +842,9 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
                 const touch = event.touches?.[0];
                 setMessageContextMenu({ x: touch?.clientX || 24, y: touch?.clientY || 120, message });
               }}
+              selectionMode={selectionMode}
+              selectedMessageIds={selectedMessageIds}
+              onToggleMessageSelection={toggleMessageSelection}
               onProfileClick={(user) => user && setProfileTarget(user)}
               onReply={setReplyTo}
               onReplyNavigate={(_, messageId) => {
@@ -841,8 +881,21 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         )}
       </div>
 
+      <MessageDeletionControls
+        kind="group"
+        conversationId={group?.id}
+        userId={uid}
+        selectionMode={selectionMode}
+        selectedMessages={selectedMessages}
+        onCancelSelection={() => { setSelectionMode(false); setSelectedMessageIds([]); }}
+        onMessagesRemoved={(removedIds) => {
+          const removed = new Set(removedIds.map(String));
+          setMessages((items) => items.filter((message) => !removed.has(String(message.id))));
+        }}
+      />
+
       {/* ── REPLY BAR ── */}
-      {replyTo&&(
+      {!selectionMode && replyTo&&(
         <div className="gcv-rbar">
           <div className="gcv-rbar-acc"/>
           <div className="gcv-rbar-body">
@@ -854,7 +907,7 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
       )}
 
       {/* ── INPUT ── */}
-      <CommunityMessageInput
+      {!selectionMode && <CommunityMessageInput
         value={input}
         onChange={(value) => { setInput(value); handleTyping(); }}
         onSend={(_, files) => send(input.trim(), files || [])}
@@ -863,7 +916,7 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         members={members}
-      />
+      />}
 
       {/* ── SETTINGS MODAL ── */}
       {showSettings&&(
@@ -893,14 +946,9 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         onCopy={()=>navigator.clipboard?.writeText(messageContextMenu.message.content)}
         onReply={()=>setReplyTo(messageContextMenu.message)}
         onReaction={(emoji)=>handleReact(messageContextMenu.message.id, emoji)}
-        onDelete={async()=>{
-          try {
-            await groupDMService.deleteMessage(group.id, messageContextMenu.message.id);
-            setMessages((previous)=>previous.filter((message)=>message.id!==messageContextMenu.message.id));
-          } catch (error) {
-            console.error("Error deleting group message:", error);
-            alert(error.message || "Failed to delete group message");
-          }
+        onBeginDeleteSelection={() => {
+          setSelectionMode(true);
+          setSelectedMessageIds([String(messageContextMenu.message.id)]);
         }}
         onReport={()=>setMessageContextMenu(null)}
       />}

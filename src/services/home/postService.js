@@ -376,28 +376,6 @@ class PostService {
     }
   }
 
-  // ── incrementViews ───────────────────────────────────────────────────────
-  incrementViews(postId) {
-    supabase.rpc("increment_post_views", { p_post_id: postId }).catch(() => {
-      supabase
-        .from("posts")
-        .select("views")
-        .eq("id", postId)
-        .single()
-        .then(({ data: p }) => {
-          if (p) {
-            supabase
-              .from("posts")
-              .update({ views: (p.views || 0) + 1 })
-              .eq("id", postId)
-              .then(() => {})
-              .catch(() => {});
-          }
-        })
-        .catch(() => {});
-    });
-  }
-
   // ── getTopInteractions ───────────────────────────────────────────────────
   async getTopInteractions(userId, limit = 3) {
     try {

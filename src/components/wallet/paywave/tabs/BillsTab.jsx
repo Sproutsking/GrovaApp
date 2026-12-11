@@ -76,7 +76,6 @@ function NetworkDropdown({ value, onChange }) {
           position: "absolute", top: "calc(100% + 5px)", left: 0, right: 0,
           background: "#0e1209", border: "1px solid rgba(163,230,53,0.16)",
           borderRadius: 11, zIndex: 50, overflow: "hidden",
-          boxShadow: "0 10px 28px rgba(0,0,0,0.5)",
         }}>
           {NETWORKS.map(n => (
             <button key={n.id} onClick={() => { onChange(n.id); setOpen(false); }} style={{
@@ -962,7 +961,6 @@ function BillsView({ onBack }) {
             background: "#0b0e0c", borderRadius: "18px 18px 0 0",
             border: "1px solid rgba(255,255,255,0.07)", borderBottom: "none",
             maxHeight: "90vh", overflowY: "auto",
-            boxShadow: "0 -16px 50px rgba(0,0,0,0.6)",
           }}>
             <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 0" }}>
               <div style={{ width: 32, height: 3, borderRadius: 2, background: "rgba(255,255,255,0.1)" }} />

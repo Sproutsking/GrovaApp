@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Flag, MoreHorizontal, ShieldCheck } from "lucide-react";
 import adCampaignService from "../../services/ads/adCampaignService";
+import AdRecordDashboard from "./AdRecordDashboard";
 
 export default function SponsoredAdCard({ ad, onHidden }) {
   const cardRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [hasParticipation, setHasParticipation] = useState(false);
+  const [showRecord, setShowRecord] = useState(false);
 
   useEffect(() => {
     const node = cardRef.current;
@@ -24,6 +27,7 @@ export default function SponsoredAdCard({ ad, onHidden }) {
         try {
           await adCampaignService.recordEvent(ad.campaign_id, ad.creator_id, "impression");
           recorded = true;
+          setHasParticipation(true);
         } catch (error) {
           console.error("[Ads] Could not record viewable impression:", error);
         }
@@ -45,9 +49,11 @@ export default function SponsoredAdCard({ ad, onHidden }) {
 
   const handleClick = useCallback(() => {
     window.open(ad.destination_url, "_blank", "noopener,noreferrer");
-    adCampaignService.recordEvent(ad.campaign_id, ad.creator_id, "click").catch((error) => {
-      console.error("[Ads] Could not record campaign click:", error);
-    });
+    adCampaignService.recordEvent(ad.campaign_id, ad.creator_id, "click")
+      .then(() => setHasParticipation(true))
+      .catch((error) => {
+        console.error("[Ads] Could not record campaign click:", error);
+      });
   }, [ad.campaign_id, ad.creator_id, ad.destination_url]);
 
   const control = async (action) => {
@@ -65,6 +71,7 @@ export default function SponsoredAdCard({ ad, onHidden }) {
   };
 
   return (
+    <>
     <article ref={cardRef} className="sac-card" aria-label="Sponsored campaign">
       <header className="sac-header">
         <div className="sac-sponsor"><span className="sac-label">Sponsored</span><strong>{ad.creator_name || "Creator"}</strong><small>Paid for by {ad.advertiser_name || "Xeevia advertiser"}</small></div>
@@ -80,6 +87,7 @@ export default function SponsoredAdCard({ ad, onHidden }) {
       <div className="sac-body">
         <div className="sac-caption"><strong>{ad.campaign_name}</strong><span>{ad.objective?.replaceAll("_", " ")}</span></div>
         <button type="button" className="sac-cta" onClick={handleClick}>Learn more <ExternalLink size={14} /></button>
+        {hasParticipation && <button type="button" className="sac-record-button" onClick={() => setShowRecord(true)}><ShieldCheck size={14} /> Open ad record</button>}
         {message && <small className="sac-message" role="status">{message}</small>}
       </div>
       <style>{`
@@ -94,8 +102,11 @@ export default function SponsoredAdCard({ ad, onHidden }) {
         .sac-video-wrap video{max-height:580px}
         .sac-caption strong{letter-spacing:-.02em}
         .sac-cta{transition:transform .18s ease,box-shadow .18s ease,background .18s ease}.sac-cta:hover{transform:translateY(-1px);background:#caf692;box-shadow:0 8px 20px rgba(185,239,118,.16)}
+        .sac-record-button{width:100%;min-height:34px;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(185,239,118,.2);border-radius:9px;background:rgba(185,239,118,.06);color:#c4e99f;font-size:10px;font-weight:700;cursor:pointer}.sac-record-button:hover{background:rgba(185,239,118,.13)}
         @media(prefers-reduced-motion:reduce){.sac-menu-button,.sac-cta{transition:none}}
       `}</style>
     </article>
+    {showRecord && <AdRecordDashboard campaignId={ad.campaign_id} onClose={() => setShowRecord(false)} />}
+    </>
   );
 }

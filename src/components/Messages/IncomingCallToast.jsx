@@ -62,14 +62,13 @@ const RING_DURATION = 45; // seconds
 const IncomingCallToast = ({ onAccept, onDecline }) => {
   const [calls,    setCalls]    = useState([]);
   const [dmIsOpen, setDmIsOpen] = useState(false);
-  const dmOpenRef        = useRef(false);
   const audioCtxRef      = useRef(null);
   const countdownTimers  = useRef({});
 
   // ── DM panel coordination ─────────────────────────────────────────────────
   useEffect(() => {
-    const onOpen  = () => { setDmIsOpen(true);  dmOpenRef.current = true;  setCalls([]); };
-    const onClose = () => { setDmIsOpen(false); dmOpenRef.current = false; };
+    const onOpen  = () => setDmIsOpen(true);
+    const onClose = () => setDmIsOpen(false);
     window.addEventListener("nova:dm_open",  onOpen);
     window.addEventListener("nova:dm_close", onClose);
     return () => {
@@ -87,10 +86,16 @@ const IncomingCallToast = ({ onAccept, onDecline }) => {
     setCalls(prev => prev.filter(c => getCallId(c) !== callId));
   }, []);
 
+  useEffect(() => {
+    const onResolved = (event) => removeCall(event.detail?.callId);
+    window.addEventListener("nova:call_resolved", onResolved);
+    return () => window.removeEventListener("nova:call_resolved", onResolved);
+  }, [removeCall]);
+
   const addCall = useCallback((callInfo) => {
-    if (dmOpenRef.current) return;
     const id = getCallId(callInfo);
     if (!id) return;
+    if (countdownTimers.current[id]) return;
     setCalls(prev => (prev.some(c => getCallId(c) === id) ? prev : [callInfo]));
     // Auto-dismiss countdown
     let secs = RING_DURATION;

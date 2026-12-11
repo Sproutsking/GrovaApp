@@ -14,6 +14,9 @@ const ChannelContextMenu = ({
   onDelete,
   onTogglePrivacy,
   onToggleMute,
+  onToggleMuteForMe,
+  mutedForMe = false,
+  notificationPreferencesLoading = false,
   onWipeChannel,
   onPermissions,  // NEW
   suspended = false,
@@ -74,6 +77,18 @@ const ChannelContextMenu = ({
           </div>
         ) : (
           <>
+            <div className="ctx-section">
+              <button
+                className="ctx-item"
+                disabled={notificationPreferencesLoading}
+                onClick={() => handleAction(() => onToggleMuteForMe?.())}
+              >
+                {mutedForMe
+                  ? <><Bell size={15} /><span>Unmute for me</span></>
+                  : <><BellOff size={15} /><span>Mute for me</span></>}
+              </button>
+            </div>
+
             {/* Manage section */}
             {hasManagePermission && (
               <div className="ctx-section">
@@ -87,7 +102,7 @@ const ChannelContextMenu = ({
                   }
                 </button>
                 <button className="ctx-item" onClick={() => handleAction(() => onToggleMute?.())}>
-                  {channel.notifications_muted ? <><Bell size={15} /><span>Unmute notifications</span></> : <><BellOff size={15} /><span>Mute notifications</span></>}
+                  {channel.notifications_muted ? <><Bell size={15} /><span>Unmute for everyone</span></> : <><BellOff size={15} /><span>Mute for everyone</span></>}
                 </button>
               </div>
             )}

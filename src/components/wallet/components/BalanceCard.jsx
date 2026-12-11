@@ -105,17 +105,6 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
         }
         .fiat-btn:hover { background: rgba(132,204,22,0.09); }
         .fiat-btn:active { background: rgba(132,204,22,0.16); }
-        .wallet-balance-context {
-          width: 100%;
-          box-sizing: border-box;
-          margin: 8px 0 0;
-          background: linear-gradient(110deg, rgba(13,20,14,.98), rgba(13,16,14,.98) 55%, rgba(19,18,9,.98));
-          border-color: rgba(163,230,53,.2);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
-        }
-        @media (max-width: 480px) {
-          .wallet-balance-context { grid-template-columns: 1fr 1px 1fr 1px 1fr; }
-        }
       `}</style>
 
       {/* ────── CARD ────── */}
@@ -251,34 +240,6 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
         </div>
       </div>
 
-      {/* ── EP context strip ── */}
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "1fr 1px 1fr 1px 1fr",
-        background: "linear-gradient(110deg, rgba(13,20,14,.98), rgba(13,16,14,.98) 55%, rgba(19,18,9,.98))",
-        border: "1px solid rgba(163,230,53,.2)",
-        borderRadius: 10,
-        padding: "10px 0",
-        overflow: "hidden",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,.035)",
-        animation: "cardIn 0.4s 0.09s cubic-bezier(0.34,1.56,0.64,1) both",
-      }} className="wallet-balance-context">
-        <StatCol label="EP Balance" value={loading || hideBalance ? "—" : epDisplay} color="#bef264" sub="Earned points" />
-        <div style={{ background:"rgba(255,255,255,0.05)", margin:"2px 0" }} />
-        <StatCol label="Transfer" value="Internal" color="#bef264" sub="@username" />
-        <div style={{ background:"rgba(255,255,255,0.05)", margin:"2px 0" }} />
-        <StatCol label="Unit" value="EP" color="#fff" sub="Xeevia" />
-      </div>
     </>
-  );
-}
-
-function StatCol({ label, value, color, sub }) {
-  return (
-    <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:2, padding:"0 4px" }}>
-      <span style={{ fontFamily:"JetBrains Mono,monospace", fontSize:9, fontWeight:700, letterSpacing:"0.12em", textTransform:"uppercase", color:"rgba(255,255,255,0.64)" }}>{label}</span>
-      <span style={{ fontFamily:"Bebas Neue,sans-serif",   fontSize:20, lineHeight:1.05, letterSpacing:"0.04em", color }}>{value}</span>
-      <span style={{ fontFamily:"JetBrains Mono,monospace", fontSize:9, color:"rgba(255,255,255,0.52)" }}>{sub}</span>
-    </div>
   );
 }

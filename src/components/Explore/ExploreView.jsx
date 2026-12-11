@@ -356,8 +356,16 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
   const searchDropdownRef = useRef(null);
   const tabsRef   = useRef(null);
   const filterRef = useRef(null);
+  const filterDropdownRef = useRef(null);
   const contentRequestRef = useRef(0);
   const [searchDropdownPosition, setSearchDropdownPosition] = useState(null);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => window.innerWidth <= 768);
+
+  useEffect(() => {
+    const updateViewport = () => setIsMobileViewport(window.innerWidth <= 768);
+    window.addEventListener("resize", updateViewport, { passive: true });
+    return () => window.removeEventListener("resize", updateViewport);
+  }, []);
 
   useEffect(() => {
     if (!searchRequest?.query) return;
@@ -413,7 +421,11 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
         !searchDropdownRef.current?.contains(e.target)
       ) setShowSearchPanel(false);
       if (tabsRef.current   && !tabsRef.current.contains(e.target))   setShowTabsPanel(false);
-      if (filterRef.current && !filterRef.current.contains(e.target)) setShowFilterPanel(false);
+      if (
+        filterRef.current &&
+        !filterRef.current.contains(e.target) &&
+        !filterDropdownRef.current?.contains(e.target)
+      ) setShowFilterPanel(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -537,6 +549,21 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
     return { icon: Search, text: "General", color: "#84cc16" };
   };
   const sti = getSearchTypeInfo();
+  const filterPanel = showFilterPanel ? (
+    <div
+      ref={filterDropdownRef}
+      className={`xpl-filter-dd${isMobileViewport ? " xpl-filter-dd--mobile" : ""}`}
+    >
+      <div className="xpl-filter-label">Category</div>
+      <div className="xpl-cat-grid">
+        {categories.map(cat => (
+          <button key={cat} className={`xpl-cat-btn ${selectedCategory === cat ? "active" : ""}`} onClick={() => setSelectedCategory(cat)}>
+            {cat}
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -1003,7 +1030,14 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
           .xpl-btn { padding:7px 11px; font-size:calc((12px) + 1px); height:30px; }
           .xpl-search-dd { max-height:min(55vh,440px); padding:12px; }
           .xpl-tabs-dd { top: calc(100% + 6px); left: 0; right: auto; width: min(240px, calc(100vw - 32px)); }
-          .xpl-filter-dd { position:fixed !important; top:auto !important; bottom:0 !important; left:0 !important; right:0 !important; border-radius:14px 14px 0 0; max-height:65vh; overflow-y:auto; }
+          .xpl-filter-dd--mobile {
+            position:fixed; top:auto;
+            bottom:calc(70px + var(--app-safe-bottom, env(safe-area-inset-bottom, 0px)) + 8px);
+            left:12px; right:12px; width:auto;
+            max-height:min(65vh, calc(100vh - 150px - var(--app-safe-top, env(safe-area-inset-top, 0px))));
+            max-height:min(65dvh, calc(100dvh - 150px - var(--app-safe-top, env(safe-area-inset-top, 0px))));
+            border-radius:14px; overflow-y:auto; overscroll-behavior:contain; z-index:100200;
+          }
           .xpl-reels-grid { grid-template-columns:1fr; }
           .xpl-user-grid  { grid-template-columns:1fr; }
           .xo-stats-bar   { gap:12px; }
@@ -1079,18 +1113,9 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
                   <button className={`xpl-btn ${showFilterPanel ? "active" : ""}`} onClick={() => { setShowFilterPanel(p => !p); setShowSearchPanel(false); setShowTabsPanel(false); }}>
                     <Filter size={15} /> Filter
                   </button>
-                  {showFilterPanel && (
-                    <div className="xpl-filter-dd">
-                      <div className="xpl-filter-label">Category</div>
-                      <div className="xpl-cat-grid">
-                        {categories.map(cat => (
-                          <button key={cat} className={`xpl-cat-btn ${selectedCategory === cat ? "active" : ""}`} onClick={() => setSelectedCategory(cat)}>
-                            {cat}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {showFilterPanel && (isMobileViewport
+                    ? ReactDOM.createPortal(filterPanel, document.body)
+                    : filterPanel)}
                 </div>
               )}
             </div>

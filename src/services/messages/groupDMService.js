@@ -16,6 +16,7 @@
 // ============================================================================
 
 import { supabase } from "../config/supabase";
+import callService from "./callService";
 import uploadService from "../upload/uploadService";
 import { validateMessageAttachments } from "./attachmentPolicy";
 import messageDeletionService from "./messageDeletionService";
@@ -643,52 +644,23 @@ class GroupDMService {
   async startGroupCall({ groupId, callId, callType, callerName, callerAvId }) {
     const group = await this.getGroup(groupId);
     if (!group) throw new Error("Group not found");
+    if (!this._userId || !callId) throw new Error("A signed-in caller and call ID are required.");
 
     const members = (group.members || []).filter(m => m?.id && m.id !== this._userId);
-    const payload = {
+    await callService.startCall({
       callId,
+      calleeIds: members.map((member) => member.id),
       callType: callType || "audio",
-      callerId: this._userId,
-      callerName,
-      callerAvatarId: callerAvId,
-      groupId,
-      groupName:        group.name,
+      callerProfile: {
+        id: this._userId,
+        fullName: callerName,
+        avatar_id: callerAvId,
+      },
+      groupName: group.name,
       participantCount: members.length + 1,
-      type:             callType || "audio",
-      caller: { id: this._userId, full_name: callerName, avatar_id: callerAvId },
-    };
-
-    await Promise.allSettled(
-      members.map(m => this._notifyMemberCall(m.id, payload))
-    );
+    });
 
     return { groupId, callId, members };
-  }
-
-  _notifyMemberCall(memberId, payload) {
-    return new Promise((resolve) => {
-      const ch = supabase.channel(`user_calls:${memberId}`);
-      let timeoutId;
-      ch.subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          ch.send({ type: "broadcast", event: "incoming_call", payload })
-            .then(() => {
-              clearTimeout(timeoutId);
-              setTimeout(() => { try { supabase.removeChannel(ch); } catch {} }, 2000);
-              resolve(true);
-            })
-            .catch(() => resolve(false));
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          clearTimeout(timeoutId);
-          try { supabase.removeChannel(ch); } catch {}
-          resolve(false);
-        }
-      });
-      timeoutId = setTimeout(() => {
-        try { supabase.removeChannel(ch); } catch {}
-        resolve(false);
-      }, 4000);
-    });
   }
 
   // ==========================================================================

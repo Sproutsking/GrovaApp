@@ -8,7 +8,6 @@
 
 import { supabase } from "../config/supabase";
 import {
-  enablePushNotifications as enableFirebase,
   getFcmToken as getFirebaseFcmToken,
   getFirebaseLastError,
   initializeFirebase,
@@ -92,14 +91,23 @@ let _subscribing = false;
 let _bridgeAttached = false;
 let _visibilityListenerAdded = false;
 let _lastProvider = null;
+let _lastSubscriptionError = null;
 
 // ── SW registration ───────────────────────────────────────────────────────────
 async function _getReg() {
   if (!("serviceWorker" in navigator)) return null;
+  let timeoutId;
   try {
-    return await navigator.serviceWorker.ready;
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), 10000);
+      }),
+    ]);
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -290,6 +298,7 @@ async function _doSubscribe(userId) {
   if (_subscribing) return null;
   _subscribing = true;
   _lastProvider = null;
+  _lastSubscriptionError = null;
 
   try {
     // Try Firebase FCM first (primary for mobile)
@@ -301,53 +310,45 @@ async function _doSubscribe(userId) {
         return null;
       }
 
-      const ok = await enableFirebase(userId);
-      if (!ok) {
-        console.warn("[Push] Firebase enrollment unavailable — trying legacy push");
-      }
-
-      if (ok) {
-        let fcmToken = await getFirebaseFcmToken(userId);
-        if (!fcmToken) {
-          // Wait for token
-          for (let attempt = 0; attempt < 6; attempt += 1) {
-            await new Promise((resolve) => setTimeout(resolve, 1500));
-            fcmToken = await getFirebaseFcmToken(userId);
-            if (fcmToken) break;
-          }
-        }
-        if (fcmToken) {
-          try {
-            await _saveWithRetry(userId, { fcmToken });
-            _lastProvider = "fcm";
-            console.log("[Push] ✅ Firebase FCM subscription registered");
-            return { provider: "fcm", fcmToken };
-          } catch (error) {
-            console.warn(
-              "[Push] FCM token could not be registered; trying legacy Web Push:",
-              error?.message || String(error),
-            );
-          }
+      const fcmToken = await getFirebaseFcmToken(userId);
+      if (fcmToken) {
+        try {
+          await _saveWithRetry(userId, { fcmToken });
+          _lastProvider = "fcm";
+          console.log("[Push] ✅ Firebase FCM subscription registered");
+          return { provider: "fcm", fcmToken };
+        } catch (error) {
+          _lastSubscriptionError = error?.message || String(error);
+          console.warn(
+            "[Push] FCM token could not be registered; trying legacy Web Push:",
+            _lastSubscriptionError,
+          );
         }
       }
+      _lastSubscriptionError ||= getFirebaseLastError();
       console.warn(
         "[Push] Firebase token unavailable; trying legacy Web Push:",
-        getFirebaseLastError() || "no additional Firebase error was reported",
+        _lastSubscriptionError || "no additional Firebase error was reported",
       );
     } else if (isFirebaseSupported()) {
+      _lastSubscriptionError = getFirebaseLastError();
       console.warn(
         "[Push] Firebase initialization failed; trying legacy Web Push:",
-        getFirebaseLastError() || "no additional Firebase error was reported",
+        _lastSubscriptionError || "no additional Firebase error was reported",
       );
     }
 
     // Fallback to legacy VAPID
     const vapidKey = getVapidKey();
-    if (!vapidKey) return null;
+    if (!vapidKey) {
+      _lastSubscriptionError ||= "No push provider is configured for this browser";
+      return null;
+    }
 
     const reg = await _getReg();
     if (!reg) {
       console.error("[Push] No SW registration");
+      _lastSubscriptionError = "No active push service worker registration";
       return null;
     }
 
@@ -372,6 +373,7 @@ async function _doSubscribe(userId) {
     if (sub) {
       await _saveWithRetry(userId, sub);
       _lastProvider = "legacy";
+      _lastSubscriptionError = null;
       console.log("[Push] ✅ Reused existing subscription");
       return sub;
     }
@@ -383,11 +385,13 @@ async function _doSubscribe(userId) {
 
     await _saveWithRetry(userId, sub);
     _lastProvider = "legacy";
+    _lastSubscriptionError = null;
     console.log("[Push] ✅ New subscription created");
     return sub;
   } catch (err) {
     if (err.name === "NotAllowedError") {
       console.warn("[Push] Permission denied");
+      _lastSubscriptionError = err.message || "Notification permission was denied";
       return null;
     }
     if (err.name === "InvalidStateError") {
@@ -418,6 +422,7 @@ async function _doSubscribe(userId) {
       return null;
     }
     console.error("[Push] ❌ _doSubscribe threw:", err.message);
+    _lastSubscriptionError = err?.message || String(err);
     return null;
   } finally {
     _subscribing = false;
@@ -654,6 +659,7 @@ export const pushService = {
       supported: this.isSupported(),
       firebaseConfigured: isFirebaseConfigured(),
       firebaseLastError: getFirebaseLastError(),
+      pushLastError: _lastSubscriptionError,
       lastProvider: _lastProvider,
     };
   },

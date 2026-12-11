@@ -255,6 +255,8 @@ class CreateService {
       const {
         title, preview, fullContent, coverImage, category,
         unlockCost, maxAccesses,
+        storyFormat = "article", journeyType = "journey",
+        journeyFirstMomentType = "happened", isJourneyLive = true,
         titleColor, textColor, // UI-only — stored inside cover_image_metadata
       } = storyData;
 
@@ -312,7 +314,11 @@ class CreateService {
           cover_image_id:        coverImageId,
           cover_image_metadata:  coverImageMetadata,
           category:              category    || "Folklore",
-          unlock_cost:           unlockCost  ?? 0,
+          story_format:          storyFormat,
+          journey_type:          storyFormat === "journey" ? journeyType : null,
+          journey_first_moment_type: storyFormat === "journey" ? journeyFirstMomentType : "happened",
+          is_journey_live:       storyFormat === "journey" ? isJourneyLive : false,
+          unlock_cost:           storyFormat === "journey" ? 0 : unlockCost ?? 0,
           max_accesses:          maxAccesses ?? 1000,
           current_accesses:      0,
           likes: 0, comments_count: 0, views: 0,

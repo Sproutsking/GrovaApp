@@ -382,7 +382,7 @@ function buildUrl(type: string, entityId: string | null, d: Record<string, unkno
 
 function buildTag(type: string, notifId: string, d: Record<string, unknown>): string {
   if (type === "incoming_call") return `call_${String(d?.callId ?? d?.call_id ?? notifId)}`;
-  if (type === "dm")            return `dm_${String(d?.conversation_id ?? notifId)}`;
+  if (type === "dm")            return `dm_${notifId}`;
   return `notif_${notifId}`;
 }
 
@@ -435,7 +435,7 @@ function buildPushPayload(params: {
     badge:              "/logo192.png",
     vibrate:            isCall ? [500, 100, 500, 100, 500] : [200, 100, 200],
     requireInteraction: isCall,
-    renotify:           true,
+    renotify:           type !== "dm",
     tag,
     actions: isCall
       ? [{ action: "accept", title: "✅ Accept" }, { action: "decline", title: "❌ Decline" }]

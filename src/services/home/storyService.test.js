@@ -7,6 +7,7 @@ jest.mock("../config/supabase", () => ({
   supabase: {
     auth: { getUser: jest.fn() },
     rpc: jest.fn(),
+    from: jest.fn(),
   },
 }));
 
@@ -35,6 +36,7 @@ describe("storyService.deleteStory", () => {
       data: { user: { id: "owner-1" } },
       error: null,
     });
+
   });
 
   afterEach(() => {
@@ -53,5 +55,48 @@ describe("storyService.deleteStory", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(storyService.deleteStory("story-1")).rejects.toThrow("You do not have permission");
+  });
+});
+
+describe("storyService.addJourneyMoment", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    supabase.auth.getUser.mockResolvedValue({
+      data: { user: { id: "owner-1" } },
+      error: null,
+    });
+  });
+
+  it("persists the moment without a second, partially-failable story update", async () => {
+    const moment = {
+      id: "moment-1",
+      user_id: "owner-1",
+      moment_type: "did",
+      happened_at: "Just now",
+      title: null,
+      body: "I started the journey.",
+      created_at: "2026-09-11T00:00:00.000Z",
+    };
+    const single = jest.fn().mockResolvedValue({ data: moment, error: null });
+    const select = jest.fn(() => ({ single }));
+    const insert = jest.fn(() => ({ select }));
+    supabase.from.mockReturnValue({ insert });
+
+    await expect(storyService.addJourneyMoment("story-1", {
+      momentType: "did",
+      happenedAt: "Just now",
+      body: moment.body,
+    })).resolves.toEqual(moment);
+
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+    expect(supabase.from).toHaveBeenCalledWith("story_moments");
+    expect(insert).toHaveBeenCalledWith({
+      story_id: "story-1",
+      user_id: "owner-1",
+      moment_type: "did",
+      happened_at: "Just now",
+      title: null,
+      body: moment.body,
+    });
   });
 });

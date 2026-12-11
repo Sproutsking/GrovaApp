@@ -32,7 +32,7 @@ import ActiveCall from "./ActiveCall";
 import GroupChatView from "./GroupChatView";
 import IncomingCallPopup from "./IncomingCallPopup";
 import { shouldRenderIncomingCallPopup } from "./callUiState";
-import { getLastOpenedChat, saveLastOpenedChat } from "../../services/messages/lastOpenedChat";
+import mediaUrlService from "../../services/shared/mediaUrlService";
 
 /* ─── Icons ─── */
 const IChat = ({ a }) => (
@@ -198,7 +198,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
 // ════════════════════════════════════════════════════════════════════════════
 // MAIN DMMessagesView
 // ════════════════════════════════════════════════════════════════════════════
-const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, initialTab = "chats", initialStatusId, openCreateStatus }) => {
+const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusComposer = false, navigationKey, onNavigate, initialTab = "chats", initialStatusId, openCreateStatus }) => {
   const [tab,           setTab]           = useState("chats");
   const [view,          setView]          = useState("list");
   const [selectedConv,  setSelectedConv]  = useState(null);
@@ -223,11 +223,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
   const activeConvRef  = useRef(null);
   const activeCallRef  = useRef(null);
   const groupLoadRef   = useRef(Promise.resolve([]));
-  const initialOtherUserIdRef = useRef(initialOtherUserId);
-  const initialTabRef = useRef(initialTab);
 
-  initialOtherUserIdRef.current = initialOtherUserId;
-  initialTabRef.current = initialTab;
   useEffect(() => { tabRef.current  = tab;  }, [tab]);
   useEffect(() => { viewRef.current = view; }, [view]);
   useEffect(() => { activeGroupRef.current = activeGroup; }, [activeGroup]);
@@ -252,9 +248,21 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
     };
   }, [resizingPane]);
 
-  const initialized = useRef(false);
+  const lastAutoOpenKey = useRef(null);
+  const autoOpenRequest = useRef(0);
+  const isMounted = useRef(false);
   const unsubList   = useRef(null);
   const notifyCh    = useRef(null);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    window.dispatchEvent(new Event("nova:dm_open"));
+    return () => window.dispatchEvent(new Event("nova:dm_close"));
+  }, []);
 
   useEffect(() => {
     if (!initialTab) return;
@@ -268,6 +276,9 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
   const uid   = currentUser?.id       || "";
   const uName = currentUser?.fullName || currentUser?.full_name || currentUser?.name || "User";
   const uAvId = currentUser?.avatarId || currentUser?.avatar_id || null;
+  const uAvatarMetadata = currentUser?.avatar_metadata || currentUser?.avatarMetadata || {};
+  const uAvatarSource = currentUser?.avatar_url || currentUser?.avatarUrl || currentUser?.avatar || uAvId || uAvatarMetadata.url || uAvatarMetadata.publicUrl || uAvatarMetadata.avatar_url;
+  const uAvatarUrl = uAvatarSource ? mediaUrlService.resolveAvatarUrl(uAvatarSource, 200) : null;
   const callsUnreadKey = `dm_calls_unread_${uid}`;
 
   useEffect(() => {
@@ -423,50 +434,18 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
     onlineStatusService.start?.(uid);
     // Paint the DM shell immediately; conversation data hydrates in the background.
     setLoading(false);
-    let active = true;
     Promise.all([dmMessageService.init(uid), groupLoadRef.current])
-      .then(([conversations, groups]) => {
-        if (!active || initialOtherUserIdRef.current || initialTabRef.current !== "chats") return;
-        const lastOpenedChat = getLastOpenedChat(uid);
-        if (!lastOpenedChat) return;
-
-        if (lastOpenedChat.type === "direct") {
-          const conversation = conversations.find((item) => item.id === lastOpenedChat.id);
-          const otherUser = conversation?.otherUser
-            || (conversation?.user1_id === uid ? conversation.user2 : conversation?.user1);
-          if (!conversation || !otherUser?.id) return;
-          setSelectedConv({ ...conversation, otherUser });
-          setTab("chats");
-          setView("chat");
-          return;
-        }
-
-        const group = groups.find((item) => item.id === lastOpenedChat.id);
-        if (!group) return;
-        setActiveGroup(group);
-        setTab("chats");
-        setView("group");
-      })
-      .catch((error) => console.error("[DM] Failed to restore last chat:", error));
+      .catch((error) => console.error("[DM] Failed to initialize messaging:", error));
     unsubList.current = dmMessageService.subscribeToConversationList?.();
 
     syncChatsBadge();
     const unsub = conversationState.subscribe?.(() => syncChatsBadge());
     return () => {
-      active = false;
       unsubList.current?.();
       dmMessageService.cleanup?.();
       unsub?.();
     };
   }, [uid, syncChatsBadge]);
-
-  useEffect(() => {
-    if (view === "chat" && selectedConv?.id) {
-      saveLastOpenedChat(uid, { type: "direct", id: selectedConv.id });
-    } else if (view === "group" && activeGroup?.id) {
-      saveLastOpenedChat(uid, { type: "group", id: activeGroup.id });
-    }
-  }, [uid, view, selectedConv?.id, activeGroup?.id]);
 
   // Re-sync chats badge on view change
   useEffect(() => {
@@ -475,17 +454,20 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
 
   // ── Auto-open conversation ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!initialOtherUserId || !uid || initialized.current) return;
-    initialized.current = true;
+    const autoOpenKey = navigationKey ?? initialOtherUserId;
+    if (!initialOtherUserId || !uid || lastAutoOpenKey.current === autoOpenKey) return;
+    lastAutoOpenKey.current = autoOpenKey;
+    const requestId = ++autoOpenRequest.current;
     dmMessageService.createConversation(uid, initialOtherUserId)
       .then(conv => {
+        if (!isMounted.current || requestId !== autoOpenRequest.current) return;
         const o = conv.user1_id === uid ? conv.user2 : conv.user1;
         if (!o?.id) return;
         setSelectedConv({ ...conv, otherUser: o, lastMessage: null, unreadCount: 0 });
         setTab("chats"); setView("chat");
       })
       .catch(e => console.error("[DM] init:", e));
-  }, [initialOtherUserId, uid]);
+  }, [initialOtherUserId, navigationKey, uid]);
 
   // ── Lock body scroll ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -599,11 +581,13 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
 
   const handleAcceptIncoming = useCallback(({ callId, callerId, callerName, callType, caller }) => {
     setIncomingCall(null);
+    window.dispatchEvent(new CustomEvent("nova:call_resolved", { detail: { callId } }));
     openCall({
       callId,
       name:     callerName || caller?.full_name || "Caller",
       type:     callType || "audio",
       outgoing: false,
+      accepted: true,
       user:     caller || { id: callerId, full_name: callerName },
     });
   }, [openCall]);
@@ -612,14 +596,19 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
     const ic = incomingCall;
     setIncomingCall(null);
     if (reason === "call_ended") return;
-    if (ic) {
-      if (reason === "timeout") {
-        callService.timeoutCall(ic.callId, ic.callerId || ic.caller?.id)
-          .catch(e => console.warn("[DM] timeout:", e));
-      } else {
-        callService.declineCall(ic.callId, ic.callerId || ic.caller?.id)
-          .catch(e => console.warn("[DM] decline:", e));
-      }
+    if (!ic) return;
+
+    window.dispatchEvent(new CustomEvent("nova:call_resolved", { detail: { callId: ic.callId } }));
+    if (reason === "timeout") {
+      callService.timeoutCall(ic.callId, ic.callerId || ic.caller?.id)
+        .catch(e => console.warn("[DM] timeout:", e));
+      return;
+    }
+
+    callService.declineCall(ic.callId, ic.callerId || ic.caller?.id)
+      .catch(e => console.warn("[DM] decline:", e));
+    if (tabRef.current !== "calls") {
+      setCallsBadge(p => p + 1);
     }
   }, [incomingCall]);
 
@@ -659,7 +648,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
         {/* Desktop sidebar rail */}
         {(!isDetail || view === "chat" || view === "group") && (
           <nav className="dmh-rail">
-            <div className="dmh-rail-logo"><div className="dmh-rail-dot"/></div>
+            <button className="dmh-rail-btn dmh-rail-close" onClick={onClose} aria-label="Close messages" title="Close messages">
+              <IClose/>
+            </button>
+            <div className="dmh-rail-divider" aria-hidden="true"/>
             {NAV.map(({ id, label, Icon }) => {
               const badge = id === "chats" ? chatsBadge : id === "updates" ? updatesBadge : callsBadge;
               return (
@@ -673,9 +665,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
               );
             })}
             <div style={{ flex: 1 }}/>
-            <button className="dmh-rail-btn dmh-rail-close" onClick={onClose} aria-label="Close messages" title="Close messages">
-              <IClose/><span className="dmh-rail-lbl">Close</span>
-            </button>
+            <div className="dmh-rail-profile" title={uName} aria-label={`${uName} profile`}>
+              <span>{uName.charAt(0).toUpperCase()}</span>
+              {uAvatarUrl && <img src={uAvatarUrl} alt="" onError={(event) => { event.currentTarget.style.display = "none"; }}/>}
+            </div>
           </nav>
         )}
 
@@ -737,6 +730,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
                 key={selectedConv.id}
                 conversation={selectedConv}
                 currentUser={norm}
+                focusComposer={focusComposer}
                 onBack={backToList}
                 onNavigate={onNavigate}
                 onStartCall={type => handleStartCall({
@@ -801,7 +795,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
                     openCreateStatus={openCreateStatus}
                   />
                 </div>
-                <div style={{ display: tab === "calls" ? "block" : "none", height: "100%" }}>
+                <div style={{ display: tab === "calls" ? "flex" : "none", flexDirection: "column", minHeight: 0, height: "100%" }}>
                   <CallsView
                     onStartCall={(callInfo) => handleStartCall(callInfo)}
                     currentUser={norm}
@@ -848,17 +842,17 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, onNavigate, 
 
 const CSS = `
 .dmh-bd{position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,.72);backdrop-filter:blur(8px);}
-.dmh-panel{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:row;background:#000;overflow:hidden;}
+.dmh-panel{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:row;background:#000;overflow:hidden;margin-top:6px;}
 
 /* ── Rail ── */
 .dmh-rail{display:none;flex-direction:column;align-items:center;padding:16px 6px;border-right:1px solid rgba(132,204,22,.1);background:rgba(4,4,4,.99);width:70px;flex-shrink:0;gap:2px;}
-.dmh-rail-logo{width:38px;height:38px;border-radius:12px;background:rgba(132,204,22,.12);border:1px solid rgba(132,204,22,.25);display:flex;align-items:center;justify-content:center;margin-bottom:16px;}
-.dmh-rail-dot{width:11px;height:11px;border-radius:50%;background:#84cc16;box-shadow:0 0 10px rgba(132,204,22,.7);}
-.dmh-rail-btn{display:flex;flex-direction:column;align-items:center;gap:4px;width:56px;padding:9px 4px;border-radius:12px;background:transparent;border:none;color:#444;cursor:pointer;transition:background .15s,color .15s;}
-.dmh-rail-btn:hover{background:rgba(255,255,255,.04);color:#777;}
-.dmh-rail-on{background:rgba(132,204,22,.1)!important;color:#84cc16!important;}
+.dmh-rail-btn{display:flex;flex-direction:column;align-items:center;gap:4px;width:56px;padding:9px 4px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aab3bd;cursor:pointer;transition:background .16s,border-color .16s,color .16s,box-shadow .16s;}
+.dmh-rail-btn:hover{background:rgba(255,255,255,.055);color:#fff;}
+.dmh-rail-on{border-color:rgba(163,230,53,.5)!important;background:linear-gradient(145deg,rgba(132,204,22,.2),rgba(132,204,22,.075))!important;color:#d9ff9d!important;box-shadow:0 0 14px rgba(132,204,22,.09),inset 0 1px rgba(255,255,255,.07);}
+.dmh-rail-btn:focus-visible,.dmh-bnav-btn:focus-visible{outline:2px solid rgba(163,230,53,.85);outline-offset:2px;}
 .dmh-rail-lbl{font-size:calc((9px) + 1px);font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
 .dmh-rail-iw{position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:24px;}
+.dmh-rail-divider{width:44px;height:1px;flex:none;margin:9px 0 8px;background:linear-gradient(90deg,transparent,rgba(132,204,22,.22) 18%,rgba(163,230,53,.7) 50%,rgba(132,204,22,.22) 82%,transparent);box-shadow:0 0 5px rgba(132,204,22,.22);}
 
 /* ── Rail badge ── */
 .dmh-rail-badge{
@@ -894,7 +888,9 @@ const CSS = `
   100%{transform:scale(1) rotate(0deg);opacity:1}
 }
 
-.dmh-rail-close{color:#fb7185;background:rgba(244,63,94,.09);border:1px solid rgba(244,63,94,.22);min-height:54px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}.dmh-rail-close:hover{color:#fff;background:rgba(244,63,94,.2)!important;border-color:rgba(251,113,133,.5);box-shadow:0 0 18px rgba(244,63,94,.14);}
+.dmh-rail-close{display:flex;align-items:center;justify-content:center;width:38px;height:38px;min-height:38px;padding:0;border-radius:12px;color:#f87171;background:rgba(0,0,0,.72);border:1px solid rgba(248,113,113,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}.dmh-rail-close svg{display:block;width:18px;height:18px;flex:none;}.dmh-rail-close:hover{color:#fff;background:#dc2626!important;border-color:#ef4444;box-shadow:0 0 14px rgba(239,68,68,.22);}
+.dmh-rail-profile{position:relative;display:grid;place-items:center;width:56px;height:56px;box-sizing:border-box;flex-shrink:0;overflow:hidden;border:2px solid rgba(163,230,53,.42);border-radius:50%;background:rgba(132,204,22,.12);color:#d9ff9d;font-size:18px;font-weight:800;}
+.dmh-rail-profile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .dmh-body{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;position:relative;}
 .dmh-welcome{display:none;}
 .dmh-desktop-list{display:none;flex:0 0 auto;min-width:260px;max-width:46vw;height:100%;overflow:hidden;background:#080a0b;border-right:1px solid rgba(255,255,255,.06);}
@@ -916,9 +912,10 @@ const CSS = `
 
 /* ── Bottom nav ── */
 .dmh-bnav{display:flex;border-top:1px solid rgba(132,204,22,.1);background:rgba(4,4,4,.99);padding-bottom:env(safe-area-inset-bottom,0px);flex-shrink:0;}
-.dmh-bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:10px 6px;background:transparent;border:none;color:#444;cursor:pointer;transition:color .15s;position:relative;}
-.dmh-bnav-on{color:#84cc16;}
-.dmh-bnav-on::after{content:'';position:absolute;top:0;left:20%;right:20%;height:2.5px;border-radius:0 0 4px 4px;background:#84cc16;}
+.dmh-bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;margin:4px 2px 6px;padding:8px 6px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aab3bd;cursor:pointer;transition:color .16s,background .16s,border-color .16s,box-shadow .16s;position:relative;}
+.dmh-bnav-btn:hover{background:rgba(255,255,255,.045);color:#fff;}
+.dmh-bnav-on{border-color:rgba(163,230,53,.42);background:linear-gradient(145deg,rgba(132,204,22,.17),rgba(132,204,22,.055));color:#d9ff9d;box-shadow:inset 0 1px rgba(255,255,255,.06);}
+.dmh-bnav-on::after{content:'';position:absolute;top:-1px;left:22%;right:22%;height:2.5px;border-radius:0 0 4px 4px;background:#a3e635;box-shadow:0 0 9px rgba(163,230,53,.55);}
 .dmh-bnav-iw{position:relative;display:flex;align-items:center;justify-content:center;width:24px;height:24px;}
 .dmh-bnav-lbl{font-size:calc((9px) + 1px);font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
 
@@ -960,7 +957,7 @@ const CSS = `
     width:auto;
     height:auto;
     transform:none;
-    border-radius:18px;
+    border-radius:18px 18px 0 0;
     border:1px solid rgba(163,230,53,.2);
     overflow:hidden;
     box-shadow:0 24px 90px rgba(0,0,0,.65),0 0 45px rgba(132,204,22,.055);
@@ -996,7 +993,7 @@ const CSS = `
   .dmh-body{position:relative;}
   .dmh-tab-body{min-height:0;}
 }
-@media(max-width:768px){.dmh-bd{backdrop-filter:none;}.dmh-panel{border-radius:0;}}
+@media(max-width:768px){.dmh-bd{backdrop-filter:none;}.dmh-panel{border-radius:0;margin-top:0;}}
 @media(prefers-reduced-motion:reduce){.dmh-panel{animation:none!important;}}
 `;
 

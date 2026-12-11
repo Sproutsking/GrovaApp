@@ -183,16 +183,13 @@ function Stake2EarnView({ pwBalance, onBack, onSuccess }) {
       <div className="xf-section xf-stack">
         {/* Hero */}
         <div style={{ borderRadius:14,
-          background:"linear-gradient(140deg,rgba(168,85,247,0.09),rgba(163,230,53,0.06))",
+          background:"#171321",
           border:"1px solid rgba(168,85,247,0.18)", padding:15, position:"relative", overflow:"hidden" }}>
-          <div style={{ position:"absolute", top:-25, right:-25, width:100, height:100,
-            background:"radial-gradient(circle,rgba(168,85,247,0.14),transparent 70%)",
-            borderRadius:"50%", filter:"blur(18px)" }} />
           <div style={{ position:"relative", display:"flex", alignItems:"center", gap:9, marginBottom:8 }}>
             <div style={{ width:40, height:40, borderRadius:11,
               background:"linear-gradient(135deg,#a855f7,#6366f1)",
               display:"flex", alignItems:"center", justifyContent:"center",
-              boxShadow:"0 3px 12px rgba(168,85,247,0.3)" }}>
+              border:"1px solid rgba(255,255,255,0.14)" }}>
               <Zap size={18} color="#fff" />
             </div>
             <div>
@@ -599,8 +596,7 @@ function CardsView({ onBack, onSuccess }) {
           width:"100%", maxWidth:440, zIndex:999,
           background:"#0b0e0c", borderRadius:"18px 18px 0 0",
           border:"1px solid rgba(255,255,255,0.07)", borderBottom:"none",
-          maxHeight:"88vh", overflowY:"auto",
-          boxShadow:"0 -16px 50px rgba(0,0,0,0.55)" }}>
+          maxHeight:"88vh", overflowY:"auto" }}>
           <div style={{ display:"flex", justifyContent:"center", padding:"10px 0 0" }}>
             <div style={{ width:32, height:3, borderRadius:2, background:"rgba(255,255,255,0.1)" }} />
           </div>
@@ -621,11 +617,8 @@ function CardsView({ onBack, onSuccess }) {
 
   const CardChip = ({ card }) => (
     <div style={{ marginBottom:8, borderRadius:13, padding:14, position:"relative", overflow:"hidden",
-      background:"linear-gradient(135deg,#1a2010,#0d1508)",
-      border:"1px solid rgba(163,230,53,0.16)",
-      boxShadow:"0 4px 14px rgba(0,0,0,0.3)" }}>
-      <div style={{ position:"absolute", top:-15, right:-15, width:70, height:70,
-        background:"radial-gradient(circle,rgba(163,230,53,0.09),transparent 70%)", borderRadius:"50%" }} />
+      background:"#151b10",
+      border:"1px solid rgba(163,230,53,0.24)" }}>
       <div style={{ position:"relative" }}>
         <div style={{ display:"flex", justifyContent:"space-between", marginBottom:14 }}>
           <div style={{ fontSize:"calc((8.5px) + 1px)", color:"rgba(163,230,53,0.4)", fontWeight:700,
@@ -711,8 +704,7 @@ function CardsView({ onBack, onSuccess }) {
               <div style={{ display:"flex", alignItems:"center", gap:9 }}>
                 <div style={{ width:36, height:36, borderRadius:9,
                   background:"linear-gradient(135deg,#3b82f6,#6366f1)",
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                  boxShadow:"0 2px 8px rgba(0,0,0,0.25)" }}>
+                  display:"flex", alignItems:"center", justifyContent:"center" }}>
                   <CreditCard size={14} color="#fff" />
                 </div>
                 <div>
@@ -834,10 +826,7 @@ export default function FinanceTab({ pwBalance, setPage }) {
       </div>
 
       {/* Balance hero */}
-      <div className="xg xg-lime" style={{ padding:"14px 15px", marginBottom:12, position:"relative", overflow:"hidden" }}>
-        <div style={{ position:"absolute", top:-32, right:-32, width:110, height:110,
-          background:"radial-gradient(circle,rgba(163,230,53,0.09),transparent 70%)",
-          borderRadius:"50%", filter:"blur(14px)", pointerEvents:"none" }} />
+      <div className="xg xg-lime" style={{ padding:"14px 15px", marginBottom:12 }}>
         <div style={{ position:"relative" }}>
           <div style={{ color:"var(--t2)", fontSize:11.5, marginBottom:3 }}>PayWave Balance</div>
           <div style={{ fontFamily:"var(--fd)", fontSize:29, fontWeight:800, letterSpacing:"-0.03em" }}>

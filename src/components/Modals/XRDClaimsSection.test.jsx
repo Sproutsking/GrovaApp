@@ -29,18 +29,16 @@ describe("XRD claims and GitHub slice", () => {
     fireEvent.change(screen.getByLabelText("Link GitHub evidence (optional)"), { target: { value: "evidence-1" } });
     fireEvent.click(screen.getByRole("button", { name: /save self-authored claim/i }));
 
-    await waitFor(() => {
-      expect(onCreateClaim).toHaveBeenCalledWith(expect.objectContaining({
-        recordType: "contribution",
-        title: "Maintains Atlas",
-        claimText: "I maintain the Atlas open-source library.",
-        structuredClaim: {},
-        visibility: "private",
-        evidenceId: "evidence-1",
-        relation: "supports",
-      }));
-      expect(screen.queryByLabelText("Claim")).toBeNull();
-    });
+    await waitFor(() => expect(onCreateClaim).toHaveBeenCalledWith(expect.objectContaining({
+      recordType: "contribution",
+      title: "Maintains Atlas",
+      claimText: "I maintain the Atlas open-source library.",
+      structuredClaim: {},
+      visibility: "private",
+      evidenceId: "evidence-1",
+      relation: "supports",
+    })));
+    await waitFor(() => expect(screen.queryByLabelText("Claim")).toBeNull());
   });
 
   it("saves structured professional details for portable CV and hiring imports", async () => {
@@ -67,6 +65,27 @@ describe("XRD claims and GitHub slice", () => {
           },
         }));
       });
+  });
+
+  it("requires an Education category when creating a claim", async () => {
+    const onCreateClaim = jest.fn().mockResolvedValue({ id: "education-1" });
+    render(<XRDClaimsSection own onCreateClaim={onCreateClaim} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /add claim/i }));
+    fireEvent.change(screen.getByLabelText("Record type"), { target: { value: "education" } });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "BSc Computer Science" } });
+    fireEvent.change(screen.getByLabelText("Claim"), { target: { value: "Completed a computer science degree." } });
+    fireEvent.click(screen.getByRole("button", { name: /save self-authored claim/i }));
+    expect(await screen.findByText("Choose Primary, Secondary, or Tertiary for this Education record.")).not.toBeNull();
+    expect(onCreateClaim).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Education category"), { target: { value: "tertiary" } });
+    fireEvent.click(screen.getByRole("button", { name: /save self-authored claim/i }));
+    await waitFor(() => expect(onCreateClaim).toHaveBeenCalledWith(expect.objectContaining({
+      recordType: "education",
+      educationLevel: "tertiary",
+      structuredClaim: expect.objectContaining({ educationLevel: "tertiary" }),
+    })));
   });
 
   it("keeps private records unchecked in the hiring pack until explicitly selected", () => {

@@ -285,8 +285,13 @@ class DistributionService {
       const summary = results.map((r, i) => ({
         platform: targets[i],
         ok: r.status === "fulfilled" && r.value?.status === "success",
-        error: r.status === "rejected" ? r.reason?.message : r.value?.status === "fallback" ? (r.value.error || "Manual sharing is required") : undefined,
+        error: r.status === "rejected"
+          ? r.reason?.message
+          : ["fallback", "pending"].includes(r.value?.status)
+            ? (r.value.error || "Manual sharing is required")
+            : undefined,
         deepLink: r.status === "fulfilled" ? r.value?.deepLink : undefined,
+        billingWarning: r.status === "fulfilled" ? r.value?.billingWarning : undefined,
       }));
 
       // Update queue status
@@ -374,8 +379,13 @@ class DistributionService {
       const summary = results.map((result, index) => ({
         platform: targets[index],
         ok: result.status === "fulfilled" && result.value?.status === "success",
-        error: result.status === "rejected" ? result.reason?.message : result.value?.status === "fallback" ? (result.value.error || "Manual sharing is required") : undefined,
+        error: result.status === "rejected"
+          ? result.reason?.message
+          : ["fallback", "pending"].includes(result.value?.status)
+            ? (result.value.error || "Manual sharing is required")
+            : undefined,
         deepLink: result.status === "fulfilled" ? result.value?.deepLink : undefined,
+        billingWarning: result.status === "fulfilled" ? result.value?.billingWarning : undefined,
       }));
       return { success: summary.every((result) => result.ok), targets, results: summary };
     } catch (err) {
@@ -433,6 +443,20 @@ class DistributionService {
         throw new Error(message);
       }
       if (!data?.externalId) {
+        if (platform === "x" && data?.deliveryStatus === "unknown") {
+          await this._updateDistributionStatus(contentType, postId, platform, {
+            status: "pending",
+            error_message: data.error || "X may have accepted this post. Check X before retrying.",
+            updated_at: new Date().toISOString(),
+          });
+          return {
+            platform,
+            status: "pending",
+            error: data.error || "X may have accepted this post. Check X before retrying.",
+            feeEp: data.feeEp,
+            requestId: data.requestId,
+          };
+        }
         throw new Error(data?.error || `The ${platform} publisher returned no post ID.`);
       }
 
@@ -444,7 +468,18 @@ class DistributionService {
             updated_at: new Date().toISOString(),
           });
 
-        return { platform, status: "success", externalId: data.externalId };
+        if (data.billingStatus === "settlement_pending") {
+          console.error("[Distribution] X post published, but the EP charge ledger needs reconciliation.");
+        }
+        return {
+          platform,
+          status: "success",
+          externalId: data.externalId,
+          feeEp: data.feeEp,
+          billingWarning: data.billingStatus === "settlement_pending"
+            ? `EP charge settlement is pending. Support reference: ${data.requestId || "unavailable"}.`
+            : undefined,
+        };
       }
     } catch (err) {
       const deepLink = await this.generateDeepLink(platform, post).catch(() => null);

@@ -116,6 +116,8 @@ describe("pushService subscription persistence", () => {
       "register_fcm_push_subscription",
       expect.objectContaining({ p_fcm_token: "test-fcm-token" }),
     );
+    const { getFcmToken } = require("./firebaseService");
+    expect(getFcmToken).toHaveBeenCalledTimes(1);
     expect(registration.pushManager.subscribe).toHaveBeenCalledWith(
       expect.objectContaining({ userVisibleOnly: true }),
     );

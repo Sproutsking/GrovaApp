@@ -53,6 +53,9 @@ html *::-webkit-scrollbar {
   color-scheme: dark;
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --desktop-header-height: 58px;
+  --mobile-header-row-height: 48px;
+  --mobile-home-tabs-height: 39px;
   --bg: #000000;
   --bg-strong: #070707;
   --surface: rgba(255,255,255,0.04);
@@ -140,12 +143,12 @@ html *::-webkit-scrollbar {
 
   /* One bounded desktop frame with fluid, capped side columns. */
   --app-frame-left: 0px;
-  --sidebar-w: clamp(220px, 26vw, 320px);
+  --sidebar-w: 26vw;
   --trending-w: 0px;
   --layout-gutter: 0px;
   --main-content-min-w: 420px;
   --main-content-max-w: 800px;
-  --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
+  --layout-left: var(--sidebar-w);
   --layout-right: max(0px, calc(100vw - var(--layout-left) - var(--main-content-max-w)));
 
   /* ────────────────────────────────────────────────────────────────
@@ -370,6 +373,10 @@ img, video {
   will-change: scroll-position;
 }
 
+.main-content-desktop--home {
+  top: var(--desktop-header-height);
+}
+
 .main-content-desktop > * {
   width: 100%;
   max-width: 100%;
@@ -472,6 +479,10 @@ img, video {
     top: calc(47px + var(--app-safe-top));
   }
 
+  .main-content-mobile--home {
+    top: calc(var(--mobile-header-row-height) + var(--mobile-home-tabs-height) + var(--app-safe-top));
+  }
+
   [role="dialog"],
   .comment-modal-mobile,
   .fullscreen-reels-comments,
@@ -537,12 +548,20 @@ img, video {
   }
 }
 
+@media (min-width: 769px) and (max-width: 846px) {
+  :root { --sidebar-w: 220px; }
+}
+
+@media (min-width: 1231px) {
+  :root { --sidebar-w: 320px; }
+}
+
 @media (min-width: 1440px) {
   :root {
     --app-frame-left: calc((100vw - 1440px) / 2);
     --sidebar-w: 320px;
     --trending-w: 360px;
-    --layout-left: calc((100vw - 1440px) / 2 + var(--sidebar-w) + var(--layout-gutter));
+    --layout-left: calc((100vw - 1440px) / 2 + var(--sidebar-w));
     --layout-right: calc((100vw - 1440px) / 2 + var(--trending-w) + var(--layout-gutter));
   }
 }

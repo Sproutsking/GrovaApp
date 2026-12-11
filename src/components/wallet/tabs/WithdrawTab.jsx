@@ -55,7 +55,7 @@ const CSS = `
 .wd { font-family:'Inter',sans-serif; color:rgba(255,255,255,.9); padding:0 clamp(12px, 2vw, 20px) 48px; animation:wd-in .3s ease both; -webkit-font-smoothing:antialiased }
 
 /* HEADER */
-.wd-hdr { display:flex; align-items:center; gap:12px; padding:8px 0 14px; position:sticky; top:0; z-index:20; background:rgba(5,6,8,.97); backdrop-filter:blur(24px); border-bottom:1px solid rgba(255,255,255,.06); margin-bottom:20px }
+.wd-hdr { display:flex; align-items:center; gap:12px; padding:8px 0 14px; position:sticky; top:0; z-index:20; background:#050608; border-bottom:1px solid rgba(255,255,255,.06); margin-bottom:20px }
 .wd-back { width:32px; height:32px; border-radius:8px; flex-shrink:0; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); display:flex; align-items:center; justify-content:center; cursor:pointer; color:rgba(255,255,255,.45); transition:all .2s }
 .wd-back:hover { border-color:#a3e635; color:#a3e635 }
 .wd-htitle { font-size:calc((15px) + 1px); font-weight:700; letter-spacing:-.3px }

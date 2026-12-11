@@ -17,7 +17,7 @@ import { supabase } from "../config/supabase";
 
 class CallTimingOptimizer {
   constructor() {
-    this._channelCache = new Map(); // userId → { ch, expires, ready }
+    this._channelCache = new Map(); // callId → { ch, expires, ready }
     this._pendingOffers = new Map(); // callId → { pending, resolve }
   }
 
@@ -25,9 +25,9 @@ class CallTimingOptimizer {
    * [T1] Priority subscription — subscribe to call channels first,
    * before getting media or any other async operations
    */
-  async subscribeToPriorityChannel(userId) {
+  async subscribeToPriorityChannel(callId) {
     const now = Date.now();
-    const cached = this._channelCache.get(userId);
+    const cached = this._channelCache.get(callId);
     
     if (cached && cached.ready && (now - cached.createdAt) < 2000) {
       return cached.ch;
@@ -37,8 +37,8 @@ class CallTimingOptimizer {
       try { supabase.removeChannel(cached.ch); } catch {}
     }
 
-    const ch = supabase.channel(`call:${userId}`, {
-      config: { broadcast: { self: false, ack: true } },
+    const ch = supabase.channel(`call:${callId}`, {
+      config: { private: true, broadcast: { self: false, ack: true } },
     });
 
     // Immediate subscribe without waiting for anything else
@@ -47,7 +47,7 @@ class CallTimingOptimizer {
       ch.subscribe((status) => {
         if (status === "SUBSCRIBED") {
           clearTimeout(timeout);
-          this._channelCache.set(userId, {
+          this._channelCache.set(callId, {
             ch, ready: true, createdAt: now,
           });
           resolve(true);
@@ -65,7 +65,7 @@ class CallTimingOptimizer {
   async parallelSetup(callId, mediaConstraints) {
     const [mediaResult, channel] = await Promise.allSettled([
       navigator.mediaDevices.getUserMedia(mediaConstraints).catch(() => null),
-      this.subscribeToPriorityChannel(`call:${callId}`),
+      this.subscribeToPriorityChannel(callId),
     ]);
 
     return {

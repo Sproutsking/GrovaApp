@@ -1,10 +1,16 @@
 // src/components/Account/ProfileEditModal.jsx — DYNAMIC LAYOUT EDITION
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Loader, Save, User, FileText, Check, AlertCircle, Camera, Sparkles } from 'lucide-react';
+import { X, Loader, Save, User, FileText, Check, AlertCircle, Camera, Sparkles, MapPin, Briefcase, CalendarDays, Heart, LockKeyhole } from 'lucide-react';
 import { supabase } from '../../services/config/supabase';
 import uploadService from '../../services/upload/uploadService';
 import profileService from '../../services/account/profileService';
 import { formatProfileTag, normalizeProfileTags, PROFILE_TAG_OPTIONS } from '../../services/account/profileTags';
+import {
+  createEmptyProfilePersonalDetails,
+  loadProfilePersonalDetails,
+  PROFILE_PERSONAL_DETAIL_FIELDS,
+  saveProfilePersonalDetails,
+} from '../../services/account/profilePersonalDetailsService';
 import { notifySavedSuccessfully } from '../../contexts/ToastContext';
 
 const HEADER_H     = 56;
@@ -37,10 +43,13 @@ function measureLayout() {
 /* ─────────────────────────────────────────────────────────────────
    ProfileEditModal
 ───────────────────────────────────────────────────────────────── */
-const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
+const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess, initialSection = null }) => {
   const [saving,    setSaving]    = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saved,     setSaved]     = useState(false);
+  const [personalDetails, setPersonalDetails] = useState(createEmptyProfilePersonalDetails);
+  const [personalDetailsLoading, setPersonalDetailsLoading] = useState(true);
+  const [personalDetailsError, setPersonalDetailsError] = useState("");
 
   const [formData, setFormData] = useState({
     fullName:      currentProfile?.fullName || '',
@@ -60,6 +69,30 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
   const [panelEdges,  setPanelEdges]  = useState({ left: 0, right: 0 });
   const fileRef = useRef(null);
   const bannerFileRef = useRef(null);
+  const personalDetailsSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (initialSection === 'personal-details') {
+      personalDetailsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [initialSection]);
+
+  const loadPersonalDetails = useCallback(async () => {
+    setPersonalDetailsLoading(true);
+    setPersonalDetailsError("");
+    try {
+      setPersonalDetails(await loadProfilePersonalDetails(userId));
+    } catch (error) {
+      console.error("[ProfileEditModal] Could not load personal details:", error);
+      setPersonalDetailsError(error?.message || "Personal details could not be loaded.");
+    } finally {
+      setPersonalDetailsLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    loadPersonalDetails();
+  }, [loadPersonalDetails]);
 
   const recalc = useCallback(() => {
     setPanelEdges(measureLayout());
@@ -88,6 +121,13 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     setTouched(prev  => ({ ...prev, [field]: true  }));
     if (errors[field]) setErrors(prev => ({ ...prev, [field]: '' }));
+  };
+
+  const handlePersonalDetailChange = (field, property, value) => {
+    setPersonalDetails((previous) => ({
+      ...previous,
+      [field]: { ...previous[field], [property]: value },
+    }));
   };
 
   const validateForm = () => {
@@ -139,6 +179,12 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
   /* ── Submit ── */
   const handleSubmit = async () => {
     if (!validateForm()) return;
+    if (personalDetailsLoading || personalDetailsError) {
+      alert(personalDetailsError
+        ? `Personal details could not be loaded. Retry before saving to protect your existing details. ${personalDetailsError}`
+        : "Personal details are still loading. Please try again in a moment.");
+      return;
+    }
     try {
       setSaving(true);
 
@@ -175,6 +221,14 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
       }
 
       const updated = await profileService.updateProfile(userId, updateData);
+      let updatedPersonalDetails;
+      try {
+        updatedPersonalDetails = await saveProfilePersonalDetails(userId, personalDetails);
+      } catch (error) {
+        setPersonalDetailsError(error?.message || "Personal details could not be saved.");
+        alert(`Your profile changes were saved, but personal details could not be saved: ${error?.message || "Please try again."}`);
+        return;
+      }
 
       setSaved(true);
       notifySavedSuccessfully("Your profile changes have been saved.");
@@ -191,6 +245,7 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
           ? uploadService.getImageUrl(updateData.banner_image_id, { width: 1500, height: 520, crop: 'fill', gravity: 'auto' })
           : currentProfile?.bannerImageUrl),
         bannerImageId: updateData.banner_image_id || currentProfile?.bannerImageId,
+        personalDetails: updatedPersonalDetails,
       };
       if (onSuccess) onSuccess(updatedProfile);
       onClose();
@@ -256,7 +311,7 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
             <button
               className={`pem-save-btn${saved ? ' done' : ''}${saving || uploading ? ' loading' : ''}`}
               onClick={handleSubmit}
-              disabled={saving || uploading}
+              disabled={saving || uploading || personalDetailsLoading || Boolean(personalDetailsError)}
             >
               {saved     ? <><Check  size={13} />Saved</>      :
                saving    ? <><Loader size={13} className="spin" />Saving…</> :
@@ -307,7 +362,7 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
               >
                 <span>{formData.bannerFile ? formData.bannerFile.name : 'Profile banner'}</span>
               </div>
-              <input ref={bannerFileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleBannerSelect} style={{ display: 'none' }} />
+              <input ref={bannerFileRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleBannerSelect} style={{ display: 'none' }} aria-label="Profile banner image file" />
               <button
                 type="button"
                 className="pem-banner-btn"
@@ -369,6 +424,75 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
               </div>
             </FieldGroup>
 
+            <div className="pem-divider" ref={personalDetailsSectionRef}><span>Personal details</span></div>
+            <p className="pem-hint pem-personal-details-hint">
+              Choose what appears on your profile. Birthday and relationship status are private by default; only the day and month of your birthday can appear publicly.
+            </p>
+            {personalDetailsLoading ? (
+              <p className="pem-personal-details-status" role="status">Loading your personal details…</p>
+            ) : personalDetailsError ? (
+              <div className="pem-personal-details-error" role="alert">
+                <span>Could not load personal details: {personalDetailsError}</span>
+                <button type="button" onClick={loadPersonalDetails}>Retry</button>
+              </div>
+            ) : (
+              <div className="pem-personal-grid">
+                {PROFILE_PERSONAL_DETAIL_FIELDS.map(({ key, label }) => {
+                  const icon = key === "current_location" || key === "hometown" ? <MapPin size={11} />
+                    : key === "occupation" ? <Briefcase size={11} />
+                      : key === "birth_date" ? <CalendarDays size={11} />
+                        : <Heart size={11} />;
+                  return (
+                    <div className="pem-field pem-personal-field" key={key}>
+                      <label className="pem-label" htmlFor={`pem-personal-${key}`}>
+                        <span className="pem-label-icon">{icon}</span>
+                        {label}
+                      </label>
+                      {key === "relationship_status" ? (
+                        <select
+                          id={`pem-personal-${key}`}
+                          className="pem-input pem-select"
+                          value={personalDetails[key].value}
+                          onChange={(event) => handlePersonalDetailChange(key, "value", event.target.value)}
+                        >
+                          <option value="">Choose a status</option>
+                          <option value="Single">Single</option>
+                          <option value="In a relationship">In a relationship</option>
+                          <option value="Married">Married</option>
+                          <option value="It's complicated">It's complicated</option>
+                          <option value="Prefer not to say">Prefer not to say</option>
+                        </select>
+                      ) : (
+                        <input
+                          id={`pem-personal-${key}`}
+                          className="pem-input"
+                          type={key === "birth_date" ? "date" : "text"}
+                          max={key === "birth_date" ? new Date().toISOString().slice(0, 10) : undefined}
+                          value={personalDetails[key].value}
+                          onChange={(event) => handlePersonalDetailChange(key, "value", event.target.value)}
+                          placeholder={key === "current_location" ? "City, country" : key === "hometown" ? "Your hometown" : key === "occupation" ? "Founder at Sproutlight-Group" : undefined}
+                          maxLength={key === "occupation" ? 120 : 100}
+                        />
+                      )}
+                      {key === "birth_date" && <p className="pem-hint">Your birth year is never shown to other people.</p>}
+                      <label className="pem-privacy-control" htmlFor={`pem-visibility-${key}`}>
+                        <span><LockKeyhole size={10} /> Visibility</span>
+                        <select
+                          id={`pem-visibility-${key}`}
+                          aria-label={`${label} visibility`}
+                          value={personalDetails[key].visibility}
+                          onChange={(event) => handlePersonalDetailChange(key, "visibility", event.target.value)}
+                        >
+                          <option value="public">Everyone</option>
+                          <option value="private">Only you</option>
+                        </select>
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="pem-field">
               <div className="pem-label">
                 <span className="pem-label-icon"><Sparkles size={11} /></span>
@@ -412,7 +536,7 @@ const ProfileEditModal = ({ userId, currentProfile, onClose, onSuccess }) => {
           <button
             className={`pem-confirm-btn${saved ? ' done' : ''}`}
             onClick={handleSubmit}
-            disabled={saving || uploading}
+            disabled={saving || uploading || personalDetailsLoading || Boolean(personalDetailsError)}
           >
             {saved     ? <><Check  size={15} />Profile Saved!</>       :
              saving    ? <><Loader size={15} className="spin" />Saving…</> :
@@ -655,6 +779,11 @@ const STYLES = `
   /* ── Fields ── */
   .pem-fields { padding: 12px 22px 22px; display: flex; flex-direction: column; gap: 12px; }
   .pem-row-2  { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pem-personal-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .pem-personal-details-hint { margin: -4px 0 0; line-height:1.5; }
+  .pem-personal-details-status { margin:0; color:rgba(255,255,255,.55); font-size:calc((11px) + 1px); }
+  .pem-personal-details-error { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid rgba(239,68,68,.25); border-radius:10px; color:#fca5a5; font-size:calc((11px) + 1px); }
+  .pem-personal-details-error button { flex:none; padding:6px 10px; border:1px solid rgba(163,230,53,.28); border-radius:7px; background:rgba(163,230,53,.08); color:#c5f76b; font:inherit; cursor:pointer; }
 
   .pem-field {
     background: rgba(255,255,255,0.025);
@@ -687,6 +816,13 @@ const STYLES = `
   .pem-input.ok   { border-bottom-color: rgba(132,204,22,0.3); }
   .pem-input.err  { border-bottom-color: rgba(239,68,68,0.55); }
   .pem-input.mono { font-family: 'SF Mono','Fira Code','Courier New',monospace; font-size: calc((14px) + 1px); letter-spacing: 0.02em; }
+  .pem-input.pem-select { color-scheme:dark; }
+  .pem-input.pem-select option { background:#111; color:#f0f0f0; }
+  .pem-privacy-control { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:11px; color:rgba(255,255,255,.38); font-size:calc((9px) + 1px); }
+  .pem-privacy-control > span { display:flex; align-items:center; gap:5px; }
+  .pem-privacy-control > span svg { color:rgba(163,230,53,.6); }
+  .pem-privacy-control select { max-width:120px; padding:4px 7px; border:1px solid rgba(255,255,255,.1); border-radius:7px; background:#0b0e0b; color:#d5ddcf; font:inherit; color-scheme:dark; }
+  .pem-privacy-control select:focus-visible { outline:2px solid rgba(163,230,53,.65); outline-offset:2px; }
 
   .pem-textarea-wrap { position: relative; }
   .pem-textarea {
@@ -754,6 +890,7 @@ const STYLES = `
   /* Responsive — only for mobile layout where inline style still uses these */
   @media (max-width: 600px) {
     .pem-row-2 { grid-template-columns: 1fr; }
+    .pem-personal-grid { grid-template-columns:1fr; }
     .pem-header { padding: 11px 14px; }
     .pem-fields { padding: 10px 14px 18px; }
     .pem-divider { padding: 14px 14px 0; }

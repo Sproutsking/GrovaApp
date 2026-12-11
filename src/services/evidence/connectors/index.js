@@ -110,75 +110,17 @@ export class GitHubConnector extends BaseConnector {
 }
 
 export class XConnector extends BaseConnector {
-  constructor(options = {}) {
+  constructor() {
     super({
       provider: "x",
       label: "X",
       supportedTypes: ["profile", "activity"],
       capabilities: ["oauth", "public-profile"],
-      defaultConfig: options,
     });
-
-    this.fetcher = options.fetcher || fetch;
-    this.baseUrl = options.baseUrl || "https://api.x.com/2";
   }
 
-  async fetchProfile(context = {}) {
-    const identifier = String(context.username || context.profileId || context.handle || "").replace(/^@/, "");
-    if (!identifier) throw new Error("X account identifier is required");
-
-    const token = context.accessToken || this.defaultConfig.accessToken;
-    if (!token) {
-      const identity = context.identityData || {};
-      if (identity.id || identity.sub || identity.user_name || identity.preferred_username) {
-        return {
-          id: identity.id || identity.sub,
-          username: identity.user_name || identity.preferred_username || identifier,
-          name: identity.full_name || identity.name || identity.display_name || null,
-          description: identity.description || identity.bio || null,
-          profile_image_url: identity.profile_image_url || identity.avatar_url || identity.picture || null,
-          verified: identity.verified === true,
-        };
-      }
-      throw new Error("X access token is required for profile lookup");
-    }
-
-    const profilePath = /^\d+$/.test(identifier)
-      ? "users/me"
-      : `users/by/username/${encodeURIComponent(identifier)}`;
-    const response = await this.fetcher(`${this.baseUrl}/${profilePath}?user.fields=profile_image_url,verified,description,location`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`X profile lookup failed: ${response.status}`);
-    }
-
-    const json = await response.json();
-    return json.data || null;
-  }
-
-  async fetchActivity(context = {}) {
-    const userId = context.externalId || context.profileId || context.username || context.handle;
-    if (!userId) return [];
-
-    const token = context.accessToken || this.defaultConfig.accessToken;
-    if (!token) return [];
-
-    const response = await this.fetcher(`${this.baseUrl}/users/${encodeURIComponent(userId)}/tweets?max_results=5`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!response.ok) return [];
-
-    const json = await response.json();
-    return Array.isArray(json.data) ? json.data : [];
+  async sync() {
+    throw new Error("X evidence reads must use the authenticated sync-x-evidence function.");
   }
 
   normalizeProfile(profile, context = {}) {

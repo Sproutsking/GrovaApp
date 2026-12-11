@@ -580,7 +580,7 @@ const MobileTrendingModal = ({ isOpen, onClose, currentUser, onJoinStream, setAc
       <div style={{ position: "fixed", inset: 0, zIndex: 10000, background: "#050505", display: "flex", flexDirection: "column", fontFamily: "-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',sans-serif", color: "#fff", animation: "mtSlideUp .28s cubic-bezier(.34,1.1,.64,1)", overflow: "hidden" }}>
 
         {/* Top bar */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", background: "rgba(5,5,5,.98)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(132,204,22,.1)", flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "calc(14px + env(safe-area-inset-top, 0px)) 16px 14px", background: "rgba(5,5,5,.98)", backdropFilter: "blur(20px)", borderBottom: "1px solid rgba(132,204,22,.1)", flexShrink: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <TrendingUp size={20} color="#84cc16" />
             <span style={{ fontSize: 19, fontWeight: 900, color: "#fff" }}>Trending</span>
@@ -597,7 +597,7 @@ const MobileTrendingModal = ({ isOpen, onClose, currentUser, onJoinStream, setAc
         </div>
 
         {/* Scrollable body */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 16px 32px" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 16px calc(32px + env(safe-area-inset-bottom, 0px))" }}>
           {loading && topStreamers.length === 0 ? (
             <UnifiedLoader type="section" message="Loading trending…" />
           ) : error && topStreamers.length === 0 ? (

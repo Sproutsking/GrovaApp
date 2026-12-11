@@ -19,6 +19,7 @@ import communityService from "../../services/community/communityService";
 import channelService from "../../services/community/channelService";
 import communityCache from "../../services/community/communityCache";
 import communityUnreadService from "../../services/community/communityUnreadService";
+import roleService from "../../services/community/roleService";
 import useRegisterBack from "../../hooks/useRegisterBack";
 import { pushHistoryState } from "../../utils/navigationHistory";
 import "../../styles/CommunityView.css";
@@ -421,12 +422,32 @@ const CommunityView = ({ userId, currentUser, onNavigate, activeTab }) => {
       const communityId = event?.detail?.communityId;
       if (!communityId) return;
       const match = myCommunities.find((item) => item.id === communityId) || allCommunities.find((item) => item.id === communityId);
+      let destinationCommunity = match;
       if (match) {
         await handleSelectCommunity(match);
-        return;
+      } else {
+        destinationCommunity = await communityService.fetchCommunityDetails(communityId).catch(() => null);
+        if (destinationCommunity) await handleSelectCommunity(destinationCommunity);
       }
-      const fetched = await communityService.fetchCommunityDetails(communityId).catch(() => null);
-      if (fetched) await handleSelectCommunity(fetched);
+
+      const channelId = event?.detail?.channelId;
+      if (!destinationCommunity || !channelId) return;
+      try {
+        const allChannels = await channelService.fetchChannels(communityId, { forceRefresh: true });
+        const visibleChannels = await roleService.getVisibleChannels(communityId, userId, allChannels);
+        const destinationChannel = visibleChannels.find((channel) => String(channel.id) === String(channelId));
+        if (destinationChannel) {
+          setSelectedChannel(destinationChannel);
+          setView("chat");
+          saveLocation(communityId, {
+            channelId: destinationChannel.id,
+            view: "chat",
+            lastVisited: Date.now(),
+          });
+        }
+      } catch (error) {
+        console.error("[CommunityNavigation] Could not open notification channel:", error);
+      }
     };
 
     const handleInviteDeepLink = (event) => {
@@ -441,7 +462,7 @@ const CommunityView = ({ userId, currentUser, onNavigate, activeTab }) => {
       window.removeEventListener("community:navigate", handleCommunityDeepLink);
       window.removeEventListener("community:invite", handleInviteDeepLink);
     };
-  }, [myCommunities, allCommunities, handleSelectCommunity]);
+  }, [myCommunities, allCommunities, handleSelectCommunity, userId]);
 
   const handleJoinCommunity = async (communityId) => {
     const community = allCommunities.find((item) => item.id === communityId);

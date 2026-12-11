@@ -27,7 +27,6 @@ function BottomSheet({ children, onClose, title, maxWidth = 340, accentColor }) 
         borderRadius: "18px 18px 0 0",
         border: `1px solid ${accentColor ? `${accentColor}22` : "rgba(255,255,255,0.08)"}`,
         borderBottom: "none",
-        boxShadow: "0 -16px 50px rgba(0,0,0,0.65)",
         overflow: "hidden",
       }}>
         {/* Handle */}
@@ -92,7 +91,6 @@ export function PinModal({ onClose, onVerify }) {
               border: i < pin.length ? "none" : "1px solid rgba(255,255,255,0.15)",
               transition: "background .14s, transform .1s",
               transform: i < pin.length ? "scale(1.18)" : "scale(1)",
-              boxShadow: i < pin.length ? "0 0 8px rgba(163,230,53,0.38)" : "none",
             }} />
           ))}
         </div>
@@ -195,7 +193,6 @@ export function SendTypeModal({ onClose, onSelect }) {
               width: 40, height: 40, borderRadius: 11, flexShrink: 0,
               background: opt.iconBg,
               display: "flex", alignItems: "center", justifyContent: "center",
-              boxShadow: "0 3px 12px rgba(0,0,0,0.28)",
             }}>
               <opt.icon size={18} color={opt.iconColor} />
             </div>
@@ -255,7 +252,6 @@ export function SuccessModal({ message, onClose }) {
         background: "#0b0e0c",
         borderRadius: 18,
         border: "1px solid rgba(163,230,53,0.18)",
-        boxShadow: "0 18px 55px rgba(0,0,0,0.7), 0 0 0 1px rgba(163,230,53,0.04)",
         padding: "24px 20px",
         textAlign: "center",
       }}>
@@ -266,7 +262,6 @@ export function SuccessModal({ message, onClose }) {
           border: "1px solid rgba(163,230,53,0.22)",
           display: "flex", alignItems: "center", justifyContent: "center",
           margin: "0 auto 14px",
-          boxShadow: "0 0 24px rgba(163,230,53,0.1)",
         }}>
           <CheckCircle2 size={24} color="var(--lime)" />
         </div>

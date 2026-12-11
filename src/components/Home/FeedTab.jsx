@@ -37,9 +37,13 @@ import ReactDOM from "react-dom";
 import { ArrowUp } from "lucide-react";
 import PostCard from "./PostCard";
 import ReelCard from "./ReelCard";
+import SponsoredAdCard from "../Ads/SponsoredAdCard";
 import { FeedPipeline, useFeedInjections } from "./FeedPipelines";
 import { rankItems, recordSignal } from "../../services/discovery/discoveryPersonalizationModel";
+import adCampaignService from "../../services/ads/adCampaignService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import FeedSeenObserver from "../Shared/FeedSeenObserver";
+import { getFeedItemKey } from "../../services/home/feedUnreadService";
 
 const NewsVideoStrip = lazy(() => import("./NewsVideoStrip"));
 
@@ -329,7 +333,7 @@ const ScrollFAB = () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 const VirtualFeed = React.memo(({
   items, currentUser, onAuthorClick, onActionMenu, onComment, onOpenFullScreen, onProfileClick,
-  onAnchorChange, onPipelineNavigate, injections, isLoadingMore,
+  onAnchorChange, onPipelineNavigate, injections, isLoadingMore, onItemSeen, isActive,
 }) => {
   const [anchorIndex, setAnchorIndex] = useState(0);
   const heightMap  = useRef({});
@@ -400,11 +404,18 @@ const VirtualFeed = React.memo(({
         return (
           <div key={key} ref={makeRef(index)} className="vf-item" data-vfkey={layoutKey}>
             {pipeType && <FeedPipeline type={pipeType} currentUser={currentUser} onNavigate={onPipelineNavigate} />}
-            {item.type === "reel" ? (
-              <ReelCard reel={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} index={index} />
-            ) : (
-              <PostCard post={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} feedIndex={index} />
-            )}
+            <FeedSeenObserver
+              itemKey={getFeedItemKey(item)}
+              viewerId={currentUser?.id}
+              isActive={isActive}
+              onSeen={onItemSeen}
+            >
+              {item.type === "reel" ? (
+                <ReelCard reel={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} index={index} />
+              ) : (
+                <PostCard post={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} feedIndex={index} />
+              )}
+            </FeedSeenObserver>
           </div>
         );
       })}
@@ -447,6 +458,8 @@ const FeedTab = React.forwardRef(function FeedTab(
     isLoadingMore = false,
     isActive      = false,
     setActiveHomeTab,
+    onItemsChange,
+    onItemSeen,
   },
   ref,
 ) {
@@ -461,6 +474,8 @@ const FeedTab = React.forwardRef(function FeedTab(
   
   const [pendingCount, setPendingCount] = useState(0);
   const [anchorIndex, setAnchorIndex] = useState(0);
+  const [sponsoredAd, setSponsoredAd] = useState(null);
+  const adUserId = currentUser?.id;
 
   const pendingRef   = useRef([]);
   const lastBatchLen = useRef(0);
@@ -473,6 +488,24 @@ const FeedTab = React.forwardRef(function FeedTab(
     ];
     setLocalItems(rankItems(merged));
   }, [initialPosts, initialReels]);
+
+  useEffect(() => {
+    onItemsChange?.([...pendingRef.current, ...localItems]);
+  }, [localItems, pendingCount, onItemsChange]);
+
+  useEffect(() => {
+    let active = true;
+    setSponsoredAd(null);
+    if (!adUserId) return () => { active = false; };
+    adCampaignService.getSponsoredAds(1)
+      .then((ads) => {
+        if (active) setSponsoredAd(ads[0] || null);
+      })
+      .catch((error) => {
+        console.error("[Ads] Could not load a sponsored feed placement:", error);
+      });
+    return () => { active = false; };
+  }, [adUserId]);
 
   const injections = useFeedInjections(localItems.length);
 
@@ -558,6 +591,9 @@ const FeedTab = React.forwardRef(function FeedTab(
       <Suspense fallback={null}>
         <NewsVideoStrip />
       </Suspense>
+      {sponsoredAd && <div className="ft-sponsored-slot">
+        <SponsoredAdCard ad={sponsoredAd} onHidden={() => setSponsoredAd(null)} />
+      </div>}
       <VirtualFeed
         items={localItems}
         currentUser={currentUser}
@@ -568,6 +604,8 @@ const FeedTab = React.forwardRef(function FeedTab(
         onProfileClick={onProfileClick}
         onAnchorChange={setAnchorIndex}
         onPipelineNavigate={handlePipelineNavigate}
+        onItemSeen={onItemSeen}
+        isActive={isActive}
         injections={injections}
         isLoadingMore={isLoadingMore && hasMore}
       />
@@ -577,6 +615,8 @@ const FeedTab = React.forwardRef(function FeedTab(
       <ScrollFAB />
       <style>{`
         .ft-root { position: relative; }
+        .ft-sponsored-slot{width:min(680px,100%);margin:0 auto 12px;padding:0 12px}
+        @media(max-width:768px){.ft-sponsored-slot{padding:0}}
       `}</style>
     </div>
   );

@@ -1,130 +1,147 @@
-// ============================================================================
-// src/services/home/viewsService.js
-// ============================================================================
-// FAIR VIEWS MODEL — mirrors how YouTube, TikTok, and Instagram count views.
-//
-// Rules:
-//  1. Never count own views
-//  2. Count only after minimum dwell time:
-//       Post:  3s   (user read it, not just scrolled past)
-//       Reel:  5s fallback OR 50% watch completion (whichever comes first)
-//       Story: 4s
-//  3. Once per session per content (in-memory Set — resets on page reload)
-//  4. Bot protection: 500ms minimum gap between any two view records
-//  5. ATOMIC increment — uses increment_count RPC, never read-then-write
-//  6. Fire-and-forget — NEVER blocks UI, never throws to caller
-// ============================================================================
-
 import { supabase } from "../config/supabase";
 
-const sessionSeen = new Set();
-let lastRecordedAt = 0;
-
-async function atomicIncrement(table, id) {
-  try {
-    const { error } = await supabase.rpc("increment_count", {
-      p_table: table,
-      p_id: id,
-      p_column: "views",
-      p_delta: 1,
-    });
-    if (!error) return;
-    throw error;
-  } catch {
-    try {
-      const { data } = await supabase
-        .from(table)
-        .select("views")
-        .eq("id", id)
-        .single();
-      await supabase
-        .from(table)
-        .update({ views: (data?.views ?? 0) + 1 })
-        .eq("id", id);
-    } catch {
-      /* silent */
-    }
-  }
-}
+const VIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const sessionSeen = new Map();
 
 class ViewsService {
   constructor() {
-    this.pendingTimers = new Map();
+    this.activeTrackers = new Map();
   }
 
   startTracking(contentType, contentId, userId, ownerId, options = {}) {
-    if (!userId || !contentId || userId === ownerId) return () => {};
-    const key = `${contentType}:${contentId}`;
-    if (sessionSeen.has(key)) return () => {};
-    if (this.pendingTimers.has(key)) return () => this._cancel(key);
+    const target = options.element;
+    if (
+      !userId
+      || !contentId
+      || userId === ownerId
+      || !target
+      || !["post", "reel", "story"].includes(contentType)
+      || typeof IntersectionObserver !== "function"
+    ) return () => {};
+
+    const key = `${userId}:${contentType}:${contentId}`;
+    if (Date.now() - (sessionSeen.get(key) || 0) < VIEW_COOLDOWN_MS) return () => {};
 
     const dwellMs = options.dwellMs ?? this._defaultDwell(contentType);
+    let elapsedMs = 0;
+    let visibleSince = null;
+    let timer = null;
+    let intersecting = false;
+    let qualified = false;
+    let finished = false;
+    let observer;
 
-    const timer = setTimeout(async () => {
-      this.pendingTimers.delete(key);
-      const now = Date.now();
-      if (now - lastRecordedAt < 500) return;
-      lastRecordedAt = now;
-      sessionSeen.add(key);
-      await this._recordView(contentType, contentId, userId, ownerId);
-    }, dwellMs);
+    const clearTimer = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
 
-    this.pendingTimers.set(key, timer);
-    return () => this._cancel(key);
-  }
+    const stop = () => {
+      pause();
+      clearTimer();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      const trackers = this.activeTrackers.get(key);
+      trackers?.delete(stop);
+      if (trackers?.size === 0) this.activeTrackers.delete(key);
+      if (qualified) finalize();
+    };
 
-  trackReelProgress(reelId, userId, ownerId, percent) {
-    if (!userId || userId === ownerId) return;
-    const key = `reel:${reelId}`;
-    if (sessionSeen.has(key)) return;
-    if (percent >= 50) {
-      sessionSeen.add(key);
-      this._cancel(key);
-      this._recordView("reel", reelId, userId, ownerId);
-    }
+    const finalize = async () => {
+      if (finished || !qualified) return;
+      finished = true;
+      clearTimer();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      const trackers = this.activeTrackers.get(key);
+      trackers?.delete(stop);
+      if (trackers?.size === 0) this.activeTrackers.delete(key);
+      try {
+        const recorded = await this._recordView(
+          contentType,
+          contentId,
+          Math.min(3600, Math.floor(elapsedMs / 1000)),
+        );
+        sessionSeen.set(key, Date.now());
+        if (recorded) {
+          options.onCounted?.();
+        }
+      } catch (error) {
+        console.error("[Views] Qualified view could not be recorded:", error);
+      }
+    };
+
+    const qualify = () => {
+      timer = null;
+      if (!intersecting || document.visibilityState === "hidden" || visibleSince === null) return;
+      elapsedMs += performance.now() - visibleSince;
+      visibleSince = performance.now();
+      if (elapsedMs < dwellMs) {
+        visibleSince = null;
+        resume();
+        return;
+      }
+      qualified = true;
+    };
+
+    const resume = () => {
+      if (finished || visibleSince !== null || !intersecting || document.visibilityState === "hidden") return;
+      visibleSince = performance.now();
+      if (!qualified) timer = setTimeout(qualify, Math.max(0, dwellMs - elapsedMs));
+    };
+
+    const pause = () => {
+      clearTimer();
+      if (visibleSince !== null) {
+        elapsedMs += performance.now() - visibleSince;
+        visibleSince = null;
+      }
+      if (qualified) finalize();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") pause();
+      else resume();
+    };
+
+    observer = new IntersectionObserver(([entry]) => {
+      intersecting = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.15);
+      if (intersecting) resume();
+      else pause();
+    }, { threshold: [0, 0.15] });
+
+    const trackers = this.activeTrackers.get(key) || new Set();
+    trackers.add(stop);
+    this.activeTrackers.set(key, trackers);
+    observer.observe(target);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return stop;
   }
 
   _cancel(key) {
-    const timer = this.pendingTimers.get(key);
-    if (timer) {
-      clearTimeout(timer);
-      this.pendingTimers.delete(key);
-    }
+    this.activeTrackers.get(key)?.forEach((stop) => stop());
   }
 
   _defaultDwell(contentType) {
-    return { post: 3000, reel: 5000, story: 4000 }[contentType] ?? 3000;
+    return { post: 5000, reel: 5000, story: 4000 }[contentType] ?? 5000;
   }
 
-  async _recordView(contentType, contentId, userId, ownerId) {
-    try {
-      const table =
-        contentType === "post"
-          ? "posts"
-          : contentType === "reel"
-            ? "reels"
-            : "stories";
-
-      if (!ownerId) {
-        const { data } = await supabase
-          .from(table)
-          .select("user_id")
-          .eq("id", contentId)
-          .single();
-        if (data?.user_id === userId) return;
-      }
-
-      await atomicIncrement(table, contentId);
-    } catch {
-      sessionSeen.delete(`${contentType}:${contentId}`);
-    }
+  async _recordView(contentType, contentId, dwellSeconds) {
+    const { data, error } = await supabase.rpc("record_qualified_content_view", {
+      p_content_type: contentType,
+      p_content_id: contentId,
+      p_dwell_seconds: dwellSeconds,
+    });
+    if (error) throw error;
+    return data === true;
   }
 
   resetSession() {
     sessionSeen.clear();
-    this.pendingTimers.forEach((t) => clearTimeout(t));
-    this.pendingTimers.clear();
-    lastRecordedAt = 0;
+    this.activeTrackers.forEach((trackers) => trackers.forEach((stop) => stop()));
+    this.activeTrackers.clear();
   }
 }
 

@@ -115,7 +115,7 @@ const NotifCard = memo(({ notif, onRead }) => {
           <div style={{ display:"flex", alignItems:"center", gap:5, flexShrink:0, marginTop:1 }}>
             {unread && (
               <div style={{ width:5.5, height:5.5, borderRadius:"50%",
-                background:"#a3e635", boxShadow:"0 0 5px rgba(163,230,53,0.65)" }} />
+                background:"#a3e635" }} />
             )}
             <span style={{ fontSize:"calc((9.5px) + 1px)", color:"var(--t4)" }}>{timeAgo(notif.created_at)}</span>
           </div>

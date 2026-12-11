@@ -32,43 +32,6 @@ const EP_COSTS = {
 // Use the production engagement ledger instead of legacy undefined RPC names.
 // This prevents the "Unable to verify EP" failure on real likes.
 
-// ── Session-scoped view deduplication (never count own, once per session) ─────
-const viewedThisSession = new Set();
-
-function trackView(contentType, contentId, userId, onViewCounted) {
-  const key = `${contentType}:${contentId}`;
-  if (viewedThisSession.has(key)) return null;
-
-  const timer = setTimeout(async () => {
-    if (viewedThisSession.has(key)) return;
-    viewedThisSession.add(key);
-    try {
-      const tableMap = { post: "posts", reel: "reels", story: "stories" };
-      const table = tableMap[contentType];
-      if (!table) return;
-
-      const { data: row } = await supabase
-        .from(table)
-        .select("views, user_id")
-        .eq("id", contentId)
-        .single();
-
-      if (!row || row.user_id === userId) return; // never own views
-
-      await supabase
-        .from(table)
-        .update({ views: (row.views || 0) + 1 })
-        .eq("id", contentId);
-
-      if (onViewCounted) onViewCounted((row.views || 0) + 1);
-    } catch {
-      /* silent */
-    }
-  }, 3000); // 3s dwell = intentional view
-
-  return () => clearTimeout(timer);
-}
-
 // ── Main Hook ─────────────────────────────────────────────────────────────────
 export function useOptimisticInteractions(content, currentUser) {
   const contentType = content?.type || "post";
@@ -88,7 +51,6 @@ export function useOptimisticInteractions(content, currentUser) {
   const [isLiking, setIsLiking] = useState(false);
 
   const epErrTimer = useRef(null);
-  const viewCleanup = useRef(null);
   const mountedRef = useRef(true);
 
   const showEpError = useCallback((msg) => {
@@ -131,19 +93,8 @@ export function useOptimisticInteractions(content, currentUser) {
       })
       .catch(() => {});
 
-    // Start view tracking (3s dwell, deduped per session)
-    viewCleanup.current = trackView(
-      contentType,
-      contentId,
-      userId,
-      (newCount) => {
-        if (mountedRef.current) setViewCount(newCount);
-      },
-    );
-
     return () => {
       mountedRef.current = false;
-      if (viewCleanup.current) viewCleanup.current();
     };
   }, [contentId, contentType, userId]);
 

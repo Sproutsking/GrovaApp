@@ -320,9 +320,34 @@ class UploadService {
     formData.append("resource_type", resourceType);
     formData.append("context", `user_id=${user.id}|uploaded_at=${new Date().toISOString()}`);
 
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${this.cloudName}/${resourceType}/upload`, { method: "POST", body: formData });
-    const result = await response.json();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 180_000);
+    let response;
+    try {
+      response = await fetch(`https://api.cloudinary.com/v1_1/${this.cloudName}/${resourceType}/upload`, {
+        method: "POST",
+        body: formData,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        throw new Error("Media upload timed out. Check your connection and try again.");
+      }
+      throw new Error("Could not reach the media upload service. Check your connection and try again.");
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error("The media upload service returned an invalid response. Please try again.");
+    }
     if (!response.ok) throw new Error(result.error?.message || "Attachment upload failed");
+    if (!result.secure_url || !result.public_id) {
+      throw new Error("The media upload service did not return a usable attachment. Please try again.");
+    }
     await this.logUpload(user.id, result.public_id, type, result.bytes);
     return {
       id: result.public_id,

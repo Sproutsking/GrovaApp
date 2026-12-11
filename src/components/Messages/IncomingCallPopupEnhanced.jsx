@@ -189,15 +189,21 @@ const IncomingCallPopupEnhanced = memo(({ call, onAccept, onDecline, isFullScree
     };
   }, [callId, onDecline]);
 
-  const handleAccept = useCallback(() => {
+  const handleAccept = useCallback(async () => {
     if (didAct.current) return;
     didAct.current = true;
     clearInterval(intervalRef.current);
     try { audioCtxRef.current?.close(); } catch {}
-    setPhase("accepted");
-    callService.answerCall(callId);
-    onAccept?.({ callId, callerId, callerName, callType, caller: call?.caller });
-  }, [callId, callerId, callerName, callType, call, onAccept]);
+    try {
+      await callService.answerCall(callId);
+      setPhase("accepted");
+      onAccept?.({ callId, callerId, callerName, callType, caller: call?.caller });
+    } catch (error) {
+      console.error("[Call] Could not accept invitation:", error);
+      setPhase("ended");
+      onDecline?.({ callId, reason: "accept_failed" });
+    }
+  }, [callId, callerId, callerName, callType, call, onAccept, onDecline]);
 
   const handleDecline = useCallback(() => {
     if (didAct.current) return;

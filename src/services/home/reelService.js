@@ -278,11 +278,6 @@ class ReelService {
     } catch { /* silent */ }
   }
 
-  // ── INCREMENT VIEWS ─────────────────────────────────────────────────────────
-  async incrementViews(reelId) {
-    try { await atomicIncrement("reels", reelId, "views", 1); } catch { /* silent */ }
-  }
-
   // ── GET TOP INTERACTIONS ────────────────────────────────────────────────────
   async getTopInteractions(userId, limit = 3) {
     try {

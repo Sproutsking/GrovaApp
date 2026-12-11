@@ -78,10 +78,12 @@ const MessageInput = ({ onSend, onTyping, conversationId, disabled = false }) =>
     if (inputRef.current) inputRef.current.focus();
   };
 
-  const handleFileSelect = (file) => {
+  const handleFileSelect = (selection) => {
     try {
-      validateMessageAttachments([...selectedFiles, file], 10);
-      setSelectedFiles((files) => [...files, file]);
+      const files = (Array.isArray(selection) ? selection : [selection]).filter(Boolean);
+      if (!files.length) return;
+      validateMessageAttachments([...selectedFiles, ...files], 10);
+      setSelectedFiles((previous) => [...previous, ...files]);
       setAttachmentError("");
     } catch (error) {
       setAttachmentError(error.message);

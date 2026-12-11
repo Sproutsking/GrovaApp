@@ -43,15 +43,17 @@ describe("buildProfileRecordSummary", () => {
       { id: "social-public", provider: "x", evidence_type: "profile", verified: true, metadata: { visibility: "PUBLIC" } },
       { id: "portfolio-private", provider: "GitHub", evidence_type: "portfolio", verified: true, metadata: { visibility: "PRIVATE" } },
       { id: "comment-public", provider: "x", evidence_type: "activity", verified: true, metadata: { kind: "comment", visibility: "PUBLIC" } },
+      { id: "comment-hidden-default", provider: "x", evidence_type: "activity", verified: true, metadata: { kind: "comment_added" } },
       { id: "report-public", provider: "GitHub", evidence_type: "report", verified: true, metadata: { visibility: "PUBLIC" } },
     ];
 
-    it("only includes verified, public evidence and omits engagement from visitor views", () => {
+    it("shows engagement publicly only when it is verified and explicitly made public", () => {
       const publicItems = getPublicProfileEvidenceItems(evidenceItems);
       const dashboard = buildPublicProfileDashboard({ username: "alex" }, evidenceItems);
 
-      expect(publicItems.map((item) => item.id)).toEqual(["social-public", "report-public"]);
-      expect(dashboard.sections.map((section) => section.id)).not.toEqual(expect.arrayContaining(["comments", "replies", "likes"]));
+      expect(publicItems.map((item) => item.id)).toEqual(["social-public", "comment-public", "report-public"]);
+      expect(dashboard.sections.map((section) => section.id)).toContain("comments");
+      expect(dashboard.sections.find((section) => section.id === "comments").items.map((item) => item.id)).toEqual(["comment-public"]);
       expect(dashboard.sections.find((section) => section.id === "socials").items.map((item) => item.id)).toEqual(["social-public"]);
       expect(dashboard.sections.find((section) => section.id === "reports").items.map((item) => item.id)).toEqual(["report-public"]);
     });

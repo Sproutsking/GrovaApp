@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import adCampaignService from "../../services/ads/adCampaignService";
 import { calculateCampaignEconomics } from "../../services/ads/adCampaignEconomics";
+import AdRecordDashboard from "./AdRecordDashboard";
 import uploadService from "../../services/upload/uploadService";
 import { notifySavedSuccessfully } from "../../contexts/ToastContext";
 
@@ -23,6 +24,9 @@ const localDateTime = (date) => {
   const offset = date.getTimezoneOffset() * 60000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 };
+const formatRecordEvents = (eventTypes) => (eventTypes || [])
+  .map((eventType) => eventType === "impression" ? "viewable impression" : eventType.replaceAll("_", " "))
+  .join(" · ");
 
 export default function AdsMarketplace({ onClose, userId, initialView = "overview" }) {
   const [view, setView] = useState(initialView);
@@ -30,6 +34,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
   const [balance, setBalance] = useState(0);
   const [offers, setOffers] = useState([]);
   const [preferences, setPreferences] = useState({ enabled: false, topics: [] });
+  const [myAdRecords, setMyAdRecords] = useState([]);
   const [form, setForm] = useState({
     name: "", objective: "awareness", budget: "", feeMode: "included",
     topics: [], creatorCount: "5", minFollowers: "0",
@@ -44,6 +49,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
   const [notice, setNotice] = useState("");
   const [reports, setReports] = useState({});
   const [openReport, setOpenReport] = useState(null);
+  const [recordCampaignId, setRecordCampaignId] = useState(null);
 
   const economics = useMemo(
     () => calculateCampaignEconomics(form.budget, form.feeMode),
@@ -54,16 +60,18 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
     if (!userId) return;
     setLoading(true);
     try {
-      const [nextCampaigns, nextBalance, nextOffers, nextPreferences] = await Promise.all([
+      const [nextCampaigns, nextBalance, nextOffers, nextPreferences, nextAdRecords] = await Promise.all([
         adCampaignService.listCampaigns(userId),
         adCampaignService.getWallet(userId),
         adCampaignService.listCreatorOffers(),
         adCampaignService.getCreatorPreferences(userId),
+        adCampaignService.listMyCampaignRecords(),
       ]);
       setCampaigns(nextCampaigns);
       setBalance(nextBalance);
       setOffers(nextOffers);
       setPreferences({ enabled: Boolean(nextPreferences.enabled), topics: nextPreferences.topics || [] });
+      setMyAdRecords(nextAdRecords);
       setError("");
     } catch (loadError) {
       setError(loadError?.message || "Ads Centre could not be loaded.");
@@ -216,8 +224,22 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         <button className="am-icon am-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </header>
       <nav className="am-nav" aria-label="Ads Centre sections">
-        {[["overview", "Overview"], ["create", "Create campaign"], ["offers", `Creator offers${offers.filter((offer) => offer.status === "pending").length ? ` · ${offers.filter((offer) => offer.status === "pending").length}` : ""}`], ["campaigns", "My campaigns"]].map(([key, label]) => (
-          <button key={key} className={view === key ? "active" : ""} onClick={() => setView(key)}>{label}</button>
+        {[
+          ["overview", Sparkles, "Home"],
+          ["create", Megaphone, "Create"],
+          ["offers", Handshake, "Offers"],
+          ["campaigns", Target, "Campaigns"],
+          ["records", ShieldCheck, "Records"],
+        ].map(([key, Icon, label]) => (
+          <button
+            key={key}
+            className={view === key ? "active" : ""}
+            onClick={() => setView(key)}
+            aria-current={view === key ? "page" : undefined}
+          >
+            <Icon size={17} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
         ))}
       </nav>
       <main className="am-main">
@@ -303,6 +325,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
                 <div className="am-offer-facts"><span><CircleDollarSign size={15} /> Campaign pool: {Number(offer.creator_pool_ep || 0).toLocaleString()} EP</span><span>10% commission: {Number(offer.commission_ep || 0).toLocaleString()} EP ({offer.fee_mode === "on_top" ? "on top" : "included"})</span><span><Clock3 size={15} /> {new Date(offer.starts_at).toLocaleDateString()} – {new Date(offer.ends_at).toLocaleDateString()}</span></div>
                 <p className="am-help">Your share depends on measured reach and outcomes.</p>
                 {offer.status === "pending" && <div className="am-offer-actions"><button className="am-secondary" disabled={saving} onClick={() => respond(offer, false)}>Decline</button><button className="am-primary" disabled={saving} onClick={() => respond(offer, true)}><Check size={15} /> Accept campaign</button></div>}
+                {offer.status === "accepted" && <div className="am-offer-actions"><button className="am-secondary" onClick={() => setRecordCampaignId(offer.campaign_id)}><ShieldCheck size={15} /> Open campaign record</button></div>}
               </article>
             ))}
           </div>
@@ -314,6 +337,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
             <article className="am-campaign" key={campaign.id}>
               <div><span className="am-eyebrow">{campaign.objective?.replaceAll("_", " ")}</span><h2>{campaign.name}</h2><p>{new Date(campaign.starts_at).toLocaleDateString()} – {new Date(campaign.ends_at).toLocaleDateString()}</p><small className="am-help">Creator pool {Number(campaign.audience_definition?.creator_pool_ep || 0).toLocaleString()} EP · commission {Number(campaign.audience_definition?.commission_ep || 0).toLocaleString()} EP ({campaign.audience_definition?.fee_mode === "on_top" ? "on top" : "included"})</small></div>
               <div className="am-campaign-meta"><strong>{Number(campaign.escrow_ep || 0).toLocaleString()} EP</strong><span className={`am-status ${campaign.status}`}>{campaign.status}</span></div>
+              <button className="am-secondary" onClick={() => setRecordCampaignId(campaign.id)}><ShieldCheck size={15} /> Ad record dashboard</button>
               <button className="am-secondary" onClick={() => toggleReport(campaign.id)}>{openReport === campaign.id ? "Hide report" : "View report"}</button>
               {["active", "funded", "paused"].includes(campaign.status) && (new Date(campaign.ends_at).getTime() + 7 * 86400000 <= Date.now()
                 ? <button className="am-secondary" disabled={saving} onClick={() => settle(campaign)}>Settle campaign</button>
@@ -332,7 +356,19 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
             </article>
           ))}</div>}
         </section>}
+
+        {view === "records" && !loading && <section>
+          <div className="am-heading"><span className="am-eyebrow">YOUR PARTICIPATION</span><h1>Ad records.</h1><p>Campaigns where you have a tracked ad event. Your event history stays private to your account.</p></div>
+          {!myAdRecords.length ? <div className="am-empty"><ShieldCheck size={22} /><strong>No ad records yet</strong><p>After a tracked impression or action, the campaign record will be saved here.</p></div> : <div className="am-campaigns">{myAdRecords.map((record) => (
+            <article className="am-campaign" key={record.campaign_id}>
+              <div><span className="am-eyebrow">{record.objective?.replaceAll("_", " ")}</span><h2>{record.campaign_name}</h2><p>{formatRecordEvents(record.event_types)} · {Number(record.event_count || 0).toLocaleString()} events</p><small className="am-help"><Clock3 size={13} /> Last recorded {new Date(record.last_event_at).toLocaleString()}</small></div>
+              <span className={`am-status ${record.campaign_status}`}>{record.campaign_status}</span>
+              <button className="am-secondary" onClick={() => setRecordCampaignId(record.campaign_id)}><ShieldCheck size={15} /> Open ad record</button>
+            </article>
+          ))}</div>}
+        </section>}
       </main>
+      {recordCampaignId && <AdRecordDashboard campaignId={recordCampaignId} onClose={() => setRecordCampaignId(null)} />}
       <style>{`
         .am-shell{position:fixed;inset:0;z-index:120000;background:#07100c;color:#f1f5ef;font-family:Manrope,Inter,system-ui,sans-serif;overflow:auto}
         .am-header{height:68px;display:flex;align-items:center;gap:14px;padding:0 clamp(16px,4vw,48px);border-bottom:1px solid #ffffff14;background:#09120eee;position:sticky;top:0;z-index:3;backdrop-filter:blur(16px)}
@@ -348,7 +384,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         .am-offers,.am-campaigns{display:grid;gap:12px;margin-top:18px}.am-offer,.am-campaign{padding:18px;border:1px solid #ffffff15;border-radius:16px;background:#0d1711}.am-offer-head,.am-campaign{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.am-offer h2,.am-campaign h2{font-size:18px;margin:7px 0}.am-offer-head p,.am-campaign p{color:#88968b;font-size:11px;margin:0 0 13px}.am-status{display:inline-flex;padding:6px 9px;border-radius:20px;background:#ffffff0e;color:#aab8ad;font-size:10px;text-transform:capitalize}.am-status.pending,.am-status.active{background:#8acb3818;color:#c4ef95}.am-offer video{max-height:280px}.am-offer-facts{display:flex;flex-wrap:wrap;gap:15px;margin:14px 0;color:#d6e5d6;font-size:11px}.am-offer-facts span{display:flex;align-items:center;gap:6px}.am-offer-facts svg{color:#b4e881}.am-offer-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.am-campaign{align-items:center;flex-wrap:wrap}.am-campaign>div:first-child{flex:1;min-width:180px}.am-campaign-meta{display:grid;justify-items:end;gap:8px}.am-campaign-meta strong{font-size:13px}.am-settled{display:flex;align-items:center;gap:5px;color:#b9ee8c;font-size:11px}.am-empty{min-height:200px;display:grid;place-content:center;justify-items:center;gap:9px;border:1px dashed #ffffff22;border-radius:16px;text-align:center;padding:20px}.am-empty svg{color:#b5e982}.am-empty strong{font-size:14px}.am-empty p{max-width:420px;color:#8c9a8f;font-size:11px;line-height:1.6}.am-alert{margin:0 0 14px;padding:12px 14px;border-radius:10px;font-size:12px}.am-alert.error{border:1px solid #ef777744;background:#ef777714;color:#ffb1ab}.am-alert.success{border:1px solid #a9e76b44;background:#a9e76b12;color:#c8f49f}.am-loading{padding:22px;color:#91a096;font-size:12px}
         .am-report{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;padding:14px;border:1px solid #ffffff13;border-radius:12px;background:#070e09}.am-report div{display:grid;gap:5px}.am-report span,.am-report small{color:#89988d;font-size:10px}.am-report b{font-size:12px}.am-report small{grid-column:1/-1;line-height:1.5;margin-top:4px}
         @media(max-width:760px){.am-grid{grid-template-columns:1fr}.am-form-layout{grid-template-columns:1fr}.am-aside{grid-template-columns:1fr 1fr}.am-metrics{grid-template-columns:1fr}.am-metrics article{grid-template-columns:1fr auto}.am-metrics small{grid-column:1/-1}.am-main{padding-top:20px}}
-        @media(max-width:520px){.am-brand small{display:none}.am-header{gap:9px}.am-balance{font-size:11px}.am-nav{top:68px}.am-aside{grid-template-columns:1fr}.am-two{grid-template-columns:1fr}.am-offer-actions{justify-content:stretch}.am-offer-actions button{flex:1}}
+        @media(max-width:520px){.am-brand small{display:none}.am-header{gap:9px}.am-balance{font-size:11px}.am-aside{grid-template-columns:1fr}.am-two{grid-template-columns:1fr}.am-offer-actions{justify-content:stretch}.am-offer-actions button{flex:1}}
         .am-shell{isolation:isolate;background:#060b09;scrollbar-color:#344539 #080e0b}
         .am-shell:before,.am-shell:after{position:fixed;inset:0;content:"";pointer-events:none}
         .am-shell:before{z-index:-2;background:radial-gradient(ellipse at 12% 8%,rgba(116,210,61,.16),transparent 30%),radial-gradient(ellipse at 88% 26%,rgba(67,160,139,.12),transparent 33%),radial-gradient(ellipse at 48% 100%,rgba(109,82,186,.12),transparent 38%),linear-gradient(145deg,#07100c 0%,#080d0c 54%,#070a0f 100%)}
@@ -359,7 +395,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         .am-brand b{letter-spacing:-.02em}
         .am-balance{padding:9px 12px;border:1px solid rgba(193,245,143,.16);border-radius:999px;background:rgba(151,215,84,.07)}
         .am-nav{background:rgba(7,13,10,.72);backdrop-filter:blur(18px);border-color:rgba(216,255,220,.08)}
-        .am-nav button{transition:color .2s ease,background .2s ease,border-color .2s ease}.am-nav button:hover{color:#eaf8e3;background:#ffffff08}
+        .am-nav button{display:inline-flex;align-items:center;gap:7px;transition:color .2s ease,background .2s ease,border-color .2s ease}.am-nav button:hover{color:#eaf8e3;background:#ffffff08}
         .am-nav button.active{background:linear-gradient(120deg,rgba(177,239,113,.16),rgba(75,172,140,.1));box-shadow:inset 0 0 0 1px rgba(186,239,135,.06)}
         .am-main>section{animation:am-enter .38s cubic-bezier(.2,.7,.25,1) both}
         .am-hero{min-height:320px;display:flex;flex-direction:column;justify-content:center;border-color:rgba(196,255,149,.17);background:radial-gradient(ellipse at 80% 6%,rgba(173,239,105,.18),transparent 34%),radial-gradient(ellipse at 100% 100%,rgba(78,180,158,.14),transparent 43%),linear-gradient(125deg,rgba(19,34,25,.92),rgba(10,18,14,.86) 55%,rgba(10,17,19,.9));box-shadow:0 30px 90px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.06)}
@@ -398,7 +434,13 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         .am-note{background:rgba(186,152,69,.06);border-color:rgba(230,189,101,.22)}
         @keyframes am-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
         @media(max-width:760px){.am-hero{min-height:290px}.am-hero:after{right:-16%;opacity:.55}.am-hero:before{right:-3%;opacity:.55}.am-grid .am-panel{min-height:0}}
-        @media(max-width:520px){.am-hero{min-height:280px;padding:26px 22px}.am-hero h1{font-size:46px}.am-hero:after{width:230px;right:-110px}.am-hero:before{width:140px;right:-62px}.am-main{padding-bottom:40px}.am-metrics{gap:8px}.am-metrics article{min-height:82px;padding:14px 16px}.am-nav{gap:4px;padding-top:9px;padding-bottom:9px}.am-nav button{padding:9px 11px;font-size:11px}.am-report{grid-template-columns:repeat(2,1fr)}}
+        @media(max-width:760px){
+          .am-nav{position:fixed;top:auto;right:0;bottom:0;left:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;overflow:visible;padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(216,255,220,.1);border-bottom:0;background:rgba(7,13,10,.96);box-shadow:0 -10px 30px rgba(0,0,0,.32)}
+          .am-nav button{min-width:0;min-height:48px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:5px 1px;border-radius:10px;font-size:9px;line-height:1;white-space:nowrap}
+          .am-nav button svg{flex:none}
+          .am-main{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}
+        }
+        @media(max-width:520px){.am-hero{min-height:280px;padding:26px 22px}.am-hero h1{font-size:46px}.am-hero:after{width:230px;right:-110px}.am-hero:before{width:140px;right:-62px}.am-main{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}.am-metrics{gap:8px}.am-metrics article{min-height:82px;padding:14px 16px}.am-nav{gap:4px}.am-report{grid-template-columns:repeat(2,1fr)}}
         @media(prefers-reduced-motion:reduce){.am-main>section{animation:none}.am-icon,.am-primary,.am-secondary,.am-panel,.am-metrics article,.am-topics button{transition:none}}
       `}</style>
     </div>

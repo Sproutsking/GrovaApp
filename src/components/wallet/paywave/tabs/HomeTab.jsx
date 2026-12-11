@@ -25,21 +25,8 @@ const iconFor = (reason="") => {
 
 const CSS = `
   @keyframes ht-live { 0%,100%{opacity:.55;transform:scale(1)} 50%{opacity:1;transform:scale(1.18)} }
-  @keyframes ht-glow { 0%,100%{box-shadow:0 0 28px rgba(163,230,53,0.05),0 20px 50px rgba(0,0,0,0.5)} 50%{box-shadow:0 0 48px rgba(163,230,53,0.12),0 20px 50px rgba(0,0,0,0.5)} }
-  @keyframes ht-orb  { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-10px) scale(1.05)} }
-  @keyframes ht-sweep { 0%{left:-100%} 100%{left:160%} }
   @keyframes ht-up   { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
-  .ht-card { animation: ht-glow 4.5s ease-in-out infinite; }
-  .ht-orb1 { animation: ht-orb 7s ease-in-out infinite; }
-  .ht-orb2 { animation: ht-orb 9s ease-in-out 1.8s infinite reverse; }
   .ht-row  { animation: ht-up .28s ease both; }
-  .ht-sweep {
-    position:absolute; top:0; left:-100%; width:50%; height:100%;
-    background:linear-gradient(90deg,transparent,rgba(255,255,255,0.028),transparent);
-    transform:skewX(-18deg);
-    animation: ht-sweep 6s ease-in-out 2.5s infinite;
-    pointer-events:none;
-  }
 `;
 
 export default function HomeTab({
@@ -112,10 +99,10 @@ export default function HomeTab({
   const initials    = displayName.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
 
   const QUICK = [
-    { icon:Smartphone, label:"Airtime",  page:"airtime",     grad:"linear-gradient(145deg,#9333ea,#6d28d9)", glow:"rgba(147,51,234,0.4)"  },
-    { icon:Wifi,        label:"Data",     page:"data",        grad:"linear-gradient(145deg,#2563eb,#1d4ed8)", glow:"rgba(37,99,235,0.4)"   },
-    { icon:Tv,          label:"TV",       page:"tv",          grad:"linear-gradient(145deg,#ea580c,#c2410c)", glow:"rgba(234,88,12,0.4)"   },
-    { icon:FileText,    label:"Bills",    page:"bills",       grad:"linear-gradient(145deg,#d4a847,#b45309)", glow:"rgba(212,168,71,0.4)"  },
+    { icon:Smartphone, label:"Airtime", page:"airtime", grad:"linear-gradient(145deg,#4c2375,#34194f)" },
+    { icon:Wifi, label:"Data", page:"data", grad:"linear-gradient(145deg,#1d4777,#163556)" },
+    { icon:Tv, label:"TV", page:"tv", grad:"linear-gradient(145deg,#74371e,#512717)" },
+    { icon:FileText, label:"Bills", page:"bills", grad:"linear-gradient(145deg,#72551d,#493610)" },
   ];
 
   return (
@@ -138,7 +125,7 @@ export default function HomeTab({
               width:22, height:22, borderRadius:6,
               background:"linear-gradient(135deg,#a3e635,#65a30d)",
               display:"flex", alignItems:"center", justifyContent:"center",
-              boxShadow:"0 3px 10px rgba(163,230,53,0.3)", flexShrink:0,
+              border:"1px solid rgba(200,245,100,0.45)", flexShrink:0,
             }}>
               <Zap size={11} color="#060e02" strokeWidth={2.5} />
             </div>
@@ -166,29 +153,14 @@ export default function HomeTab({
       <div className="ht-card" style={{
         borderRadius:20, marginBottom:12, position:"relative",
         overflow:"hidden",
-        background:"linear-gradient(158deg,#0e1c0a 0%,#0b1509 40%,#060d05 100%)",
-        border:"1px solid rgba(163,230,53,0.17)",
+        background:"#111811",
+        border:"1px solid rgba(163,230,53,0.32)",
       }}>
         {/* Lime top strip */}
         <div style={{
           position:"absolute", top:0, left:0, right:0, height:2,
           background:"linear-gradient(90deg,transparent,#84cc16 25%,#a3e635 50%,#65a30d 80%,transparent)",
         }} />
-        {/* Orbs */}
-        <div className="ht-orb1" style={{
-          position:"absolute", top:-45, right:-35, width:170, height:170,
-          borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(163,230,53,0.07) 0%,transparent 70%)",
-          filter:"blur(24px)", pointerEvents:"none",
-        }} />
-        <div className="ht-orb2" style={{
-          position:"absolute", bottom:-35, left:5, width:130, height:130,
-          borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(212,168,71,0.06) 0%,transparent 70%)",
-          filter:"blur(20px)", pointerEvents:"none",
-        }} />
-        <div className="ht-sweep" />
-
         <div style={{ position:"relative", padding:"16px 16px 14px" }}>
           {/* Meta row */}
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
@@ -196,9 +168,10 @@ export default function HomeTab({
               <div style={{
                 width:28, height:28, borderRadius:7,
                 background:"linear-gradient(135deg,#a3e635,#65a30d)",
+                border:"1px solid rgba(200,245,100,0.45)",
                 display:"flex", alignItems:"center", justifyContent:"center",
                 fontFamily:"var(--fd)", fontSize:11, fontWeight:800, color:"#060e02",
-                flexShrink:0, boxShadow:"0 3px 9px rgba(163,230,53,0.28)",
+                flexShrink:0,
               }}>{initials[0]||"U"}</div>
               <div>
                 <span style={{
@@ -218,7 +191,6 @@ export default function HomeTab({
                 <div style={{
                   width:5, height:5, borderRadius:"50%",
                   background:"#a3e635",
-                  boxShadow:"0 0 5px rgba(163,230,53,0.9)",
                   animation:"ht-live 2.5s ease-in-out infinite",
                 }} />
                 <span style={{ fontSize:"calc((8.5px) + 1px)", color:"rgba(163,230,53,0.5)",
@@ -244,7 +216,6 @@ export default function HomeTab({
             <div style={{
               fontFamily:"var(--fd)", fontSize:37, fontWeight:800,
               letterSpacing:"-0.05em", lineHeight:1, color:"#fff",
-              textShadow:showBalance?"0 2px 12px rgba(255,255,255,0.06)":"none",
               WebkitTextStroke:showBalance?"0px":"2px rgba(255,255,255,0.1)",
               transition:"all .28s",
             }}>
@@ -286,8 +257,8 @@ export default function HomeTab({
       <div style={{
         display:"flex", alignItems:"center", gap:8,
         padding:"8px 11px", borderRadius:10,
-        background:"rgba(163,230,53,0.04)",
-        border:"1px solid rgba(163,230,53,0.09)",
+        background:"#121911",
+        border:"1px solid rgba(163,230,53,0.18)",
         marginBottom:16,
       }}>
         <div style={{
@@ -308,10 +279,10 @@ export default function HomeTab({
       <div className="quick-grid">
         {QUICK.map((item,i) => (
           <button key={i} className="quick-btn" onClick={() => setPage(item.page)}>
-            <div className="quick-icon" style={{
-              background:item.grad, width:50, height:50,
-              boxShadow:`0 7px 20px ${item.glow},0 3px 7px rgba(0,0,0,0.35),inset 0 1px 0 rgba(255,255,255,0.14)`,
-            }}>
+          <div className="quick-icon" style={{
+            background:item.grad, width:50, height:50,
+            border:"1px solid rgba(255,255,255,0.12)",
+          }}>
               <item.icon size={21} color="#fff" strokeWidth={1.8} />
             </div>
             <span className="quick-lbl">{item.label}</span>
@@ -321,8 +292,8 @@ export default function HomeTab({
 
       {/* ── RECENT ACTIVITY ── */}
       <div style={{
-        background:"rgba(255,255,255,0.016)",
-        border:"1px solid rgba(255,255,255,0.052)",
+        background:"#101410",
+        border:"1px solid rgba(255,255,255,0.1)",
         borderRadius:16, overflow:"hidden", marginBottom:6,
       }}>
         {/* Header */}
@@ -344,7 +315,7 @@ export default function HomeTab({
               {[1,2,3].map(i => (
                 <div key={i} style={{
                   height:50, borderRadius:10,
-                  background:"rgba(255,255,255,0.025)",
+                  background:"#171c17",
                   animation:`pw-shimmer 1.4s ease-in-out ${i*0.08}s infinite`,
                 }} />
               ))}

@@ -33,6 +33,33 @@ describe("projectXrdPublicView", () => {
     expect(projection.claims.map(({ id }) => id)).toEqual(["published-public"]);
   });
 
+  it("preserves only recognized Education categories in the public projection", () => {
+    const projection = projectXrdPublicView({
+      claims: [
+        {
+          id: "secondary",
+          record_type: "education",
+          education_level: "secondary",
+          lifecycle_status: "published",
+          visibility: "public",
+        },
+        {
+          id: "unsafe-category",
+          record_type: "education",
+          education_level: "unknown",
+          structured_claim: { educationLevel: "unknown" },
+          lifecycle_status: "published",
+          visibility: "public",
+        },
+      ],
+    });
+
+    expect(projection.claims).toEqual([
+      expect.objectContaining({ id: "secondary", education_level: "secondary" }),
+      expect.objectContaining({ id: "unsafe-category", education_level: null }),
+    ]);
+  });
+
   it("removes hidden evidence links, graph edges, bindings, and remarks", () => {
     const projection = projectXrdPublicView({
       evidenceItems: [

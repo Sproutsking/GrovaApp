@@ -255,9 +255,7 @@ export const GLOBAL_STYLES = `
   .pw-hdr {
     position: sticky; top: 0;
     height: var(--hdr-h);
-    background: rgba(5,7,10,0.94);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
+    background: #05070a;
     border-bottom: 1px solid var(--b1);
     padding: 0 var(--px);
     display: flex; align-items: center; gap: 9px;

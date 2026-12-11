@@ -1,5 +1,5 @@
 // ============================================================================
-// public/service-worker.js — Xeevia v13 STANDALONE PRESERVATION
+// public/service-worker.js — Xeevia v14 STANDALONE PRESERVATION
 // ============================================================================
 // FIXES vs v12:
 //   [FIX-SW-1] REMOVED the aggressive "wipe all old caches then skipWaiting"
@@ -30,13 +30,14 @@
 // Force a fresh service-worker install when the app UI has been updated.
 // This is the cache-busting step that prevents stale browsers from continuing to
 // serve the old shell after a layout fix has already been pushed.
-const CACHE_NAME = "xeevia-v2026-sw20";
+const CACHE_NAME = "xeevia-v2026-sw22";
 const CLOUDINARY_CACHE = "xeevia-cloudinary-v1";
 const CLOUDINARY_DOMAINS = ["res.cloudinary.com"];
-const SW_VERSION = "xeevia-1.0.20";
+const SW_VERSION = "xeevia-1.0.23";
 const DB_NAME = "xeevia-sw-db";
 const DB_VERSION = 1;
 const STORE_NAME = "pending-payloads";
+const PUSH_ONLY = new URL(self.location.href).searchParams.has("push-only");
 
 const STATIC_ASSETS = [
   "/",
@@ -46,6 +47,7 @@ const STATIC_ASSETS = [
   "/favicon.png",
   "/logo192.png",
   "/logo512.png",
+  "/notification-icon.png",
 ];
 
 // ─── IndexedDB ────────────────────────────────────────────────────────────────
@@ -116,7 +118,11 @@ async function getAllPendingPayloads() {
 // We simply pre-cache static assets and let the browser activate us naturally
 // on the next page load. This preserves the PWA standalone display mode.
 self.addEventListener("install", (event) => {
-  console.log("[SW v13] Installing", CACHE_NAME);
+  console.log("[SW v14] Installing", CACHE_NAME);
+  if (PUSH_ONLY) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches
       .open(CACHE_NAME)
@@ -141,7 +147,11 @@ self.addEventListener("install", (event) => {
 // [FIX-SW-3] Old cache cleanup happens here — safe because by the time
 // activate fires, the new SW is fully in control and the app has reloaded.
 self.addEventListener("activate", (event) => {
-  console.log("[SW v13] Activating", CACHE_NAME);
+  console.log("[SW v14] Activating", CACHE_NAME);
+  if (PUSH_ONLY) {
+    event.waitUntil(self.clients.claim());
+    return;
+  }
   event.waitUntil(
     caches
       .keys()
@@ -150,7 +160,7 @@ self.addEventListener("activate", (event) => {
           keys
             .filter((k) => k !== CACHE_NAME)
             .map((k) => {
-              console.log("[SW v13] Deleting old cache:", k);
+              console.log("[SW v14] Deleting old cache:", k);
               return caches.delete(k);
             }),
         ),
@@ -193,6 +203,7 @@ function isCloudinaryVideoRequest(request) {
 }
 
 self.addEventListener("fetch", (event) => {
+  if (PUSH_ONLY) return;
   if (event.request.method !== "GET") return;
 
   if (isCloudinaryRequest(event.request)) {
@@ -322,11 +333,11 @@ function _markSeen(payload) {
 // ─── Push Event ───────────────────────────────────────────────────────────────
 self.addEventListener("push", (event) => {
   if (!event.data) {
-    console.warn("[SW v13] Push received with no data.");
+    console.warn("[SW v14] Push received with no data.");
     event.waitUntil(
       self.registration.showNotification("Xeevia", {
         body: "You have a new notification",
-        icon: "/logo192.png",
+        icon: "/notification-icon.png",
         badge: "/logo192.png",
         tag: `fallback_${Date.now()}`,
         data: { url: "/", type: "general" },
@@ -339,7 +350,7 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data.json();
   } catch (parseErr) {
-    console.warn("[SW v13] Push payload is not valid JSON:", parseErr.message);
+    console.warn("[SW v14] Push payload is not valid JSON:", parseErr.message);
     const text = event.data.text() || "";
     payload = {
       title: "Xeevia",
@@ -363,7 +374,7 @@ self.addEventListener("push", (event) => {
   }
 
   const type = payload?.data?.type || "general";
-  console.log("[SW v13] Push received — type:", type);
+  console.log("[SW v14] Push received — type:", type);
 
   if (type !== "call_cancelled") storePayload(payload);
 
@@ -395,19 +406,19 @@ self.addEventListener("push", (event) => {
       }
 
       if (_isDuplicatePush(payload)) {
-        console.debug("[SW v13] Deduplicated:", type);
+        console.debug("[SW v14] Deduplicated:", type);
         return;
       }
       _markSeen(payload);
 
-      if (type === "dm") {
-        await _showOsNotificationSafe(payload);
-        return;
-      }
-
       const focusedClient = clientList.find(
         (c) => c.visibilityState === "visible",
       );
+      if (type === "dm") {
+        if (!focusedClient) await _showOsNotificationSafe(payload);
+        return;
+      }
+
       if (!focusedClient) {
         await _showOsNotificationSafe(payload);
       }
@@ -421,14 +432,14 @@ async function _showOsNotificationSafe(payload) {
     await _showOsNotification(payload);
   } catch (err) {
     console.error(
-      "[SW v13] _showOsNotification threw:",
+      "[SW v14] _showOsNotification threw:",
       err.message,
       "— showing fallback",
     );
     try {
       await self.registration.showNotification(payload?.title || "Xeevia", {
         body: payload?.body || "New notification",
-        icon: "/logo192.png",
+        icon: "/notification-icon.png",
         badge: "/logo192.png",
         tag: `err_fallback_${Date.now()}`,
         data: {
@@ -438,7 +449,7 @@ async function _showOsNotificationSafe(payload) {
       });
     } catch (fbErr) {
       console.error(
-        "[SW v13] Fallback notification also failed:",
+        "[SW v14] Fallback notification also failed:",
         fbErr.message,
       );
     }
@@ -452,7 +463,7 @@ function _showOsNotification(payload) {
   const notifId =
     data.notification_id ||
     data.call_id ||
-    data.entity_id ||
+    (type === "dm" ? null : data.entity_id) ||
     `xeevia_${Date.now()}`;
   const isCall = type === "incoming_call";
   const isDM = type === "dm";
@@ -460,15 +471,15 @@ function _showOsNotification(payload) {
   const tag = isCall
     ? `call_${data.call_id || notifId}`
     : isDM
-      ? `dm_${data.conversation_id || notifId}`
+      ? `dm_${notifId}`
       : `notif_${notifId}`;
 
   const options = {
     body: payload.body || _defaultBody(type, data),
-    icon: "/logo192.png",
+    icon: "/notification-icon.png",
     badge: "/logo192.png",
     tag,
-    renotify: true,
+    renotify: !isDM,
     silent: false,
     requireInteraction: isCall,
     vibrate: isCall
@@ -478,13 +489,13 @@ function _showOsNotification(payload) {
         : [150],
     actions: isCall
       ? [
-          { action: "accept", title: "✅ Accept" },
-          { action: "decline", title: "❌ Decline" },
+          { action: "accept", title: "Answer" },
+          { action: "decline", title: "Decline" },
         ]
       : isDM
         ? [
-            { action: "view", title: "💬 Open" },
-            { action: "dismiss", title: "Dismiss" },
+            { action: "reply", title: "Reply" },
+            { action: "view", title: "Open" },
           ]
         : [
             { action: "view", title: "View" },
@@ -492,6 +503,7 @@ function _showOsNotification(payload) {
           ],
     data: {
       url: data.url || _defaultUrl(type, data),
+      reply_url: data.reply_url || null,
       type,
       entity_id: data.entity_id || null,
       notification_id: notifId,
@@ -501,6 +513,8 @@ function _showOsNotification(payload) {
       call_type: data.call_type || data.callType || "audio",
       caller_avatar_id: data.caller_avatar_id || data.callerAvatarId || null,
       actor_user_id: data.actor_user_id || null,
+      community_id: data.community_id || null,
+      channel_id: data.channel_id || null,
     },
   };
 
@@ -512,7 +526,7 @@ function _defaultBody(type, data) {
     data?.caller_name || data?.callerName || data?.senderName || "Someone";
   const ct = data?.call_type || data?.callType || "audio";
   const map = {
-    incoming_call: `${name} is calling — tap to answer ${ct === "video" ? "📹" : "📞"}`,
+    incoming_call: `Incoming ${ct === "video" ? "video" : "voice"} call`,
     dm: data?.message || "New message",
     like: "liked your post",
     comment: "commented on your post",
@@ -527,6 +541,7 @@ function _defaultBody(type, data) {
     payment_confirmed: "Payment confirmed",
     transfer_received: "You received money",
     milestone_followers: "Milestone reached! 🎉",
+    community_message: "New message in your community",
   };
   return map[type] || "";
 }
@@ -534,7 +549,9 @@ function _defaultBody(type, data) {
 function _defaultUrl(type, data) {
   const map = {
     incoming_call: "/messages",
-    dm: "/messages",
+    dm: data?.actor_user_id
+      ? `/messages?openUser=${encodeURIComponent(data.actor_user_id)}`
+      : "/messages",
     like: data?.entity_id ? `/post/${data.entity_id}` : "/",
     comment: data?.entity_id ? `/post/${data.entity_id}` : "/",
     comment_reply: data?.entity_id ? `/post/${data.entity_id}` : "/",
@@ -550,6 +567,7 @@ function _defaultUrl(type, data) {
     transfer_received: "/account",
     transfer_sent: "/account",
     milestone_followers: "/account",
+    community_message: data?.url || "/",
   };
   return map[type] || data?.url || "/";
 }
@@ -565,24 +583,10 @@ self.addEventListener("notificationclick", (event) => {
 
   if (type === "incoming_call") {
     if (action === "accept") {
-      event.waitUntil(
-        _focusOrOpen("/messages").then((client) => {
-          if (client) {
-            try {
-              client.postMessage({
-                type: "CALL_ACCEPTED_FROM_NOTIFICATION",
-                data: {
-                  call_id: data.call_id,
-                  caller_name: data.caller_name,
-                  call_type: data.call_type,
-                  caller_avatar_id: data.caller_avatar_id,
-                  actor_user_id: data.actor_user_id,
-                },
-              });
-            } catch (_) {}
-          }
-        }),
-      );
+      const acceptUrl = data.call_id
+        ? `/messages?accept_call=${encodeURIComponent(data.call_id)}`
+        : "/messages";
+      event.waitUntil(_focusOrOpen(acceptUrl));
       return;
     }
     if (action === "decline") {
@@ -608,7 +612,11 @@ self.addEventListener("notificationclick", (event) => {
 
   if (action === "dismiss") return;
 
-  const url = data.url || _defaultUrl(type, data);
+  const url = type === "dm" && action === "reply"
+    ? data.reply_url || (data.actor_user_id
+      ? `/messages?openUser=${encodeURIComponent(data.actor_user_id)}&focusComposer=1`
+      : data.url || _defaultUrl(type, data))
+    : data.url || _defaultUrl(type, data);
   event.waitUntil(
     _focusOrOpen(url).then((client) => {
       if (client) {
@@ -653,7 +661,7 @@ self.addEventListener("message", (event) => {
       // update card — never automatically. This means the app reloads
       // cleanly with a full cache already populated, so Chrome never
       // sees a blank/broken manifest during the transition.
-      console.log("[SW v13] SKIP_WAITING received — user-initiated update");
+      console.log("[SW v14] SKIP_WAITING received — user-initiated update");
       self.skipWaiting();
       break;
 
@@ -732,7 +740,7 @@ async function _focusOrOpen(url) {
     const newClient = await self.clients.openWindow(absoluteUrl);
     return newClient;
   } catch (err) {
-    console.error("[SW v13] Failed to open window:", err);
+    console.error("[SW v14] Failed to open window:", err);
     return null;
   }
 }

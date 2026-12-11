@@ -115,4 +115,144 @@ describe("firebaseService runtime configuration", () => {
     await expect(initializeFirebase("user-1")).resolves.toBe(false);
     expect(window.firebase.initializeApp).not.toHaveBeenCalled();
   });
+
+  it("refuses to reuse a Firebase app with a different API key", async () => {
+    const { supabase } = require("../config/supabase");
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        firebase: {
+          apiKey: "current-api-key",
+          projectId: "xeevia-project",
+          messagingSenderId: "123456",
+          appId: "app-id",
+        },
+        vapidKey: "public-vapid-key",
+      },
+      error: null,
+    });
+    window.firebase.apps.push({
+      name: "[DEFAULT]",
+      options: {
+        apiKey: "stale-api-key",
+        projectId: "xeevia-project",
+        messagingSenderId: "123456",
+        appId: "app-id",
+      },
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const { getFirebaseLastError, initializeFirebase } = await import("./firebaseService");
+    await expect(initializeFirebase("user-1")).resolves.toBe(false);
+
+    expect(getFirebaseLastError()).toMatch(/apiKey/);
+    expect(window.firebase.messaging).not.toHaveBeenCalled();
+  });
+
+  it("refreshes Firebase Installation auth once after FCM rejects it", async () => {
+    const { supabase } = require("../config/supabase");
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        firebase: {
+          apiKey: "public-api-key",
+          projectId: "xeevia-project",
+          messagingSenderId: "123456",
+          appId: "app-id",
+        },
+        vapidKey: "public-vapid-key",
+      },
+      error: null,
+    });
+
+    const installationGetToken = jest.fn().mockResolvedValue("refreshed-auth-token");
+    window.firebase.installations = jest.fn(() => ({
+      getToken: installationGetToken,
+    }));
+    const fcmGetToken = jest
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(
+          new Error("Request is missing required authentication credential"),
+          { code: "messaging/token-subscribe-failed" },
+        ),
+      )
+      .mockResolvedValueOnce("fcm-registration-token");
+    window.firebase.messaging.mockReturnValue({ getToken: fcmGetToken });
+
+    const { getFcmToken, initializeFirebase } = await import("./firebaseService");
+    await expect(initializeFirebase("user-1")).resolves.toBe(true);
+    await expect(getFcmToken("user-1")).resolves.toBe("fcm-registration-token");
+
+    expect(installationGetToken).toHaveBeenCalledWith(true);
+    expect(fcmGetToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("requests browser permission before starting asynchronous Firebase setup", async () => {
+    const { supabase } = require("../config/supabase");
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        firebase: {
+          apiKey: "public-api-key",
+          projectId: "xeevia-project",
+          messagingSenderId: "123456",
+          appId: "app-id",
+        },
+        vapidKey: "public-vapid-key",
+      },
+      error: null,
+    });
+
+    let grantPermission;
+    window.Notification.requestPermission = jest.fn(
+      () => new Promise((resolve) => {
+        grantPermission = resolve;
+      }),
+    );
+
+    const { requestPermission } = await import("./firebaseService");
+    const permissionRequest = requestPermission("user-1");
+
+    expect(window.Notification.requestPermission).toHaveBeenCalledTimes(1);
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+
+    grantPermission("granted");
+    await expect(permissionRequest).resolves.toBe(true);
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("get-push-config", {
+      body: {},
+    });
+  });
+
+  it("fails FCM token generation instead of hanging when Firebase never returns a token", async () => {
+    const { supabase } = require("../config/supabase");
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        firebase: {
+          apiKey: "public-api-key",
+          projectId: "xeevia-project",
+          messagingSenderId: "123456",
+          appId: "app-id",
+        },
+        vapidKey: "public-vapid-key",
+      },
+      error: null,
+    });
+    window.firebase.messaging.mockReturnValue({
+      getToken: jest.fn(() => new Promise(() => {})),
+    });
+
+    const { getFcmToken, getFirebaseLastError, initializeFirebase } = await import("./firebaseService");
+    await expect(initializeFirebase("user-1")).resolves.toBe(true);
+
+    jest.useFakeTimers();
+    const tokenRequest = getFcmToken("user-1");
+    try {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      jest.advanceTimersByTime(15000);
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+
+      await expect(tokenRequest).resolves.toBeNull();
+      expect(getFirebaseLastError()).toMatch(/FCM token generation timed out/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

@@ -496,3 +496,13 @@ verify_jwt = true
 [functions.community-bot-inbound]
 enabled = true
 verify_jwt = false
+
+[functions.xrd-institution-response]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/xrd-institution-response/index.ts"
+
+[functions.sync-x-evidence]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/sync-x-evidence/index.ts"

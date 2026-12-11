@@ -5,6 +5,7 @@ import {
   ChevronDown, ArrowLeft, Settings2, Hash, Megaphone, Volume2,
 } from "lucide-react";
 import MessageList from "../components/MessageList";
+import MessageDeletionControls from "../../Messages/MessageDeletionControls";
 import { ReactionBurst } from "../components/ReactionSystem";
 import ContextMenu from "../components/ContextMenu";
 import ChannelContextMenu from "../components/ChannelContextMenu";
@@ -28,6 +29,7 @@ import communityService from "../../../services/community/communityService";
 import communityCache from "../../../services/community/communityCache";
 import roleService from "../../../services/community/roleService";
 import communityUnreadService from "../../../services/community/communityUnreadService";
+import communityNotificationService from "../../../services/community/communityNotificationService";
 import UserProfileModal from "../../Modals/UserProfileModal";
 import CommunityProfileModal from "../components/CommunityProfileModal";
 import ForwardMessageModal from "../components/ForwardMessageModal";
@@ -57,6 +59,8 @@ const ChatTab = ({
   const [channels, setChannels] = useState([]);
   const [verificationRouting, setVerificationRouting] = useState(null);
   const [channelUnreadCounts, setChannelUnreadCounts] = useState({});
+  const [personalChannelNotificationModes, setPersonalChannelNotificationModes] = useState({});
+  const [channelNotificationPreferencesLoading, setChannelNotificationPreferencesLoading] = useState(true);
   const [channelsReady, setChannelsReady] = useState(false);
   const [channelsRefreshing, setChannelsRefreshing] = useState(false);
   const [messages, setMessages] = useState(() =>
@@ -73,6 +77,8 @@ const ChatTab = ({
   const [showMenu, setShowMenu] = useState(false);
   const [sending, setSending] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [channelContextMenu, setChannelContextMenu] = useState(null);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const [createChannelCategory, setCreateChannelCategory] = useState("");
@@ -98,6 +104,15 @@ const ChatTab = ({
   const [profileTarget, setProfileTarget] = useState(null);
   const [communityProfileTarget, setCommunityProfileTarget] = useState(null);
   const currentUserBoost = useUserBoostTier(userId);
+  const selectedMessages = messages.filter((message) =>
+    selectedMessageIds.includes(String(message.id)),
+  );
+  const toggleMessageSelection = useCallback((message) => {
+    const messageId = String(message.id);
+    setSelectedMessageIds((current) => current.includes(messageId)
+      ? current.filter((id) => id !== messageId)
+      : [...current, messageId]);
+  }, []);
   const loadingOlderMessagesRef = useRef(false);
   const olderMessagesRequestRef = useRef(0);
   const pendingMessageScrollRestoreRef = useRef(null);
@@ -149,6 +164,31 @@ const ChatTab = ({
       supabase.removeChannel(unreadChannel).catch(() => {});
     };
   }, [channels, community?.id, selectedChannel?.id, userId]);
+
+  useEffect(() => {
+    let active = true;
+    if (!community?.id || !userId) {
+      setPersonalChannelNotificationModes({});
+      setChannelNotificationPreferencesLoading(false);
+      return undefined;
+    }
+
+    setChannelNotificationPreferencesLoading(true);
+    communityNotificationService.getPreferences(community.id, userId)
+      .then(({ channelModes }) => {
+        if (active) setPersonalChannelNotificationModes(channelModes);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error("[CommunityNotifications] Could not load channel overrides:", error);
+        setPersonalChannelNotificationModes({});
+      })
+      .finally(() => {
+        if (active) setChannelNotificationPreferencesLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [community?.id, userId]);
 
   useEffect(() => {
     if (!userId || currentUserBoost.loading) return;
@@ -320,6 +360,11 @@ const ChatTab = ({
   useEffect(() => {
     setReactionError("");
   }, [selectedChannel]);
+
+  useEffect(() => {
+    setSelectionMode(false);
+    setSelectedMessageIds([]);
+  }, [selectedChannel?.id]);
 
   useEffect(() => {
     let active = true;
@@ -876,6 +921,14 @@ const ChatTab = ({
   const isOfficialLinksChannel = selectedChannel?.name?.trim().toLowerCase() === "official-links";
   const hasAdminOverride = Boolean(userPermissions.administrator);
   const canManageChannels = userPermissions.manageChannels || hasAdminOverride || isOwner;
+  const hasChannelManageMessages = Object.prototype.hasOwnProperty.call(channelPermissions, "manageMessages");
+  const canManageMessages = Boolean(
+    hasAdminOverride || isOwner || (
+      hasChannelManageMessages
+        ? channelPermissions.manageMessages === true
+        : userPermissions.manageMessages === true
+    ),
+  );
   const canManageRoles = userPermissions.manageRoles || hasAdminOverride || isOwner;
   const canManageCommunity = userPermissions.manageCommunity || hasAdminOverride || isOwner;
   const canManageBackground = canManageCommunity || canManageChannels || hasAdminOverride;
@@ -1190,6 +1243,9 @@ const ChatTab = ({
                 message: msg,
               });
             }}
+            selectionMode={selectionMode}
+            selectedMessageIds={selectedMessageIds}
+            onToggleMessageSelection={toggleMessageSelection}
             onProfileClick={(user) => user?.id && setCommunityProfileTarget(user)}
             onChannelMention={(name) => {
               const channel = channels.find((item) => item.name.toLowerCase() === name.toLowerCase());
@@ -1271,6 +1327,24 @@ const ChatTab = ({
           {welcomeBrowse.active && <div className="welcome-browse-footer"><span>Browsing community channels</span><button type="button" onClick={browseNextWelcomeChannel} disabled={welcomeBrowse.viewed.length >= browseChannels.length}>Next channel</button><button type="button" onClick={cancelWelcomeBrowse}>Cancel</button></div>}
         </div>
 
+        {!selectedChannel?.integrations?.ticket
+          && !isOfficialLinksChannel
+          && selectedChannel?.tool_type !== "social_updates"
+          && <MessageDeletionControls
+            kind="community"
+            conversationId={selectedChannel?.id}
+            userId={userId}
+            canDeleteOthers={canManageMessages}
+            selectionMode={selectionMode}
+            selectedMessages={selectedMessages}
+            onCancelSelection={() => { setSelectionMode(false); setSelectedMessageIds([]); }}
+            onMessagesRemoved={(removedIds) => {
+              const removed = new Set(removedIds.map(String));
+              removed.forEach((messageId) => communityState.removeMessage(selectedChannel?.id, messageId));
+              setMessages((items) => items.filter((message) => !removed.has(String(message.id))));
+            }}
+          />}
+
         {reactionError && (
           <div className="chat-reaction-error" role="alert">
             <span>{reactionError}</span>
@@ -1278,7 +1352,7 @@ const ChatTab = ({
           </div>
         )}
 
-        {!isOfficialLinksChannel && <div className="chat-input-area">
+        {!isOfficialLinksChannel && !selectionMode && <div className="chat-input-area">
           <BackgroundDropdown
             currentTheme={backgroundId}
             onThemeChange={handleBackgroundChange}
@@ -1330,7 +1404,7 @@ const ChatTab = ({
           position={contextMenu}
           message={contextMenu.message}
           userId={userId}
-          permissions={userPermissions}
+          permissions={{ ...userPermissions, manageMessages: canManageMessages }}
           isOwner={isOwner}
           onClose={() => setContextMenu(null)}
           onReactionBurst={(emoji, anchor) => {
@@ -1364,6 +1438,11 @@ const ChatTab = ({
               );
               alert(error.message || "Failed to delete message");
             }
+          }}
+          onBeginDeleteSelection={() => {
+            setSelectionMode(true);
+            setSelectedMessageIds([String(contextMenu.message.id)]);
+            setContextMenu(null);
           }}
           onReaction={async (emoji) => {
             const msg = contextMenu.message;
@@ -1472,6 +1551,8 @@ const ChatTab = ({
         <ChannelContextMenu
           position={channelContextMenu}
           channel={channelContextMenu.channel}
+          mutedForMe={personalChannelNotificationModes[channelContextMenu.channel.id] === "none"}
+          notificationPreferencesLoading={channelNotificationPreferencesLoading}
           isOwner={isOwner}
           hasManagePermission={canManageChannels}
           isAdministrator={userPermissions.administrator || isOwner}
@@ -1488,6 +1569,18 @@ const ChatTab = ({
           }}
           onDelete={async () => {
             setChannelDeleteConfirm(channelContextMenu.channel);
+          }}
+          onToggleMuteForMe={async () => {
+            const channelId = channelContextMenu.channel.id;
+            const nextMode = personalChannelNotificationModes[channelId] === "none" ? "all" : "none";
+            try {
+              await communityNotificationService.setChannelMode(community.id, channelId, nextMode);
+              setPersonalChannelNotificationModes((current) => ({ ...current, [channelId]: nextMode }));
+              setChannelContextMenu(null);
+            } catch (error) {
+              console.error("Error updating personal channel notifications:", error);
+              alert(error.message || "Could not update your channel notification preference.");
+            }
           }}
           onTogglePrivacy={async () => {
             try {

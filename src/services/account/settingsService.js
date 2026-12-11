@@ -31,17 +31,17 @@ class SettingsService {
       const profile = profileRes.value.data;
       if (!profile) throw new Error("Profile not found");
 
-      // Notifications — default all OFF
+      // Notifications — default all ON
       const defaultPreferences = {
-        notify_profile_visits: false,
-        notify_comments:       false,
-        notify_likes:          false,
-        notify_shares:         false,
-        notify_followers:      false,
-        notify_unlocks:        false,
-        notify_messages:       false,
-        notify_calls:          false,
-        notify_payments:       false,
+        notify_profile_visits: true,
+        notify_comments:       true,
+        notify_likes:          true,
+        notify_shares:         true,
+        notify_followers:      true,
+        notify_unlocks:        true,
+        notify_messages:       true,
+        notify_calls:          true,
+        notify_payments:       true,
       };
       const prefs = profile.preferences
         ? { ...defaultPreferences, ...profile.preferences }

@@ -20,6 +20,16 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
+class ProviderResponseError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ProviderResponseError";
+    this.status = status;
+  }
+}
+
 function decodeStoredToken(value: unknown): string {
   if (typeof value !== "string" || !value) return "";
   const bytea = value.match(/^\\x([0-9a-f]+)$/i);
@@ -38,7 +48,10 @@ async function readProviderResponse(response: Response) {
   }
   if (!response.ok) {
     const providerError = body.error as Record<string, unknown> | undefined;
-    throw new Error(String(providerError?.message || body.message || `Provider returned HTTP ${response.status}`));
+    throw new ProviderResponseError(
+      String(providerError?.message || body.message || `Provider returned HTTP ${response.status}`),
+      response.status,
+    );
   }
   return body;
 }
@@ -59,12 +72,16 @@ function hasVideo(post: Record<string, unknown>) {
   return Array.isArray(metadata) ? metadata.length > 0 : Boolean((metadata as Record<string, unknown> | null)?.url);
 }
 
-async function publishX(token: string, post: Record<string, unknown>) {
+function validateXPost(post: Record<string, unknown>) {
   const text = postText(post);
   if (!text) throw new Error("X distribution currently requires text; media-only posts are not supported yet.");
   if (imageUrls(post).length || hasVideo(post)) {
     throw new Error("X distribution currently supports text-only posts. Media is not silently dropped.");
   }
+  return text;
+}
+
+async function publishX(token: string, text: string) {
   const body = await readProviderResponse(await fetch("https://api.x.com/2/tweets", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -279,8 +296,99 @@ serve(async (req) => {
     }
 
     let externalId: string;
-    if (platform === "x") externalId = await publishX(token, post);
-    else if (platform === "facebook") externalId = await publishFacebook(token, connection.platform_user_id, post);
+    if (platform === "x") {
+      const requestId = crypto.randomUUID();
+
+      const text = validateXPost(post);
+      const { data: quote, error: quoteError } = await admin.rpc("get_x_publish_quote", { p_text: text });
+      if (quoteError) throw new Error(`Could not calculate the X publishing fee: ${quoteError.message}`);
+      const feeEp = Number(quote?.feeEp);
+      if (!Number.isInteger(feeEp) || feeEp < 1) throw new Error("The X publishing fee could not be calculated.");
+
+      const { data: reservation, error: reservationError } = await admin.rpc("reserve_x_publish_ep", {
+        p_request_id: requestId,
+        p_user_id: userData.user.id,
+        p_content_type: contentType,
+        p_content_id: contentId,
+        p_text: text,
+      });
+      if (reservationError) throw new Error(`Could not reserve EP for X publishing: ${reservationError.message}`);
+      if (!reservation?.success) {
+        return json({
+          error: reservation?.error || "X publishing could not be funded.",
+          required: reservation?.required ?? feeEp,
+          balance: reservation?.balance,
+        }, 402);
+      }
+      if (reservation.status === "charged" && reservation.externalId) {
+        return json({
+          externalId: reservation.externalId,
+          feeEp: reservation.feeEp,
+          billingStatus: "charged",
+          replayed: true,
+        });
+      }
+      if (reservation.status === "refunded") {
+        return json({ error: "This X publish attempt was refunded. Start a new attempt to retry." }, 409);
+      }
+      if (reservation.replayed || reservation.status === "unknown") {
+        return json({
+          error: `X may already have accepted this post. Check the X account before retrying. Support reference: ${requestId}.`,
+          deliveryStatus: "unknown",
+          requestId,
+          feeEp: reservation.feeEp ?? feeEp,
+          billingStatus: reservation.status,
+        }, 202);
+      }
+
+      try {
+        externalId = await publishX(token, text);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const definitelyRejected = error instanceof ProviderResponseError
+          && error.status >= 400 && error.status < 500;
+        const outcome = definitelyRejected ? "refunded" : "unknown";
+        const { data: settlement, error: settlementError } = await admin.rpc("settle_x_publish_ep", {
+          p_request_id: requestId,
+          p_outcome: outcome,
+        });
+
+        if (definitelyRejected && (settlementError || !settlement?.success)) {
+          return json({
+            error: `${message} EP refund failed; contact support with request ID ${requestId}.`,
+            feeEp,
+            billingStatus: "refund_pending",
+          }, 502);
+        }
+        if (definitelyRejected) {
+          const status = error instanceof ProviderResponseError ? error.status : 502;
+          return json({ error: message, feeEp, billingStatus: "refunded" }, status);
+        }
+
+        console.error("[publish-social-post] X delivery outcome is uncertain", { requestId, settlementError });
+        return json({
+          error: `X did not confirm the response. The post may have been accepted; check X before retrying. Support reference: ${requestId}.`,
+          deliveryStatus: "unknown",
+          requestId,
+          feeEp,
+          billingStatus: settlementError || !settlement?.success ? "settlement_pending" : "unknown",
+        }, 202);
+      }
+
+      const { data: settlement, error: settlementError } = await admin.rpc("settle_x_publish_ep", {
+        p_request_id: requestId,
+        p_outcome: "charged",
+        p_external_post_id: externalId,
+      });
+      const billingStatus = settlementError || !settlement?.success ? "settlement_pending" : "charged";
+      if (billingStatus === "settlement_pending") {
+        console.error("[publish-social-post] X post published but billing settlement is pending", {
+          requestId,
+          settlementError: settlementError?.message || settlement?.error,
+        });
+      }
+      return json({ externalId, feeEp, billingStatus, requestId });
+    } else if (platform === "facebook") externalId = await publishFacebook(token, connection.platform_user_id, post);
     else if (platform === "instagram") externalId = await publishInstagram(token, connection.platform_user_id, post);
     else externalId = await publishLinkedIn(token, connection.platform_user_id, post);
     return json({ externalId });

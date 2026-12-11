@@ -32,6 +32,7 @@ const CommunityMessageInput = ({
   channelType = "text",
   canManageAnnouncement = true,
   canAttachFiles = true,
+  focusOnMount = false,
 }) => {
   const [showMediaPopup, setShowMediaPopup] = useState(false);
   const [triggerRect, setTriggerRect] = useState(null);
@@ -43,6 +44,8 @@ const CommunityMessageInput = ({
   const [announcementBorderStyle, setAnnouncementBorderStyle] = useState("solid");
   const [announcementBorderColor, setAnnouncementBorderColor] = useState("#9cff00");
   const [showAnnouncementPreview, setShowAnnouncementPreview] = useState(false);
+  const sendingRef = useRef(false);
+  const [isSending, setIsSending] = useState(false);
   
   const inputRef = useRef(null);
   const plusBtnRef = useRef(null);
@@ -58,9 +61,9 @@ const CommunityMessageInput = ({
   }, []);
 
   useEffect(() => {
-    if (window.matchMedia?.("(max-width: 768px)").matches) return;
-    inputRef.current?.focus();
-  }, []);
+    if (!focusOnMount && window.matchMedia?.("(max-width: 768px)").matches) return;
+    inputRef.current?.focus({ preventScroll: true });
+  }, [focusOnMount]);
 
   useLayoutEffect(() => {
     const textarea = inputRef.current;
@@ -76,26 +79,40 @@ const CommunityMessageInput = ({
     const hasContent = trimmed || selectedEmojis.length > 0 || selectedGif || selectedMeme || selectedFiles.length > 0;
     const isAnnouncementLocked = channelType === "announcement" && !canManageAnnouncement && !replyTo;
 
-    if (!hasContent || disabled || isAnnouncementLocked || (selectedFiles.length > 0 && !canAttachFiles)) return false;
+    if (!hasContent || disabled || sendingRef.current || isAnnouncementLocked || (selectedFiles.length > 0 && !canAttachFiles)) return false;
 
-    const sent = await onSend(channelType === "announcement" && canManageAnnouncement ? {
-      title: announcementTitle.trim(),
-      borderStyle: announcementBorderStyle,
-      borderColor: announcementBorderColor,
-    } : undefined, selectedFiles);
-    if (sent === false) return false;
+    sendingRef.current = true;
+    setIsSending(true);
+    const sentFiles = [...selectedFiles];
+    const sentFileIds = new Set(sentFiles.map((item) => item.id));
+    const sentEmojiIds = new Set(selectedEmojis.map((item) => item.id));
+    const sentGifId = selectedGif?.id;
+    const sentMemeId = selectedMeme?.id;
+    const sentAnnouncementTitle = announcementTitle.trim();
 
-    selectedFiles.forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
-    
-    // Clear all media
-    setSelectedEmojis([]);
-    setSelectedGif(null);
-    setSelectedMeme(null);
-    setSelectedFiles([]);
-    if (channelType === "announcement") setAnnouncementTitle("");
-    
-    if (inputRef.current) inputRef.current.focus();
-    return true;
+    try {
+      const sent = await onSend(channelType === "announcement" && canManageAnnouncement ? {
+        title: sentAnnouncementTitle,
+        borderStyle: announcementBorderStyle,
+        borderColor: announcementBorderColor,
+      } : undefined, sentFiles);
+      if (sent === false) return false;
+
+      sentFiles.forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
+      setSelectedEmojis((items) => items.filter((item) => !sentEmojiIds.has(item.id)));
+      setSelectedGif((item) => item?.id === sentGifId ? null : item);
+      setSelectedMeme((item) => item?.id === sentMemeId ? null : item);
+      setSelectedFiles((items) => items.filter((item) => !sentFileIds.has(item.id)));
+      if (channelType === "announcement") {
+        setAnnouncementTitle((title) => title === sentAnnouncementTitle ? "" : title);
+      }
+
+      if (inputRef.current) inputRef.current.focus();
+      return true;
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+    }
   }, [value, selectedEmojis, selectedGif, selectedMeme, selectedFiles, announcementTitle, announcementBorderStyle, announcementBorderColor, channelType, disabled, canManageAnnouncement, canAttachFiles, replyTo, onSend]);
 
   const handleKeyDown = useCallback((e) => {
@@ -185,11 +202,22 @@ const CommunityMessageInput = ({
     });
   };
 
-  const handleFileSelect = (file) => {
+  const handleFileSelect = (selection) => {
     if (!canAttachFiles) return;
     try {
-      validateMessageAttachments([...selectedFiles.map((item) => item.file), file], 10);
-      setSelectedFiles(prev => [...prev, { id: Date.now() + Math.random(), file, name: file.name || "Attachment", size: (file.size / 1024).toFixed(1) + "KB", previewUrl: file.type?.startsWith("image/") || file.type?.startsWith("video/") ? URL.createObjectURL(file) : null }]);
+      const files = (Array.isArray(selection) ? selection : [selection]).filter(Boolean);
+      if (!files.length) return;
+      validateMessageAttachments([...selectedFiles.map((item) => item.file), ...files], 10);
+      setSelectedFiles((previous) => [
+        ...previous,
+        ...files.map((file) => ({
+          id: Date.now() + Math.random(),
+          file,
+          name: file.name || "Attachment",
+          size: (file.size / 1024).toFixed(1) + "KB",
+          previewUrl: file.type?.startsWith("image/") || file.type?.startsWith("video/") ? URL.createObjectURL(file) : null,
+        })),
+      ]);
     } catch (error) { alert(error.message); }
   };
 
@@ -371,8 +399,7 @@ const CommunityMessageInput = ({
           ref={plusBtnRef}
           className={`comm-plus-btn ${showMediaPopup ? "active" : ""}`}
             onClick={handlePlusClick}
-            disabled={!canAttachFiles || disabled}
-          disabled={disabled || isAnnouncementLocked}
+            disabled={!canAttachFiles || disabled || isAnnouncementLocked}
         >
           <Plus size={20} />
         </button>
@@ -402,7 +429,7 @@ const CommunityMessageInput = ({
         <button
           className={`comm-send-btn ${value.trim() || allMedia.length > 0 ? "active" : ""}`}
           onClick={handleSend}
-          disabled={(!value.trim() && allMedia.length === 0) || disabled || isAnnouncementLocked}
+          disabled={(!value.trim() && allMedia.length === 0) || disabled || isSending || isAnnouncementLocked}
         >
           <Send size={18} />
         </button>

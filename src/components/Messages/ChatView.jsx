@@ -259,6 +259,14 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
     if(c.startsWith("↗ Forwarded message")){const lines=c.split("\n");return(<span className="cv-forwarded"><span className="cv-forwarded-label">↗ Forwarded message</span><span className="cv-forwarded-body">{lines.slice(1).join("\n")}</span></span>);}
     const communityInvite = parseCommunityInviteMessage(c);
     if (communityInvite) {
+      const bannerUrl = communityInvite.bannerId
+        ? mediaUrlService.getImageUrl(communityInvite.bannerId, {
+            width: 900,
+            height: 320,
+            quality: "auto",
+            format: "auto",
+          })
+        : null;
       const iconBorder = communityInvite.iconBorder === "none"
         ? "none"
         : communityInvite.iconBorder === "lime"
@@ -268,7 +276,14 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
             : "1px solid rgba(255,255,255,.25)";
       return (
         <div className="cv-community-invite">
-          <div className="cv-community-invite-preview" style={{ background: communityInvite.bannerGradient || "linear-gradient(135deg,#203b28,#101a13)" }}>
+          <div
+            className="cv-community-invite-preview"
+            style={{
+              background: bannerUrl
+                ? `linear-gradient(135deg,rgba(0,0,0,.52),rgba(0,0,0,.72)),url("${bannerUrl}") center/cover`
+                : communityInvite.bannerGradient || "linear-gradient(135deg,#203b28,#101a13)",
+            }}
+          >
             <div className="cv-community-invite-icon" style={{ border: iconBorder }}>
               {communityInvite.icon.startsWith("http")
                 ? <img src={communityInvite.icon} alt="" />
@@ -423,7 +438,7 @@ MessageInput.displayName="MessageInput";
 // ════════════════════════════════════════════════════════════════════════════
 // ChatView outer wrapper — null guard, no hooks
 // ════════════════════════════════════════════════════════════════════════════
-const ChatView = ({ conversation, currentUser, onBack, onStartCall, onNavigate }) => {
+const ChatView = ({ conversation, currentUser, focusComposer = false, onBack, onStartCall, onNavigate }) => {
   if (!conversation) return null;
   if (typeof conversation!=="object") return null;
   if (typeof conversation.id!=="string"||conversation.id.length===0) return null;
@@ -431,11 +446,11 @@ const ChatView = ({ conversation, currentUser, onBack, onStartCall, onNavigate }
   if (typeof conversation.otherUser!=="object") return null;
   if (typeof conversation.otherUser.id!=="string"||conversation.otherUser.id.length===0) return null;
   if (!currentUser?.id) return null;
-  return <ChatViewInner conversation={conversation} currentUser={currentUser} onBack={onBack} onStartCall={onStartCall} onNavigate={onNavigate}/>;
+  return <ChatViewInner conversation={conversation} currentUser={currentUser} focusComposer={focusComposer} onBack={onBack} onStartCall={onStartCall} onNavigate={onNavigate}/>;
 };
 
 // ─── ChatViewInner ────────────────────────────────────────────────────────────
-const ChatViewInner = ({ conversation, currentUser, onBack, onStartCall, onNavigate }) => {
+const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBack, onStartCall, onNavigate }) => {
   const [messages,setMessages]         = useState([]);
   const [loading,setLoading]           = useState(true);
   const [status,setStatus]             = useState({online:false,lastSeenText:"Offline"});
@@ -581,10 +596,17 @@ const ChatViewInner = ({ conversation, currentUser, onBack, onStartCall, onNavig
   };
 
   const handleSend=async(text,replyToId=null,files=[])=>{
-    if((!text?.trim() && !files.length) || blocked)return;
+    if((!text?.trim() && !files.length) || blocked)return false;
     clearTimeout(tyTO.current); dmMessageService.sendTyping(convId,false); setReplyTo(null);
-    try{const sent=await dmMessageService.sendMessage(convId,text,currentUser.id,replyToId,files);if(sent?.id)patchStatus([sent.id],"sent");setTimeout(scrollToBottom,10);}
-    catch(e){console.error("send:",e);alert(e.message||"Message could not be sent.");}
+    try {
+      const sending = dmMessageService.sendMessage(convId,text,currentUser.id,replyToId,files);
+      setTimeout(scrollToBottom,10);
+      const sent = await sending;
+      if(sent?.id)patchStatus([sent.id],"sent");
+      setTimeout(scrollToBottom,10);
+      return true;
+    }
+    catch(e){console.error("send:",e);alert(e.message||"Message could not be sent.");return e.messageSent === true;}
   };
 
   const handleBlock=async()=>{
@@ -639,14 +661,14 @@ const ChatViewInner = ({ conversation, currentUser, onBack, onStartCall, onNavig
 
   const getMessageState = (msg) => {
     if (msg._failed) return "failed";
-    if (msg._optimistic) return "sent";
+    if (msg._optimistic) return "sending";
     const local=readStatus[msg.id];const db=msg.read?"read":msg.delivered?"delivered":"sent";
     const res=(RANK[local]??-1)>=(RANK[db]??-1)?(local||db):db;
     return res;
   };
   const getTickStatus=msg=>{
     const state = getMessageState(msg);
-    return <span className={`cv-tk cv-tk-${state === "failed" ? "red" : state === "read" ? "read" : state === "delivered" ? "dlvr" : "sent"}`}>
+    return <span className={`cv-tk cv-tk-${state === "failed" ? "red" : state === "read" ? "read" : state === "delivered" ? "dlvr" : state === "sending" ? "sending" : "sent"}`}>
       <MessageStatusIcon status={state} />
     </span>;
   };
@@ -801,10 +823,15 @@ const ChatViewInner = ({ conversation, currentUser, onBack, onStartCall, onNavig
         value={messageInput}
         onChange={(value) => { setMessageInput(value); handleTypingLocal(); }}
         onSend={(_, files) => {
-          handleSend(messageInput, replyTo?.id || null, files || []);
+          const draft = messageInput;
           setMessageInput("");
+          return handleSend(draft, replyTo?.id || null, files || []).then((sent) => {
+            if (sent === false) setMessageInput((current) => current || draft);
+            return sent;
+          });
         }}
         placeholder="Message…"
+        focusOnMount={focusComposer}
         typingUsers={typing.isTyping ? [{ userName: typing.userName }] : []}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
@@ -935,7 +962,7 @@ export const CV_CSS = `
 .cv-time{font-size:calc((10px) + 1px);color:#a1aaa2;}
 .cv-st{line-height:1;}
 .cv-tk{display:inline-flex;align-items:center;justify-content:center;min-width:15px;margin-right:2px;transition:color .25s;}
-.cv-tk-sent{color:#444;}.cv-tk-dlvr{color:#888;}.cv-tk-read{color:#22c55e;}.cv-tk-red{color:#ef4444;}
+.cv-tk-sent{color:#444;}.cv-tk-sending{color:#777;}.cv-tk-dlvr{color:#888;}.cv-tk-read{color:#22c55e;}.cv-tk-red{color:#ef4444;}
 .cv-typing-bubble{padding:10px 14px;}
 .cv-dots{display:flex;gap:4px;}
 .cv-dots span{width:6px;height:6px;border-radius:50%;background:#555;animation:cvDot 1.2s ease infinite;}

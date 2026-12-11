@@ -214,7 +214,7 @@ const S = `
 `;
 
 // ─────────────────────────────────────────────────────────────────────────────
-const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => {
+const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode, canUseLightTheme }) => {
   const [loading,    setLoading]    = useState(true);
   const [saving,     setSaving]     = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -299,15 +299,15 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
         const prefs = p.preferences || {};
         setProfilePreferences(prefs);
         setNotifs({
-          profileVisits: prefs.notify_profile_visits === true,
-          comments:      prefs.notify_comments       === true,
-          likes:         prefs.notify_likes          === true,
-          shares:        prefs.notify_shares         === true,
-          newFollowers:  prefs.notify_followers      === true,
-          storyUnlocks:  prefs.notify_unlocks        === true,
-          messages:      prefs.notify_messages      === true,
-          calls:         prefs.notify_calls         === true,
-          payments:      prefs.notify_payments      === true,
+          profileVisits: (prefs.notify_profile_visits ?? true) === true,
+          comments:      (prefs.notify_comments       ?? true) === true,
+          likes:         (prefs.notify_likes          ?? true) === true,
+          shares:        (prefs.notify_shares         ?? true) === true,
+          newFollowers:  (prefs.notify_followers      ?? true) === true,
+          storyUnlocks:  (prefs.notify_unlocks        ?? true) === true,
+          messages:      (prefs.notify_messages       ?? true) === true,
+          calls:         (prefs.notify_calls          ?? true) === true,
+          payments:      (prefs.notify_payments       ?? true) === true,
         });
         if (setThemeMode) {
           const themePref = prefs.theme_mode === "light" || prefs.themeMode === "light" ? "light" : "dark";
@@ -643,15 +643,17 @@ const SettingsSection = ({ userId, onOpenUpgrade, themeMode, setThemeMode }) => 
 
           {openSection === "preferences" && (
             <>
-              <div className="sset-toggle">
-                <div className="sset-tinfo">
-                  <div className="sset-tlabel">App theme</div>
-                  <div className="sset-tdesc">Switch between light and dark mode for the whole app.</div>
+              {canUseLightTheme && (
+                <div className="sset-toggle">
+                  <div className="sset-tinfo">
+                    <div className="sset-tlabel">App theme</div>
+                    <div className="sset-tdesc">Switch between light and dark mode for the whole app.</div>
+                  </div>
+                  <div className={`sset-sw ${themeMode==="light"?"on":""}`} onClick={toggleAppTheme}>
+                    <div className="sset-sw-knob"/>
+                  </div>
                 </div>
-                <div className={`sset-sw ${themeMode==="light"?"on":""}`} onClick={toggleAppTheme}>
-                  <div className="sset-sw-knob"/>
-                </div>
-              </div>
+              )}
             </>
           )}
 

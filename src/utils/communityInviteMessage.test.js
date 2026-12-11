@@ -6,6 +6,7 @@ describe("community invite messages", () => {
       name: "Design Club",
       description: "A place for designers",
       icon: "🎨",
+      banner_id: "communities/design-club-banner",
       banner_gradient: "linear-gradient(135deg, #123, #456)",
       icon_border: "lime",
     };
@@ -15,6 +16,7 @@ describe("community invite messages", () => {
       name: "Design Club",
       description: "A place for designers",
       icon: "🎨",
+      bannerId: "communities/design-club-banner",
       bannerGradient: "linear-gradient(135deg, #123, #456)",
       iconBorder: "lime",
       inviteLink: "https://xeevia.example/?invite=ABC123",

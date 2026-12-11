@@ -71,19 +71,101 @@ describe("FoundersCardsTab supply gallery", () => {
   });
 
   it("sorts registered serials and paginates instead of rendering the whole supply", async () => {
-    render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
-    fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));
+    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    const silverTier = await screen.findByRole("button", { name: /Silver/ });
+    expect(silverTier.style.getPropertyValue("--fc-backdrop")).toBe("#b9c2c6");
+    expect(silverTier.querySelector(".fc-tier-crest img"))
+      .toHaveAttribute("src", "/xeevia-crest.png");
+    const issuedProgress = silverTier.querySelector('[role="progressbar"]');
+    expect(issuedProgress).toHaveAttribute("aria-label", "Silver cards issued");
+    expect(issuedProgress).toHaveAttribute("aria-valuemax", "30");
+    expect(issuedProgress).toHaveAttribute("aria-valuenow", "0");
+    expect(silverTier.querySelector(".fc-progress span")).toHaveStyle({ width: "0%" });
+    expect(silverTier.closest("main").querySelector("style").textContent)
+      .toContain("@keyframes fc-progress-scan");
+    fireEvent.click(silverTier);
 
     expect(screen.getByRole("main")).toHaveClass("fc-page-mobile-fullscreen", "fc-market-tier-page");
     await waitFor(() => {
       expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(24);
     });
+    expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ }).style.getPropertyValue("--fc-backdrop"))
+      .toBe("#b9c2c6");
+    expect(container.querySelectorAll(".fc-preview-crest img[src='/xeevia-crest.png']")).toHaveLength(24);
     expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ })).toBeInTheDocument();
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next supply page" }));
     expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(6);
     expect(screen.getByRole("img", { name: /Silver card #000025\/0030/ })).toBeInTheDocument();
+  });
+
+  it("shifts unminted Diamond previews and keeps each minted color fixed", async () => {
+    foundersCardService.getCatalog.mockResolvedValue({
+      tiers: [{
+        tier: "Diamond",
+        supply: 3,
+        list_price: 50,
+        price_currency: "USD",
+        max_per_user: 1,
+        sale_enabled: true,
+        available: 2,
+        reserved: 0,
+        owned: 1,
+      }],
+      cards: [
+        { tier: "Diamond", serial: 1, supply: 3, serial_display: "#000001/0003", status: "available" },
+        { tier: "Diamond", serial: 2, supply: 3, serial_display: "#000002/0003", status: "owned", diamond_color: "Ruby" },
+        { tier: "Diamond", serial: 3, supply: 3, serial_display: "#000003/0003", status: "available" },
+      ],
+    });
+
+    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Diamond/ }));
+
+    const firstAvailable = screen.getByRole("img", { name: /Diamond card #000001\/0003/ });
+    const mintedCard = screen.getByRole("img", { name: /Diamond card #000002\/0003/ });
+    const secondAvailable = screen.getByRole("img", { name: /Diamond card #000003\/0003/ });
+
+    expect(firstAvailable).toHaveClass("available");
+    expect(secondAvailable).toHaveClass("available");
+    expect(firstAvailable.style.getPropertyValue("--fc-diamond-delay")).toBe("0s");
+    expect(secondAvailable.style.getPropertyValue("--fc-diamond-delay")).toBe("-9s");
+    expect(mintedCard).toHaveClass("owned");
+    expect(mintedCard.style.getPropertyValue("--fc-diamond-color")).toBe("#873e55");
+    expect(container.querySelector("style").textContent).toContain("@keyframes fc-diamond-spectrum");
+    expect(container.querySelector("style").textContent).toContain("@media(prefers-reduced-motion:reduce)");
+  });
+
+  it("keeps the VIP preview finish without the black-label series text", async () => {
+    foundersCardService.getCatalog.mockResolvedValue({
+      tiers: [{
+        tier: "VIP",
+        supply: 1,
+        list_price: 500,
+        price_currency: "USD",
+        max_per_user: 1,
+        sale_enabled: true,
+        available: 1,
+        reserved: 0,
+        owned: 0,
+      }],
+      cards: [{
+        tier: "VIP",
+        serial: 1,
+        supply: 1,
+        serial_display: "#000001/0001",
+        status: "available",
+      }],
+    });
+
+    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    fireEvent.click(await screen.findByRole("button", { name: /VIP/ }));
+
+    expect(screen.queryByText(/BLACK LABEL|OCEAN SERIES/i)).not.toBeInTheDocument();
+    expect(container.querySelector(".fc-preview-watermark.vip svg")).toBeInTheDocument();
+    expect(container.querySelector("style").textContent)
+      .toContain(".fc-preview[data-tier=\"vip\"].available{border-color:var(--fc-highlight)");
   });
 
   it("keeps purchase controls closed until opened and dismisses the dialog with Escape", async () => {

@@ -37,8 +37,10 @@ class Emitter {
   clear() { this._map.clear(); }
 }
 
-async function dbWrite(queryFn) {
-  try { await queryFn(); } catch (e) { console.warn("[callService] db:", e.message); }
+async function callRpc(name, args) {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.message || `Call authorization failed (${name}).`);
+  return data;
 }
 
 class CallService extends Emitter {
@@ -59,7 +61,6 @@ class CallService extends Emitter {
     this._pendingCandidates  = [];
     this._pendingOffer       = null;
     this._ringTimeout        = null;
-    this._connectFallback    = null;
     this._myChannel          = null;
     this._myChannelReady     = false;
     this._outbound           = new Map();
@@ -85,9 +86,10 @@ class CallService extends Emitter {
 
     this._myChannel = supabase
       .channel(`user_calls:${userId}`, {
-        config: { broadcast: { self: false, ack: false } },
+        config: { private: true, broadcast: { self: false, ack: false } },
       })
       .on("broadcast", { event: "incoming_call" }, ({ payload }) => this._onIncomingCall(payload))
+      .on("broadcast", { event: "call_ringing" }, ({ payload }) => this._onCallRinging(payload))
       .on("broadcast", { event: "call_answer"   }, ({ payload }) => this._onCallAnswer(payload))
       .on("broadcast", { event: "call_decline"  }, ({ payload }) => this._onCallDecline(payload))
       .on("broadcast", { event: "call_end"      }, ({ payload }) => this._onCallEnd(payload))
@@ -105,7 +107,7 @@ class CallService extends Emitter {
   // ==========================================================================
   // START CALL
   // ==========================================================================
-  async startCall({ callId, calleeId, calleeIds, callType = "audio", callerProfile, groupName, participantCount }) {
+  async startCall({ callId, calleeId, calleeIds, callType = "audio", groupName, participantCount }) {
     const recipients = [...new Set((calleeIds || [calleeId]).filter((id) => id && id !== this._userId))];
     if (!this._userId || !callId || recipients.length === 0) {
       throw new Error("A signed-in caller, call ID, and recipient are required.");
@@ -120,56 +122,42 @@ class CallService extends Emitter {
     this._calleeId     = recipients[0];
     this._callType     = callType;
 
-    const callerName = callerProfile?.fullName || callerProfile?.full_name
-      || callerProfile?.name || this._userName || "User";
-    const callerAvId = callerProfile?.avatar_id || callerProfile?.avatarId
-      || this._userAvId || null;
-
-    const invitePayload = {
-      callId, callType, type: callType,
-      callerId:       this._userId,
-      callerName,
-      name:           callerName,
-      callerAvatarId: callerAvId,
-      callerAvId,
-      caller: {
-        id: this._userId, full_name: callerName, name: callerName,
-        avatar_id: callerAvId, avatarId: callerAvId,
-      },
-    };
-
-    const [activeCallResult] = await Promise.all([
-      supabase.from("active_calls").upsert({
-        id: callId,
-        caller_id: this._userId,
-        callee_ids: recipients,
-        call_type: callType,
-        group_name: groupName || null,
-        status: "ringing",
-      }),
-      Promise.all(recipients.map((recipientId) => this._ensureOutboundChannel(recipientId))),
-    ]);
-    const { error: activeCallError } = activeCallResult;
-    if (activeCallError) {
+    let authorizedRecipients;
+    try {
+      authorizedRecipients = await callRpc("start_call_invitation", {
+        p_call_id: callId,
+        p_callee_ids: recipients,
+        p_call_type: callType,
+        p_group_name: groupName || null,
+      });
+    } catch (error) {
       this._resetState();
-      throw new Error(`Could not register the call invitation: ${activeCallError.message}`);
+      throw new Error(`Could not register the call invitation: ${error.message}`);
     }
+    if (!Array.isArray(authorizedRecipients) || authorizedRecipients.length === 0) {
+      this._resetState();
+      throw new Error("The call invitation could not be authorized.");
+    }
+    await Promise.all(authorizedRecipients.map((recipientId) => this._ensureOutboundChannel(recipientId)));
     if (this._activeCallId !== callId || this._state !== STATE.RINGING) {
-      const { error } = await supabase.from("active_calls")
-        .update({ status: "ended", ended_at: new Date().toISOString() })
-        .eq("id", callId);
-      if (error) console.warn("[callService] Could not persist cancelled call:", error.message);
+      await callRpc("finish_call_invitation", {
+        p_call_id: callId,
+        p_status: "ended",
+      });
       return callId;
     }
 
-    await Promise.all(recipients.map(async (recipientId) => {
+    await Promise.all(authorizedRecipients.map(async (recipientId) => {
       await this._broadcastToUser(recipientId, "incoming_call", {
-        ...invitePayload,
+        callId,
+        callerId: this._userId,
+        callType,
+        type: callType,
         groupName: groupName || null,
-        participantCount: participantCount || recipients.length + 1,
+        participantCount: participantCount || authorizedRecipients.length + 1,
       });
       if (this._activeCallId !== callId || this._state !== STATE.RINGING) return;
-      await this._sendCallPush({ calleeId: recipientId, callId, callerName, callerAvId, callType });
+      await this._sendCallPush({ calleeId: recipientId, callId, callType });
     }));
 
     return callId;
@@ -178,25 +166,33 @@ class CallService extends Emitter {
   // ==========================================================================
   // ANSWER CALL — THIS is where mic opens
   // ==========================================================================
-  async answerCall(callId) {
+  async answerCall(callId, incomingCall = null) {
     if (this._state === STATE.ANSWERING || this._state === STATE.CONNECTING) return;
 
     this._activeCallId = callId;
     this._callRole     = "callee";
     this._state        = STATE.ANSWERING;
+    if (incomingCall?.callId === callId) {
+      this._lastIncoming = {
+        ...this._lastIncoming,
+        ...incomingCall,
+        callerId: incomingCall.callerId || incomingCall.user?.id || incomingCall.caller?.id,
+        caller: incomingCall.caller || incomingCall.user || this._lastIncoming?.caller,
+      };
+    }
 
-    const call     = this._lastIncoming;
-    const targetId = call?.callerId || call?.caller?.id;
-
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_answer", {
+    try {
+      const callerId = await callRpc("accept_call_invitation", { p_call_id: callId });
+      if (!callerId) throw new Error("This call is no longer available to answer.");
+      await this._broadcastToUser(callerId, "call_answer", {
         callId, calleeId: this._userId, calleeName: this._userName,
       });
+    } catch (error) {
+      this._resetState();
+      throw error;
     }
 
     this._state = STATE.CONNECTING;
-    const { error } = await supabase.from("active_calls").update({ status: "answered" }).eq("id", callId);
-    if (error) console.warn("[callService] Could not persist answered call:", error.message);
     this.emit("call_answered", { callId });
   }
 
@@ -209,53 +205,51 @@ class CallService extends Emitter {
       || this._lastIncoming?.callerId
       || this._lastIncoming?.caller?.id;
 
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_decline", {
-        callId: cid, calleeId: this._userId, reason: "declined",
-      });
+    try {
+      if (targetId) {
+        await this._broadcastToUser(targetId, "call_decline", {
+          callId: cid, calleeId: this._userId, reason: "declined",
+        });
+      }
+      if (cid) {
+        await callRpc("decline_call_invitation", { p_call_id: cid });
+      }
+    } finally {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this._resetState();
     }
-    if (cid) {
-      const { error } = await supabase.from("active_calls")
-        .update({ status: "declined", ended_at: new Date().toISOString() })
-        .eq("id", cid);
-      if (error) console.warn("[callService] Could not persist declined call:", error.message);
-    }
-
-    this._clearRingTimeout();
-    this._cleanupPeer();
-    this._resetState();
   }
 
   async timeoutCall(callId, callerId) {
     const cid      = callId || this._activeCallId;
-    const targetId = callerId
-      || this._lastIncoming?.callerId
-      || this._lastIncoming?.caller?.id;
 
     if (!cid) return;
     if (this._handledCallEnds.has(cid)) return;
     this._handledCallEnds.add(cid);
 
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_end", {
-        callId: cid,
-        endedBy: this._userId,
-        calleeId: this._userId,
-        status: "no_answer",
+    try {
+      const recipients = await callRpc("finish_call_invitation", {
+        p_call_id: cid,
+        p_status: "no_answer",
       });
+      await Promise.all((recipients || []).map(async (recipientId) => {
+        await this._broadcastToUser(recipientId, "call_end", {
+          callId: cid,
+          endedBy: this._userId,
+          calleeId: this._userId,
+          status: "no_answer",
+        });
+        await this._sendCallCancellation(recipientId, cid);
+      }));
+      this.emit("missed_call", { callId: cid, local: true });
+      this.emit("call_ended", { callId: cid, status: "no_answer" });
+      try { window.dispatchEvent(new CustomEvent("nova:call_ended", { detail: { callId: cid, status: "no_answer" } })); } catch {}
+    } finally {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this._resetState();
     }
-
-    const { error } = await supabase.from("active_calls")
-      .update({ status: "no_answer", ended_at: new Date().toISOString() })
-      .eq("id", cid);
-    if (error) console.warn("[callService] Could not persist unanswered call:", error.message);
-
-    this.emit("missed_call", { callId: cid, local: true });
-    this.emit("call_ended", { callId: cid, status: "no_answer" });
-    try { window.dispatchEvent(new CustomEvent("nova:call_ended", { detail: { callId: cid, status: "no_answer" } })); } catch {}
-    this._clearRingTimeout();
-    this._cleanupPeer();
-    this._resetState();
   }
 
   // ==========================================================================
@@ -270,30 +264,32 @@ class CallService extends Emitter {
 
     this._state = STATE.ENDED;
 
-    if (targetId) {
-      await this._broadcastToUser(targetId, "call_end", {
-        callId: cid, endedBy: this._userId,
-      });
-    }
-
-    dbWrite(() =>
-      supabase.from("active_calls")
-        .update({ status: "ended", ended_at: new Date().toISOString() })
-        .eq("id", cid)
-    );
-
-    this._clearRingTimeout();
-    this._cleanupPeer();
-    this.emit("call_ended", { callId: cid });
-
-    setTimeout(() => {
-      if (this._localStream) {
-        this._localStream.getTracks().forEach(t => t.stop());
-        this._localStream = null;
+    try {
+      if (targetId) {
+        await this._broadcastToUser(targetId, "call_end", {
+          callId: cid, endedBy: this._userId,
+        });
       }
-    }, 500);
+      if (cid) {
+        await callRpc("finish_call_invitation", {
+          p_call_id: cid,
+          p_status: "ended",
+        });
+      }
+    } finally {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this.emit("call_ended", { callId: cid });
 
-    this._resetState();
+      setTimeout(() => {
+        if (this._localStream) {
+          this._localStream.getTracks().forEach(t => t.stop());
+          this._localStream = null;
+        }
+      }, 500);
+
+      this._resetState();
+    }
   }
 
   async finishCallInvitation({ callId, recipientIds = [], status = "ended" }) {
@@ -304,13 +300,13 @@ class CallService extends Emitter {
         callId, endedBy: this._userId, calleeId: targetId, status,
       })
     ));
-    const { error } = await supabase.from("active_calls")
-      .update({ status, ended_at: new Date().toISOString() })
-      .eq("id", callId);
-    if (error) console.warn("[callService] Could not persist ended call:", error.message);
 
-    await Promise.all(targets.map(async (targetId) => {
-      if (!error) await this._sendCallCancellation(targetId, callId);
+    const cancellationTargets = await callRpc("finish_call_invitation", {
+      p_call_id: callId,
+      p_status: status,
+    });
+    await Promise.all((cancellationTargets || []).map(async (targetId) => {
+      await this._sendCallCancellation(targetId, callId);
     }));
     if (this._activeCallId === callId || this._lastIncoming?.callId === callId) {
       this._clearRingTimeout();
@@ -341,7 +337,10 @@ class CallService extends Emitter {
   cleanup() {
     this._clearRingTimeout();
     this._cleanupPeer();
-    this._outbound.forEach(({ ch }) => { try { supabase.removeChannel(ch); } catch {} });
+    this._outbound.forEach(({ ch, cleanupTimeout }) => {
+      clearTimeout(cleanupTimeout);
+      try { supabase.removeChannel(ch); } catch {}
+    });
     this._outbound.clear();
     try { supabase.removeChannel(this._myChannel); } catch {}
     this._myChannel      = null;
@@ -355,13 +354,76 @@ class CallService extends Emitter {
   // ==========================================================================
   // INBOUND HANDLERS
   // ==========================================================================
-  _onIncomingCall(payload) {
-    if (!payload?.callId) return;
-    this._lastIncoming = payload;
-    this._callType     = payload.callType || payload.type || "audio";
+  async getVerifiedIncomingCall(payload) {
+    const callId = payload?.callId || payload?.call_id;
+    if (!callId || !this._userId) return null;
+
+    const { data: call, error } = await supabase
+      .from("active_calls")
+      .select("id, caller_id, callee_ids, call_type, group_name, status")
+      .eq("id", callId)
+      .maybeSingle();
+    if (error || !call
+      || call.status !== "ringing"
+      || call.caller_id === this._userId
+      || !call.callee_ids?.includes(this._userId)) {
+      if (error) console.warn("[callService] Could not verify incoming call:", error.message);
+      return null;
+    }
+
+    const { data: caller, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, full_name, username, avatar_id")
+      .eq("id", call.caller_id)
+      .maybeSingle();
+    if (profileError) {
+      console.warn("[callService] Could not load verified caller profile:", profileError.message);
+    }
+
+    const callerName = caller?.full_name || caller?.username || "Caller";
+    const callType = call.call_type || "audio";
+    return {
+      callId: call.id,
+      callerId: call.caller_id,
+      callType,
+      type: callType,
+      callerName,
+      name: callerName,
+      callerAvatarId: caller?.avatar_id || null,
+      callerAvId: caller?.avatar_id || null,
+      caller: {
+        id: call.caller_id,
+        full_name: callerName,
+        name: callerName,
+        avatar_id: caller?.avatar_id || null,
+      },
+      groupName: call.group_name || null,
+    };
+  }
+
+  async _onIncomingCall(payload) {
+    const verifiedCall = await this.getVerifiedIncomingCall(payload);
+    if (!verifiedCall) return;
+    this._lastIncoming = verifiedCall;
+    this._callType     = verifiedCall.callType;
     if (this._state === STATE.IDLE) this._state = STATE.RINGING;
-    this.emit("incoming_call", payload);
-    try { window.dispatchEvent(new CustomEvent("nova:incoming_call", { detail: payload })); } catch {}
+    this.emit("incoming_call", verifiedCall);
+    try { window.dispatchEvent(new CustomEvent("nova:incoming_call", { detail: verifiedCall })); } catch {}
+    if (verifiedCall.callerId) {
+      this._broadcastToUser(verifiedCall.callerId, "call_ringing", {
+        callId: verifiedCall.callId,
+        calleeId: this._userId,
+      });
+    }
+  }
+
+  _onCallRinging(payload) {
+    if (
+      this._callRole !== "caller"
+      || payload?.callId !== this._activeCallId
+      || !payload?.calleeId
+    ) return;
+    this.emit("call_ringing", payload);
   }
 
   async _onSdpOffer(payload) {
@@ -410,7 +472,6 @@ class CallService extends Emitter {
         for (const c of this._pendingCandidates) await this._pc.addIceCandidate(c).catch(() => {});
         this._pendingCandidates = [];
         this._state = STATE.CONNECTING;
-        this._scheduleConnectFallback(payload.callId || this._activeCallId);
       }
     } catch (e) { console.warn("[callService] sdp answer:", e.message); }
   }
@@ -501,7 +562,6 @@ class CallService extends Emitter {
       const s = this._pc?.connectionState;
       this.emit("connection_state", { state: s });
       if (s === "connected") {
-        this._clearConnectFallback();
         this._state = STATE.CONNECTED;
         this.emit("call_connected", { callId: this._activeCallId });
       }
@@ -561,7 +621,6 @@ class CallService extends Emitter {
   }
 
   _cleanupPeer() {
-    this._clearConnectFallback();
     if (this._localStream) {
       this._localStream.getTracks().forEach(t => { try { t.stop(); t.enabled = false; } catch {} });
       this._localStream = null;
@@ -586,20 +645,6 @@ class CallService extends Emitter {
     if (this._ringTimeout) { clearTimeout(this._ringTimeout); this._ringTimeout = null; }
   }
 
-  _scheduleConnectFallback(callId) {
-    this._clearConnectFallback();
-    this._connectFallback = setTimeout(() => {
-      if (this._state === STATE.CONNECTING && this._pc?.connectionState !== "connected") {
-        this._state = STATE.CONNECTED;
-        this.emit("call_connected", { callId: callId || this._activeCallId });
-      }
-    }, 1400);
-  }
-
-  _clearConnectFallback() {
-    if (this._connectFallback) { clearTimeout(this._connectFallback); this._connectFallback = null; }
-  }
-
   _resetState() {
     this._state        = STATE.IDLE;
     this._activeCallId = null;
@@ -607,7 +652,6 @@ class CallService extends Emitter {
     this._calleeId     = null;
     this._lastIncoming = null;
     this._callType     = "audio";
-    this._clearConnectFallback();
   }
 
   // ==========================================================================
@@ -623,9 +667,9 @@ class CallService extends Emitter {
     if (existing?.ch) { try { supabase.removeChannel(existing.ch); } catch {} }
 
     const ch    = supabase.channel(`user_calls:${targetUserId}`, {
-      config: { broadcast: { self: false, ack: false } },
+      config: { private: true, broadcast: { self: false, ack: false } },
     });
-    const entry = { ch, ready: false, createdAt: now };
+    const entry = { ch, ready: false, createdAt: now, cleanupTimeout: null };
     this._outbound.set(targetUserId, entry);
 
     await new Promise((resolve) => {
@@ -639,7 +683,7 @@ class CallService extends Emitter {
       });
     });
 
-    setTimeout(() => {
+    entry.cleanupTimeout = setTimeout(() => {
       const e = this._outbound.get(targetUserId);
       if (e?.ch === ch) {
         try { supabase.removeChannel(ch); } catch {}
@@ -656,29 +700,32 @@ class CallService extends Emitter {
       const ch = await this._ensureOutboundChannel(targetUserId);
       if (event === "incoming_call"
         && (this._activeCallId !== payload?.callId || this._state !== STATE.RINGING)) return;
-      await ch.send({ type: "broadcast", event, payload });
+      try {
+        await ch.send({ type: "broadcast", event, payload });
+      } finally {
+        const entry = this._outbound.get(targetUserId);
+        if (entry?.ch === ch) {
+          clearTimeout(entry.cleanupTimeout);
+          this._outbound.delete(targetUserId);
+          await supabase.removeChannel(ch);
+        }
+      }
     } catch (e) { console.warn("[callService] broadcast to", targetUserId, ":", e.message); }
   }
 
   // [PUSH-1] Use pushService.sendPushToUser() — consistent, auth-handled
-  _sendCallPush({ calleeId, callId, callerName, callerAvId, callType }) {
+  _sendCallPush({ calleeId, callId, callType }) {
     return pushService.sendPushToUser({
       recipientUserId: calleeId,
       actorUserId:     this._userId,
       type:            "incoming_call",
       entityId:        callId,
-      title:           `📞 ${callerName} is calling`,
+      title:           "Incoming call",
       message:         `Incoming ${callType === "video" ? "video" : "voice"} call — tap to answer`,
       metadata: {
-        // [PUSH-2] All fields the SW needs for call notification
         url:          "/messages",
         callId,
         call_id:      callId,
-        callerName,
-        caller_name:  callerName,
-        callerAvId,
-        callerAvatarId: callerAvId,
-        caller_avatar_id: callerAvId,
         callType,
         call_type:    callType,
         notification_id: `call_${callId}`,

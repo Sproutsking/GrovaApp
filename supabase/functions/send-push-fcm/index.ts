@@ -25,10 +25,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  buildVapidJwt,
   inspectVapidKeyPair,
   sendWebPush,
   validateVapidKeyPair,
 } from "../_shared/webPush.ts";
+import { isNotificationPreferenceEnabled } from "../_shared/notificationPreferences.ts";
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 const CORS_HEADERS = {
@@ -148,7 +150,7 @@ function buildTitle(type: string, d: Record<string, unknown>): string {
   const caller = String(d?.callerName ?? d?.caller_name ?? "Someone");
   const sender = String(d?.senderName ?? d?.actorName ?? "Someone");
   const map: Record<string, string> = {
-    incoming_call: `📞 ${caller} is calling`,
+    incoming_call: `${caller} is calling`,
     dm: sender,
     like: "New like on your post",
     comment: "New comment on your post",
@@ -164,6 +166,7 @@ function buildTitle(type: string, d: Record<string, unknown>): string {
     transfer_sent: "📤 Transfer sent",
     profile_view: "Someone viewed your profile",
     unlock: "Your story was unlocked",
+    community_message: `New message in #${cleanText(d.channel_name, 60) || "community"}`,
   };
   return map[type] ?? "Xeevia";
 }
@@ -172,7 +175,7 @@ function buildBody(type: string, d: Record<string, unknown>): string {
   const actor = cleanText(d.actorName ?? "Someone", 80) || "Someone";
   switch (type) {
     case "incoming_call":
-      return `${cleanText(d.callerName ?? actor, 80) || "Someone"} is calling you`;
+      return `Incoming ${String(d.call_type ?? d.callType ?? "audio") === "video" ? "video" : "voice"} call`;
     case "dm":
     case "payment_confirmed":
       return cleanText(d.message, 500);
@@ -182,6 +185,8 @@ function buildBody(type: string, d: Record<string, unknown>): string {
       return `${actor} commented on your content`;
     case "comment_reply":
       return `${actor} replied to your comment`;
+    case "community_message":
+      return `${actor}: ${cleanText(d.message, 400)}`;
     case "follow":
       return `${actor} started following you`;
     case "share":
@@ -205,6 +210,10 @@ function buildDeepLink(
     case "incoming_call":
     case "dm":
       return "/messages";
+    case "community_message": {
+      const communityId = String(d.community_id ?? d.communityId ?? "");
+      return communityId ? `/community/${encodeURIComponent(communityId)}` : "/";
+    }
     case "like":
     case "comment":
     case "comment_reply":
@@ -304,9 +313,13 @@ function buildFcmMessage(params: {
   const data: Record<string, string> = {
     type,
     deeplink_path: deeplink,
+    url: deeplink,
     notification_id: notifId,
     entity_id: entityId ?? "",
     actor_user_id: actorUserId ?? "",
+    reply_url: type === "dm" && actorUserId
+      ? `/messages?openUser=${encodeURIComponent(actorUserId)}&focusComposer=1`
+      : "",
     conversation_id: (merged.conversation_id as string) ?? "",
     call_id: (merged.call_id as string) || (merged.callId as string) || "",
     caller_name: (merged.caller_name as string) || (merged.callerName as string) || "",
@@ -314,6 +327,8 @@ function buildFcmMessage(params: {
       (merged.caller_avatar_id as string) || (merged.callerAvatarId as string) || "",
     message: (merged.message as string) ?? "",
     sender_name: (merged.senderName as string) ?? "",
+    community_id: (merged.community_id as string) ?? "",
+    channel_id: (merged.channel_id as string) ?? "",
   };
 
   if (type === "call_cancelled") {
@@ -334,7 +349,7 @@ function buildFcmMessage(params: {
       notification: {
         title,
         body,
-        image: "/logo192.png",
+        ...(isCall ? {} : { image: "/logo192.png" }),
       },
       data,
       // Android-specific options
@@ -346,6 +361,7 @@ function buildFcmMessage(params: {
           sound: "default",
           channel_id: isCall ? "calls" : "notifications",
           priority: isCall || type === "dm" ? "max" : "high",
+          tag: `${type === "dm" ? "dm" : "notif"}_${notifId}`,
         },
       },
       // Web push options (for web version if any)
@@ -356,8 +372,9 @@ function buildFcmMessage(params: {
         notification: {
           title,
           body,
-          icon: "/logo192.png",
+          icon: "/notification-icon.png",
           badge: "/logo192.png",
+          tag: `${type === "dm" ? "dm" : "notif"}_${notifId}`,
           click_action: `https://app.xeevia.com${deeplink}`,
         },
       },
@@ -370,6 +387,9 @@ function buildFcmMessage(params: {
               body,
             },
             sound: "default",
+            ...(type === "dm" && merged.conversation_id
+              ? { "thread-id": String(merged.conversation_id) }
+              : {}),
             "custom-data": {
               deeplink_path: deeplink,
               notification_id: notifId,
@@ -445,6 +465,71 @@ async function contentOwnerMatches(
       return false;
     }
     return data?.user_id === recipientId;
+}
+
+function normalizeCommunityMention(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[@#]/g, "");
+}
+
+async function isCommunityMessageMentioned(
+  supa: SupabaseClient<any, "public", "public">,
+  communityId: string,
+  recipientId: string,
+  content: string,
+): Promise<boolean> {
+  const mentions = [...content.matchAll(/(^|\s)@(&?)([^\s@#]+)/g)]
+    .map((match) => ({ isRole: match[2] === "&", slug: normalizeCommunityMention(match[3]) }));
+  if (!mentions.length) return false;
+  if (mentions.some((mention) => !mention.isRole && ["everyone", "here"].includes(mention.slug))) {
+    return true;
+  }
+
+  const directMentionSlugs = new Set(mentions.filter((mention) => !mention.isRole).map(({ slug }) => slug));
+  if (directMentionSlugs.size) {
+    const { data: profile, error } = await supa
+      .from("profiles")
+      .select("username, full_name")
+      .eq("id", recipientId)
+      .maybeSingle();
+    if (error) {
+      console.error("[FCM] Could not verify community message mention:", error.message);
+      return false;
+    }
+    if (
+      directMentionSlugs.has(normalizeCommunityMention(profile?.username))
+      || directMentionSlugs.has(normalizeCommunityMention(profile?.full_name))
+    ) return true;
+  }
+
+  const roleSlugs = new Set(mentions.filter((mention) => mention.isRole).map(({ slug }) => slug));
+  if (!roleSlugs.size) return false;
+
+  const [{ data: member, error: memberError }, { data: assignments, error: assignmentsError }] = await Promise.all([
+    supa
+      .from("community_members")
+      .select("role:community_roles!role_id(name)")
+      .eq("community_id", communityId)
+      .eq("user_id", recipientId)
+      .maybeSingle(),
+    supa
+      .from("community_member_roles")
+      .select("role:community_roles!role_id(name)")
+      .eq("community_id", communityId)
+      .eq("user_id", recipientId),
+  ]);
+  if (memberError || assignmentsError) {
+    console.error("[FCM] Could not verify community role mention:", memberError?.message || assignmentsError?.message);
+    return false;
+  }
+  const roleNames = [
+    member?.role?.name,
+    ...(assignments || []).map((assignment: { role?: { name?: string } }) => assignment.role?.name),
+  ];
+  return roleNames.some((name) => roleSlugs.has(normalizeCommunityMention(name)));
 }
 
 async function authorizePushEvent(
@@ -656,6 +741,95 @@ async function authorizePushEvent(
       );
     }
 
+    if (type === "community_message" && entityId) {
+      const channelId = String(metadata.channel_id ?? metadata.channelId ?? "");
+      if (!channelId) return false;
+
+      const { data: message, error: messageError } = await supa
+        .from("community_messages")
+        .select("id, channel_id, user_id, content")
+        .eq("id", entityId)
+        .eq("channel_id", channelId)
+        .eq("user_id", actorId)
+        .is("deleted_at", null)
+        .gte("created_at", recentAfter)
+        .maybeSingle();
+      if (messageError) {
+        console.error("[FCM] Could not verify community message:", messageError.message);
+        return false;
+      }
+      if (!message) return false;
+
+      const { data: channel, error: channelError } = await supa
+        .from("community_channels")
+        .select("id, community_id, notifications_muted")
+        .eq("id", channelId)
+        .maybeSingle();
+      if (channelError) {
+        console.error("[FCM] Could not verify community channel:", channelError.message);
+        return false;
+      }
+      const communityId = String(channel?.community_id || "");
+      if (!communityId || (metadata.community_id && String(metadata.community_id) !== communityId)) return false;
+
+      const { data: canViewChannel, error: channelAccessError } = await supa.rpc(
+        "can_receive_community_channel_push",
+        {
+          p_community_id: communityId,
+          p_channel_id: channelId,
+          p_user_id: recipientId,
+        },
+      );
+      if (channelAccessError) {
+        console.error("[FCM] Could not verify community channel access:", channelAccessError.message);
+        return false;
+      }
+      if (canViewChannel !== true) return false;
+
+      const [{ data: recipientMembership, error: membershipError }, { data: communityPreferences, error: communityPreferenceError }, { data: channelPreference, error: channelPreferenceError }] = await Promise.all([
+        supa
+          .from("community_members")
+          .select("user_id")
+          .eq("community_id", communityId)
+          .eq("user_id", recipientId)
+          .maybeSingle(),
+        supa
+          .from("community_user_notification_preferences")
+          .select("message_mode")
+          .eq("community_id", communityId)
+          .eq("user_id", recipientId)
+          .maybeSingle(),
+        supa
+          .from("community_user_channel_notification_preferences")
+          .select("mode")
+          .eq("community_id", communityId)
+          .eq("channel_id", channelId)
+          .eq("user_id", recipientId)
+          .maybeSingle(),
+      ]);
+      if (membershipError || communityPreferenceError || channelPreferenceError) {
+        console.error(
+          "[FCM] Could not verify community notification settings:",
+          membershipError?.message || communityPreferenceError?.message || channelPreferenceError?.message,
+        );
+        return false;
+      }
+      if (!recipientMembership) return false;
+      if (channel.notifications_muted === true) return false;
+
+      const effectiveMode = channelPreference?.mode || communityPreferences?.message_mode || "all";
+      if (effectiveMode === "none") return false;
+      if (effectiveMode === "mentions") {
+        return isCommunityMessageMentioned(
+          supa,
+          communityId,
+          recipientId,
+          String(message.content || ""),
+        );
+      }
+      return true;
+    }
+
     if (type === "incoming_call") {
       const callId = String(entityId || metadata.callId || metadata.call_id || "");
       if (!callId) return false;
@@ -708,11 +882,38 @@ serve(async (req: Request) => {
     const fcmConfigured = Boolean(
       FIREBASE_PROJECT_ID && FIREBASE_PRIVATE_KEY && FIREBASE_CLIENT_EMAIL,
     );
+    const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
+    const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+    const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:support@xeevia.com";
     const vapidKeyStatus = await inspectVapidKeyPair(
-      Deno.env.get("VAPID_PUBLIC_KEY") ?? "",
-      Deno.env.get("VAPID_PRIVATE_KEY") ?? "",
+      vapidPublicKey,
+      vapidPrivateKey,
     );
-    const legacyConfigured = vapidKeyStatus.publicKeyValid
+    let vapidSigningValid = false;
+    let vapidSigningError = "";
+    if (
+      vapidKeyStatus.publicKeyValid
+      && vapidKeyStatus.privateKeyParses
+      && vapidKeyStatus.keysMatch
+    ) {
+      try {
+        await buildVapidJwt("https://fcm.googleapis.com", {
+          vapidPublicKey,
+          vapidPrivateKey,
+          vapidSubject,
+          ttl: 60,
+          urgency: "normal",
+        });
+        vapidSigningValid = true;
+      } catch (error) {
+        vapidSigningError = error instanceof Error
+          ? error.message.slice(0, 160)
+          : "VAPID signing failed";
+        console.error("[Push] VAPID signing health check failed:", vapidSigningError);
+      }
+    }
+    const legacyConfigured = vapidSigningValid
+      && vapidKeyStatus.publicKeyValid
       && vapidKeyStatus.privateKeyParses
       && vapidKeyStatus.keysMatch;
     const providers = { fcm: fcmConfigured, legacyWebPush: legacyConfigured };
@@ -728,6 +929,8 @@ serve(async (req: Request) => {
         privateKeyParses: vapidKeyStatus.privateKeyParses,
         keysMatch: vapidKeyStatus.keysMatch,
       },
+      legacySigningValid: vapidSigningValid,
+      ...(vapidSigningError ? { legacySigningError: vapidSigningError } : {}),
       ...(fcmConfigured ? { project_id: FIREBASE_PROJECT_ID } : {}),
     }, ok ? 200 : 503);
   }
@@ -835,6 +1038,7 @@ serve(async (req: Request) => {
     "new_story",
     "share",
     "unlock",
+    "community_message",
   ];
   if (
     socialTypes.includes(type) &&
@@ -868,6 +1072,7 @@ serve(async (req: Request) => {
     new_story: "notify_followers",
     unlock: "notify_unlocks",
     dm: "notify_messages",
+    community_message: "notify_messages",
     incoming_call: "notify_calls",
     payment_confirmed: "notify_payments",
     transfer_received: "notify_payments",
@@ -884,7 +1089,7 @@ serve(async (req: Request) => {
       console.error("[FCM] Could not verify recipient notification preferences:", preferencesError.message);
       return json({ error: "Could not verify notification preferences" }, 503);
     }
-    if (recipientProfile?.preferences?.[preferenceKey] !== true) {
+    if (!isNotificationPreferenceEnabled(recipientProfile?.preferences?.[preferenceKey])) {
       return json({ sent: 0, reason: "notification_disabled" });
     }
   }
@@ -954,6 +1159,16 @@ serve(async (req: Request) => {
     caller_avatar_id: actorProfile?.avatar_id || "",
   };
 
+  if (type === "community_message") {
+    merged.message = cleanText(messageOverride ?? metadata.message, 500);
+    merged.community_id = String(metadata.community_id ?? "");
+    merged.channel_id = String(metadata.channel_id ?? "");
+    merged.channel_name = cleanText(metadata.channel_name, 60) || "community";
+    if (!merged.community_id || !merged.channel_id) {
+      return json({ error: "Community and channel are required for a community message push" }, 400);
+    }
+  }
+
   if (type === "dm") {
     const { data: latestMessage, error: messageError } = await supa
       .from("messages")
@@ -998,6 +1213,9 @@ serve(async (req: Request) => {
     notification_id: notifId,
     entity_id: entityId ?? "",
     actor_user_id: actorUserId,
+    reply_url: type === "dm" && actorUserId
+      ? `/messages?openUser=${encodeURIComponent(actorUserId)}&focusComposer=1`
+      : "",
     conversation_id: String(merged.conversation_id ?? ""),
     call_id: String(merged.call_id || merged.callId || ""),
     call_type: String(merged.call_type || merged.callType || "audio"),
@@ -1005,23 +1223,27 @@ serve(async (req: Request) => {
     caller_avatar_id: String(merged.caller_avatar_id || merged.callerAvatarId || ""),
     message: String(merged.message ?? ""),
     sender_name: String(merged.senderName ?? ""),
+    community_id: String(merged.community_id ?? ""),
+    channel_id: String(merged.channel_id ?? ""),
   };
   const legacyTag = type === "incoming_call"
     ? `call_${legacyData.call_id || notifId}`
     : type === "dm"
-    ? `dm_${legacyData.conversation_id || notifId}`
+    ? `dm_${notifId}`
     : `notif_${notifId}`;
   const legacyPayload = JSON.stringify({
     title: notifTitle,
     body: notifBody,
-    icon: "/logo192.png",
+    icon: "/notification-icon.png",
     badge: "/logo192.png",
     tag: legacyTag,
-    renotify: true,
+    renotify: type !== "dm",
     requireInteraction: isCall,
     vibrate: isCall ? [500, 100, 500, 100, 500] : [200, 100, 200],
     actions: isCall
-      ? [{ action: "accept", title: "✅ Accept" }, { action: "decline", title: "❌ Decline" }]
+      ? [{ action: "accept", title: "Answer" }, { action: "decline", title: "Decline" }]
+      : type === "dm"
+      ? [{ action: "reply", title: "Reply" }, { action: "view", title: "Open" }]
       : [{ action: "view", title: "View" }, { action: "dismiss", title: "Dismiss" }],
     data: legacyData,
   });
