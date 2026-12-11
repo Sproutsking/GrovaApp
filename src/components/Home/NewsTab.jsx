@@ -11,7 +11,7 @@ import newsService from "../../services/news/newsService";
 import { supabase } from "../../services/config/supabase";
 import {
   getNewsEngine, TIER, getTier, detectLiveStatus,
-  articleKey, filterByAge, getPrefetchedArticles, bustAndRefetch,
+  articleKey, filterByAge, bustAndRefetch,
 } from "../../services/news/newsRealtime";
 import NewsCard  from "./NewsCard";
 import VideoCard from "./VideoCard";
@@ -175,21 +175,22 @@ const NewsTab = React.forwardRef(function NewsTab(
   { newsPosts:initialNews=[], hasMore=false, isLoadingMore=false, onLoadMore, currentUser, isActive=false, sourceCategory=null, onItemsChange, onItemSeen },
   ref
 ) {
-  const { sync:prefetchedSync } = getPrefetchedArticles();
-  const scopedPrefetched = Array.isArray(prefetchedSync)
-    ? prefetchedSync.filter(a => !sourceCategory || (a.category || "").toLowerCase() === sourceCategory.toLowerCase())
-    : [];
-  const hasPrefetchedSync = scopedPrefetched.length > 0;
-  const initialArticles = hasPrefetchedSync
-    ? scopedPrefetched
-    : filterByAge(initialNews.filter(a => !sourceCategory || a.category === sourceCategory).map(a=>({...a,liveStatus:detectLiveStatus(a.title||"",a.published_at||""),tier:getTier(a.published_at)})));
+  const initialArticles = filterByAge(
+    initialNews
+      .filter((article) => !sourceCategory || article.category === sourceCategory)
+      .map((article) => ({
+        ...article,
+        liveStatus: detectLiveStatus(article.title || "", article.published_at || ""),
+        tier: getTier(article.published_at),
+      })),
+  );
 
   const [articles,    setArticles]    = useState(initialArticles);
   const [videos,      setVideos]      = useState([]);
   const [activeFilter,setActiveFilter]= useState(null);
   const [pendingCount,setPendingCount]= useState(0);
-  const [fetching,    setFetching]    = useState(!hasPrefetchedSync&&initialNews.length===0);
-  const [initialDone, setInitialDone] = useState(hasPrefetchedSync?true:initialNews.length>0);
+  const [fetching,    setFetching]    = useState(initialNews.length === 0);
+  const [initialDone, setInitialDone] = useState(initialNews.length > 0);
 
   const firstBatchRef=useRef(false),pendingRef=useRef([]),cancelDbRef=useRef(null),filterMountRef=useRef(false);
 
@@ -200,27 +201,16 @@ const NewsTab = React.forwardRef(function NewsTab(
   useEffect(()=>{
     if (!isActive) return undefined;
     const engine=getNewsEngine(); engine.start();
-    let cancelled=false;
-    let timer=null;
-    if(hasPrefetchedSync){
-      engine.seedSeen(scopedPrefetched,[]);engine.seedInFeed(scopedPrefetched);setInitialDone(true);setFetching(false);
+    if (initialArticles.length) {
+      engine.seedSeen(initialArticles, []);
+      engine.seedInFeed(initialArticles);
+      setInitialDone(true);
+      setFetching(false);
     } else {
       setFetching(true);
-      const {promise}=getPrefetchedArticles();
-      (promise||Promise.resolve([])).then(data=>{
-        if(cancelled)return;
-        const seeded = data.length
-          ? filterByAge(data.filter(article => !sourceCategory || (article.category || "").toLowerCase() === sourceCategory.toLowerCase()))
-          : initialArticles;
-        if(seeded.length){
-          engine.seedSeen(seeded,[]);engine.seedInFeed(seeded);setArticles(prev=>mergeArticles(prev,seeded));
-          setFetching(false);setInitialDone(true);return;
-        }
-      });
-      timer=setTimeout(()=>setInitialDone(true),5000);
     }
-    return()=>{cancelled=true;clearTimeout(timer);engine.stop();};
-  },[isActive, prefetchedSync, hasPrefetchedSync, sourceCategory]);
+    return () => engine.stop();
+  },[isActive, sourceCategory]); // eslint-disable-line
   useEffect(() => {
     const incoming = filterByAge(
       initialNews
@@ -232,6 +222,9 @@ const NewsTab = React.forwardRef(function NewsTab(
         })),
     );
     if (!incoming.length) return;
+    const engine = getNewsEngine();
+    engine.seedSeen(incoming, []);
+    engine.seedInFeed(incoming);
     setArticles((previous) => mergeArticles(previous, incoming));
     setInitialDone(true);
     setFetching(false);
@@ -354,7 +347,11 @@ const NewsTab = React.forwardRef(function NewsTab(
         {fetching&&<span className="nt-dot"/>}
       </div>
 
-      {!initialDone&&[1,2,3,4].map(i=><SkeletonCard key={i} tall={i%2===0}/>)}
+      {(!initialDone || (fetching && feed.length === 0)) && (
+        <div role="status" aria-live="polite" aria-label="Loading news">
+          {[1,2,3,4].map(i=><SkeletonCard key={i} tall={i%2===0}/>)}
+        </div>
+      )}
 
       {initialDone&&feed.map(item=>{
         const itemKey=getFeedItemKey({...item,type:item._type==="video"?"video":"news"});
@@ -370,7 +367,7 @@ const NewsTab = React.forwardRef(function NewsTab(
         );
       })}
 
-      {initialDone&&feed.length===0&&(
+      {initialDone&&!fetching&&feed.length===0&&(
         <div style={{padding:"48px 20px",textAlign:"center"}}>
           <Newspaper size={36} style={{opacity:0.15,marginBottom:12,color:"#fff"}}/>
           <p style={{fontSize:16,fontWeight:600,color:"rgba(255,255,255,0.3)",margin:"0 0 14px"}}>No {activeFilter?activeFilter+" ":""}news yet.</p>

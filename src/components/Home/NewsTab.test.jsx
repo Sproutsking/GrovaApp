@@ -74,4 +74,20 @@ describe("NewsTab loading", () => {
       offset: 0,
     }));
   });
+
+  it("keeps the loading state instead of showing an empty feed while the first request is pending", async () => {
+    let resolveNews;
+    newsService.getNewsPosts.mockReturnValue(new Promise((resolve) => {
+      resolveNews = resolve;
+    }));
+
+    render(<NewsTab newsPosts={[]} isActive />);
+
+    expect(screen.getByRole("status", { name: "Loading news" })).toBeInTheDocument();
+    expect(screen.queryByText("No news yet.")).not.toBeInTheDocument();
+
+    resolveNews([article]);
+    expect(await screen.findByText(article.title)).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading news" })).not.toBeInTheDocument();
+  });
 });

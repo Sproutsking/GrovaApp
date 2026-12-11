@@ -57,24 +57,34 @@ async function queryNews({
 let _channel = null;
 let _failures = 0;
 let _retryTimer = null;
+const _newsRequests = new Map();
 
 const newsService = {
   // Expose normalise for components that do direct DB reads
   _normalise: normaliseNewsRow,
 
   // ── Read ────────────────────────────────────────────────────────────────────
-  async getNewsPosts({
+  getNewsPosts({
     limit = NEWS_DEFAULT_LIMIT,
     category = null,
     offset = 0,
   } = {}) {
-    try {
-      const rows = await queryNews({ limit, category, offset });
-      return rows.map(normaliseNewsRow);
-    } catch (err) {
-      console.error("[newsService] getNewsPosts:", err.message);
-      return [];
-    }
+    const request = { limit, category, offset };
+    const key = JSON.stringify(request);
+    const existing = _newsRequests.get(key);
+    if (existing) return existing;
+
+    const pending = queryNews(request)
+      .then((rows) => rows.map(normaliseNewsRow))
+      .catch((err) => {
+        console.error("[newsService] getNewsPosts:", err.message);
+        return [];
+      })
+      .finally(() => {
+        if (_newsRequests.get(key) === pending) _newsRequests.delete(key);
+      });
+    _newsRequests.set(key, pending);
+    return pending;
   },
 
   async refresh({ limit = NEWS_DEFAULT_LIMIT, category = null } = {}) {
