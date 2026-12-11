@@ -67,6 +67,28 @@ describe("WelcomeMemberCard", () => {
     expect(await screen.findByRole("button", { name: "Browse channels" })).not.toBeNull();
   });
 
+  it("renders the message's cached member profile before network lookups finish", () => {
+    supabase.from.mockImplementation(() => {
+      const query = {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        maybeSingle: jest.fn(() => new Promise(() => {})),
+      };
+      return query;
+    });
+
+    const { unmount } = render(
+      <WelcomeMemberCard
+        {...props}
+        memberId="member-1"
+        initialMember={{ id: "member-1", full_name: "Cached member", username: "cached" }}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Cached member" })).not.toBeNull();
+    unmount();
+  });
+
   it("starts channel browsing and remembers the dismissal", async () => {
     const onBrowse = jest.fn();
     const cardProps = { ...props, viewerId: "member-1", onBrowse };

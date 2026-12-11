@@ -5,6 +5,7 @@ import "@testing-library/jest-dom";
 import PushPermissionNudge from "./PushPermissionNudge";
 import { pushService } from "../../services/notifications/pushService";
 import { isPromptDue } from "../../services/notifications/appPromptManager";
+import { ToastProvider } from "../../contexts/ToastContext";
 
 jest.mock("../../services/notifications/pushService", () => ({
   pushService: {
@@ -96,7 +97,11 @@ describe("PushPermissionNudge enable flow", () => {
   });
 
   async function showPrompt() {
-    render(<PushPermissionNudge userId="user-1" />);
+    render(
+      <ToastProvider>
+        <PushPermissionNudge userId="user-1" />
+      </ToastProvider>,
+    );
     await act(async () => {
       window.dispatchEvent(new Event("push:needs_permission"));
       jest.advanceTimersByTime(4000);
@@ -116,9 +121,8 @@ describe("PushPermissionNudge enable flow", () => {
     });
 
     expect(screen.getByText("Notifications enabled")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Notifications enabled on this device.",
-    );
+    expect(screen.getByText("Push notifications are ready on this device.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enable" })).not.toBeInTheDocument();
   });
 
   it("shows a clear failure instead of leaving the prompt loading", async () => {
@@ -133,6 +137,31 @@ describe("PushPermissionNudge enable flow", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Push notifications could not be enabled",
     );
+    expect(screen.getByText("Notifications couldn't be enabled")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enable" })).toBeInTheDocument();
+  });
+
+  it("shows setup progress after browser permission is granted", async () => {
+    let finishRegistration;
+    pushService.enablePushNotifications.mockReturnValue(new Promise((resolve) => {
+      finishRegistration = resolve;
+    }));
+    const enableButton = await showPrompt();
+
+    await act(async () => {
+      fireEvent.click(enableButton);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Setting up notifications")).toBeInTheDocument();
+    expect(screen.getByText("Permission received. Linking this device…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Setting up…" })).toBeDisabled();
+
+    await act(async () => {
+      finishRegistration(true);
+      await Promise.resolve();
+    });
+    expect(screen.getByText("Notifications enabled")).toBeInTheDocument();
   });
 
   it("shows a timeout failure if device registration never finishes", async () => {
