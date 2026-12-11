@@ -32,6 +32,14 @@ class ConversationStateManager {
     this.emit();
   }
 
+  upsertConversation(conversation) {
+    if (!conversation?.id) throw new Error("A conversation ID is required.");
+    this.state.conversations.set(conversation.id, conversation);
+    this.state.unreadByConversation.set(conversation.id, conversation.unreadCount || 0);
+    this.emit();
+    return conversation;
+  }
+
   updateConversation(conversationId, updates) {
     const conv = this.state.conversations.get(conversationId);
     if (conv) {

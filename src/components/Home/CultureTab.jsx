@@ -5,6 +5,7 @@ import ReactionPanel from "../Shared/ReactionPanel";
 import UnifiedLoader from "../Shared/UnifiedLoader";
 import cultureService from "../../services/explore/cultureService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
+import { CULTURE_AGRICULTURE_CATEGORIES } from "../../constants/agricultureCategories";
 // src/components/Home/CultureTab.jsx — v1 AFRICA FIRST + WORLD CULTURE HUB
 //
 // ═══════════════════════════════════════════════════════════════════════════
@@ -50,6 +51,7 @@ const CULTURE_CATEGORIES = [
   { id: "indigenous", emoji: "❧", name: "Indigenous" },
   { id: "world-music", emoji: "♫", name: "World music" },
   { id: "global-food", emoji: "❋", name: "Global food" },
+  ...CULTURE_AGRICULTURE_CATEGORIES,
 ];
 
 const resolveItemType = (item) => item.type || (
@@ -218,6 +220,7 @@ const CultureTab = React.forwardRef(({
   const [selectedCategory, setSelectedCategory] = useState("trending");
   const [content, setContent] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const [activeId, setActiveId] = useState(null);
@@ -250,6 +253,7 @@ const CultureTab = React.forwardRef(({
   const loadCultureContent = useCallback(async (category, nextOffset = 0) => {
     const request = ++requestId.current;
     setLoading(true);
+    setLoadError("");
     try {
       let items = [];
       if (category === "trending") {
@@ -257,14 +261,13 @@ const CultureTab = React.forwardRef(({
       } else {
         const categories = await cultureService.getCategories();
         const match = categories.find((item) => item.slug === category);
-        if (match) {
-          const result = await cultureService.getCategoryContent(match.id, nextOffset, 20);
-          items = [
-            ...(result.posts || []).map((item) => ({ ...item, type: "post", culture_category: match })),
-            ...(result.reels || []).map((item) => ({ ...item, type: "reel", culture_category: match })),
-            ...(result.stories || []).map((item) => ({ ...item, type: "story", culture_category: match })),
-          ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-        }
+        if (!match) throw new Error(`The ${category} Culture category is unavailable.`);
+        const result = await cultureService.getCategoryContent(match.id, nextOffset, 20);
+        items = [
+          ...(result.posts || []).map((item) => ({ ...item, type: "post", culture_category: match })),
+          ...(result.reels || []).map((item) => ({ ...item, type: "reel", culture_category: match })),
+          ...(result.stories || []).map((item) => ({ ...item, type: "story", culture_category: match })),
+        ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       }
       if (request !== requestId.current) return;
       setContent((previous) => nextOffset === 0 ? items : [
@@ -275,11 +278,27 @@ const CultureTab = React.forwardRef(({
       setHasMore(category !== "trending" && items.length === 20);
       setActiveId(items[0]?.id || null);
     } catch (error) {
-      if (request === requestId.current) console.error("[CultureTab] Load failed:", error.message);
+      if (request === requestId.current) {
+        console.error("[CultureTab] Load failed:", error.message);
+        setLoadError(error.message || "Culture content could not be loaded.");
+      }
     } finally {
       if (request === requestId.current) setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const handlePublishedCulture = (event) => {
+      const { item, type, metadata } = event.detail || {};
+      if (type !== "culture" || metadata.categorySlug !== selectedCategory || !item?.id) return;
+      const category = CULTURE_CATEGORIES.find((entry) => entry.id === selectedCategory);
+      const publishedItem = { ...item, type: "post", culture_category: category };
+      setContent((previous) => [publishedItem, ...previous.filter((existing) => existing.id !== item.id)]);
+      setActiveId(item.id);
+    };
+    window.addEventListener("grova:publish", handlePublishedCulture);
+    return () => window.removeEventListener("grova:publish", handlePublishedCulture);
+  }, [selectedCategory]);
 
   useEffect(() => {
     setContent([]);
@@ -328,7 +347,14 @@ const CultureTab = React.forwardRef(({
       <div className="culture-layout">
         <div className="culture-scroll" ref={scrollRef}>
           {loading && !content.length ? <div className="culture-loading"><UnifiedLoader type="section" message={`Discovering ${selected?.name || "culture"}…`} /></div> : null}
-          {!loading && !content.length ? (
+          {loadError && !content.length ? (
+            <div className="culture-empty culture-error" role="alert">
+              <Compass size={36} />
+              <h3>Culture could not be loaded.</h3>
+              <p>{loadError}</p>
+              <button className="culture-load-more" onClick={() => loadCultureContent(selectedCategory, 0)}>Try again</button>
+            </div>
+          ) : !loading && !content.length ? (
             <div className="culture-empty"><Compass size={36} /><h3>Your next discovery starts here.</h3><p>There are no posts in this category yet. Try another category or come back soon.</p></div>
           ) : content.map((item) => (
             <FeedSeenObserver
@@ -349,6 +375,7 @@ const CultureTab = React.forwardRef(({
               />
             </FeedSeenObserver>
           ))}
+          {loadError && content.length > 0 && <p className="culture-load-error" role="alert">{loadError}</p>}
           {hasMore && (
             <button className="culture-load-more" disabled={loading} onClick={() => loadCultureContent(selectedCategory, offset)}>
               {loading ? "Finding more…" : "Discover more"}

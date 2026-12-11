@@ -96,6 +96,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
   const [search,   setSearch]   = useState("");
   const [contacts, setContacts] = useState([]);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
 
   useEffect(() => {
     try {
@@ -116,6 +117,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
   const handleCreate = async () => {
     if (!name.trim() || sel.length < 1 || creating) return;
     setCreating(true);
+    setCreateError("");
     try {
       const allMembers = [
         { id: currentUser?.id, full_name: currentUser?.fullName || currentUser?.full_name || "You", avatar_id: currentUser?.avatarId || currentUser?.avatar_id },
@@ -125,14 +127,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
       onCreate(group); onClose();
     } catch (e) {
       console.error("[CreateGroup]", e);
-      const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const members = [
-        { id: currentUser?.id, full_name: currentUser?.fullName || "You", avatar_id: currentUser?.avatarId, is_admin: true },
-        ...sel.map(u => ({ id: u.id, full_name: u.full_name || u.name, avatar_id: u.avatar_id || u.avatarId })),
-      ];
-      const fallbackGroup = { id: groupId, name: name.trim(), icon: "👥", members, member_ids: members.map(m => m.id), isGroup: true };
-      try { localStorage.setItem(`gc_meta_${groupId}`, JSON.stringify(fallbackGroup)); } catch {}
-      onCreate(fallbackGroup); onClose();
+      setCreateError(e?.message || "Could not create the group. Check your connection and try again.");
     } finally { setCreating(false); }
   };
 
@@ -171,6 +166,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
                 ))}
               </div>
             )}
+            {createError && <p className="cgm-error" role="alert">{createError}</p>}
             <div className="cgm-sw">
               <input className="cgm-search" placeholder="Search contacts…" value={search} onChange={e => setSearch(e.target.value)}/>
             </div>
@@ -948,6 +944,7 @@ const CSS = `
 .cgm-ck{width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:calc((12px) + 1px);color:transparent;flex-shrink:0;}
 .cgm-ck-on{background:#84cc16!important;border-color:#84cc16!important;color:#000!important;font-weight:800;}
 .cgm-empty{text-align:center;padding:24px;color:#444;font-size:calc((13px) + 1px);}
+.cgm-error{margin:0 20px 10px;color:#fca5a5;font-size:calc((12px) + 1px);line-height:1.4;}
 
 /* ── Responsive ── */
 @media(min-width:769px){

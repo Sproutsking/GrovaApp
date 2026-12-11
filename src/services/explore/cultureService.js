@@ -38,7 +38,7 @@ class CultureService {
 
       if (error) {
         console.error("[CultureService] getCategories error:", error.message);
-        return [];
+        throw error;
       }
 
       const result = data || [];
@@ -46,7 +46,7 @@ class CultureService {
       return result;
     } catch (error) {
       console.error("[CultureService] getCategories exception:", error.message);
-      return [];
+      throw error;
     }
   }
 
@@ -89,7 +89,7 @@ class CultureService {
 
       if (mapError) {
         console.error("[CultureService] getCategoryContent mappings error:", mapError.message);
-        return { posts: [], reels: [], stories: [] };
+        throw mapError;
       }
 
       if (!mappings || mappings.length === 0) {
@@ -124,14 +124,14 @@ class CultureService {
       return result;
     } catch (error) {
       console.error("[CultureService] getCategoryContent exception:", error.message);
-      return { posts: [], reels: [], stories: [] };
+      throw error;
     }
   }
 
   // ── Helper: Fetch posts by IDs ──────────────────────────────────────────
   async _getPostsByIds(postIds) {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("posts")
         .select(`
           id, user_id, content, image_ids, video_ids, category,
@@ -141,17 +141,18 @@ class CultureService {
         .in("id", postIds)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
+      if (error) throw error;
       return data || [];
     } catch (e) {
       console.error("[CultureService] _getPostsByIds error:", e.message);
-      return [];
+      throw e;
     }
   }
 
   // ── Helper: Fetch reels by IDs ──────────────────────────────────────────
   async _getReelsByIds(reelIds) {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("reels")
         .select(`
           id, user_id, video_id, caption, category, duration,
@@ -161,17 +162,18 @@ class CultureService {
         .in("id", reelIds)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
+      if (error) throw error;
       return data || [];
     } catch (e) {
       console.error("[CultureService] _getReelsByIds error:", e.message);
-      return [];
+      throw e;
     }
   }
 
   // ── Helper: Fetch stories by IDs ────────────────────────────────────────
   async _getStoriesByIds(storyIds) {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("stories")
         .select(`
           id, user_id, title, preview, cover_image_id, cover_image_metadata, category,
@@ -182,10 +184,11 @@ class CultureService {
         .in("id", storyIds)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
+      if (error) throw error;
       return data || [];
     } catch (e) {
       console.error("[CultureService] _getStoriesByIds error:", e.message);
-      return [];
+      throw e;
     }
   }
 
@@ -326,7 +329,7 @@ class CultureService {
 
       if (error) {
         console.error("[CultureService] getTrendingContent error:", error.message);
-        return [];
+        throw error;
       }
 
       const ranked = data || [];
@@ -355,7 +358,7 @@ class CultureService {
       return result;
     } catch (error) {
       console.error("[CultureService] getTrendingContent exception:", error.message);
-      return [];
+      throw error;
     }
   }
 

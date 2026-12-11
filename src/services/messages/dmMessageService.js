@@ -30,6 +30,7 @@ class DMMessageService {
   }
 
   async init(userId) {
+    if (this.userId && this.userId !== userId) conversationState.reset();
     this.userId = userId;
     await this.loadConversations();
   }
@@ -109,7 +110,10 @@ class DMMessageService {
       );
 
       const visible = enriched.filter(Boolean);
-      conversationState.initConversations(visible);
+      const visibleIds = new Set(visible.map((conversation) => conversation.id));
+      const createdDuringLoad = conversationState.getConversations()
+        .filter((conversation) => !visibleIds.has(conversation.id));
+      conversationState.initConversations([...visible, ...createdDuringLoad]);
       return visible;
     } catch (error) {
       console.error("❌ [DM] Load conversations error:", error);
@@ -119,7 +123,13 @@ class DMMessageService {
 
   async createConversation(user1Id, user2Id) {
     try {
-      const { data: existing } = await supabase
+      const cached = conversationState.getConversations().find((conversation) => (
+        (conversation.user1_id === user1Id && conversation.user2_id === user2Id)
+        || (conversation.user1_id === user2Id && conversation.user2_id === user1Id)
+      ));
+      if (cached) return cached;
+
+      const findConversation = () => supabase
         .from("conversations")
         .select(
           `
@@ -133,8 +143,10 @@ class DMMessageService {
             `and(user1_id.eq.${user2Id},user2_id.eq.${user1Id})`,
         )
         .maybeSingle();
+      const { data: existing, error: lookupError } = await findConversation();
+      if (lookupError) throw lookupError;
 
-      if (existing) return existing;
+      if (existing) return this._cacheConversation(existing, user1Id);
 
       const { data: newConv, error } = await supabase
         .from("conversations")
@@ -148,12 +160,28 @@ class DMMessageService {
         )
         .single();
 
+      if (error?.code === "23505") {
+        const { data: racedConversation, error: racedLookupError } = await findConversation();
+        if (racedLookupError) throw racedLookupError;
+        if (racedConversation) return this._cacheConversation(racedConversation, user1Id);
+      }
       if (error) throw error;
-      return newConv;
+      if (!newConv?.id) throw new Error("The conversation was not created. Please try again.");
+      return this._cacheConversation(newConv, user1Id);
     } catch (error) {
       console.error("❌ [DM] Create conversation error:", error);
       throw error;
     }
+  }
+
+  _cacheConversation(conversation, userId) {
+    const otherUser = conversation.user1_id === userId ? conversation.user2 : conversation.user1;
+    return conversationState.upsertConversation({
+      ...conversation,
+      otherUser: otherUser || conversation.otherUser || null,
+      lastMessage: conversation.lastMessage || null,
+      unreadCount: conversation.unreadCount || 0,
+    });
   }
 
   async isUserBlocked(userId, otherUserId) {
@@ -204,40 +232,37 @@ class DMMessageService {
   // =========================================================================
 
   async loadMessages(conversationId) {
-    try {
-      const { data, error } = await supabase
-        .from("messages")
-        .select("*, reply_to_id")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      const hiddenMessageIds = new Set(await messageDeletionService.getHiddenMessageIds("direct", conversationId));
-      const messages = (data || []).filter((message) => !hiddenMessageIds.has(String(message.id)));
-      const ids = messages.map((message) => message.id).filter(Boolean);
-      if (ids.length) {
-        const { data: reactionRows, error: reactionError } = await supabase
-          .from("message_reactions")
-          .select("message_id, user_id, emoji")
-          .in("message_id", ids);
-        if (!reactionError) {
-          const byMessage = new Map();
-          (reactionRows || []).forEach(({ message_id, user_id, emoji }) => {
-            const reactions = byMessage.get(message_id) || {};
-            const entry = reactions[emoji] || { count: 0, users: [] };
-            entry.count += 1;
-            entry.users.push(user_id);
-            reactions[emoji] = entry;
-            byMessage.set(message_id, reactions);
-          });
-          messages.forEach((message) => { message.reactions = byMessage.get(message.id) || {}; });
-        }
+    const { data, error } = await supabase
+      .from("messages")
+      .select("*, reply_to_id")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true });
+    if (error) throw error;
+    const hiddenMessageIds = new Set(await messageDeletionService.getHiddenMessageIds("direct", conversationId));
+    const messages = (data || []).filter((message) => !hiddenMessageIds.has(String(message.id)));
+    const ids = messages.map((message) => message.id).filter(Boolean);
+    if (ids.length) {
+      const { data: reactionRows, error: reactionError } = await supabase
+        .from("message_reactions")
+        .select("message_id, user_id, emoji")
+        .in("message_id", ids);
+      if (!reactionError) {
+        const byMessage = new Map();
+        (reactionRows || []).forEach(({ message_id, user_id, emoji }) => {
+          const reactions = byMessage.get(message_id) || {};
+          const entry = reactions[emoji] || { count: 0, users: [] };
+          entry.count += 1;
+          entry.users.push(user_id);
+          reactions[emoji] = entry;
+          byMessage.set(message_id, reactions);
+        });
+        messages.forEach((message) => { message.reactions = byMessage.get(message.id) || {}; });
       }
-      conversationState.initMessages(conversationId, messages);
-      return messages;
-    } catch (error) {
-      console.error("❌ [DM] Load messages error:", error);
-      return [];
     }
+    conversationState.initMessages(conversationId, messages);
+    const lastMessage = messages[messages.length - 1] || null;
+    conversationState.updateConversation(conversationId, { lastMessage });
+    return messages;
   }
 
   async deleteMessage(messageId, userId) {

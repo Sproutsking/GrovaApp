@@ -146,6 +146,12 @@ VALUES
   ('Indigenous', '🌿', 'indigenous', 'Indigenous peoples and cultures worldwide', 'world', 17),
   ('World Music', '🎸', 'world-music', 'Global music traditions and sounds', 'world', 18),
   ('Global Food', '🍜', 'global-food', 'World cuisine and food traditions', 'world', 19),
+  ('Agriculture', '🌾', 'agriculture', 'Agriculture, farming, and food production worldwide', 'world', 20),
+  ('African Agriculture', '🌍', 'african-agriculture', 'African farming, crops, livestock, and food systems', 'africa', 13),
+  ('Farming & Livestock', '🐄', 'farming-livestock', 'Crop farming, animal husbandry, and livestock care', 'world', 21),
+  ('AgriTech & Innovation', '🚜', 'agritech-innovation', 'Technology, tools, and innovation for agriculture', 'world', 22),
+  ('Sustainable Farming', '🌱', 'sustainable-farming', 'Regenerative practices, soil health, and sustainable agriculture', 'world', 23),
+  ('Food Systems & Security', '🌾', 'food-security', 'Food production, access, and resilient food systems', 'world', 24),
   ('Trending', '🔥', 'trending', 'Currently trending cultural content', 'trending', 0)
 ON CONFLICT (name) DO NOTHING;
 

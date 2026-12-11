@@ -81,7 +81,9 @@ class GroupDMService {
   // CREATE GROUP
   // ==========================================================================
   async createGroup({ name, icon = "👥", members }) {
-    if (!this._userId || !name?.trim()) throw new Error("Invalid parameters");
+    if (!this._userId || !name?.trim() || !Array.isArray(members)) {
+      throw new Error("A signed-in user, group name, and member list are required.");
+    }
 
     const groupId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -103,6 +105,7 @@ class GroupDMService {
         })),
     ];
     const memberIds = membersJson.map(m => m.id);
+    if (memberIds.length < 2) throw new Error("Add at least one other member to create a group.");
 
     const group = {
       id:          groupId,
@@ -118,7 +121,7 @@ class GroupDMService {
       unreadCount: 0,
     };
 
-    let dbGroup = null;
+    let dbGroup;
     try {
       const { data, error } = await supabase
         .from("group_chats")
@@ -133,17 +136,16 @@ class GroupDMService {
         .select()
         .single();
 
-      if (error) {
-        console.warn("[GroupDM] DB insert:", error.message);
-      } else {
-        dbGroup = data;
-      }
-    } catch (e) {
-      console.warn("[GroupDM] createGroup DB error:", e.message);
+      if (error) throw error;
+      if (!data?.id) throw new Error("The group was not saved. Please try again.");
+      dbGroup = data;
+    } catch (error) {
+      console.error("[GroupDM] createGroup DB error:", error);
+      throw new Error(`Could not create the group: ${error.message || "Please try again."}`);
     }
 
     const finalGroup = {
-      ...(dbGroup || group),
+      ...dbGroup,
       members:     membersJson,
       member_ids:  memberIds,
       isGroup:     true,
@@ -157,7 +159,14 @@ class GroupDMService {
     this._emit("new_group", finalGroup);
 
     const otherMemberIds = memberIds.filter(mid => mid !== this._userId);
-    await Promise.allSettled(otherMemberIds.map(mid => this._notifyMember(mid, finalGroup)));
+    void Promise.allSettled(otherMemberIds.map(mid => this._notifyMember(mid, finalGroup)))
+      .then((results) => {
+        results.forEach((result, index) => {
+          if (result.status === "rejected" || result.value === false) {
+            console.warn("[GroupDM] Could not notify group member:", otherMemberIds[index]);
+          }
+        });
+      });
 
     return finalGroup;
   }

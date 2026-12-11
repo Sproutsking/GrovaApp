@@ -289,6 +289,47 @@ describe("direct message attachment sending", () => {
     });
   });
 
+  describe("direct conversation creation", () => {
+    const createdConversation = {
+      id: "created-conversation",
+      user1_id: senderId,
+      user2_id: recipientId,
+      user1: { id: senderId, full_name: "Sender" },
+      user2: { id: recipientId, full_name: "Recipient" },
+    };
+
+    beforeEach(() => {
+      conversationState.reset();
+      dmMessageService.userId = senderId;
+      const queryBuilder = {
+        select: jest.fn().mockReturnThis(),
+        or: jest.fn().mockReturnThis(),
+        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+        insert: jest.fn().mockReturnThis(),
+        single: jest.fn().mockResolvedValue({ data: createdConversation, error: null }),
+      };
+      supabase.from.mockReset().mockReturnValue(queryBuilder);
+    });
+
+    it("adds a newly created conversation to shared state immediately", async () => {
+      const conversation = await dmMessageService.createConversation(senderId, recipientId);
+
+      expect(conversation.otherUser).toEqual(createdConversation.user2);
+      expect(conversationState.getConversation(createdConversation.id)).toBe(conversation);
+      expect(conversationState.getConversations()).toContain(conversation);
+    });
+
+    it("reuses the cached conversation without another network request", async () => {
+      await dmMessageService.createConversation(senderId, recipientId);
+      supabase.from.mockClear();
+
+      const conversation = await dmMessageService.createConversation(senderId, recipientId);
+
+      expect(conversation.id).toBe(createdConversation.id);
+      expect(supabase.from).not.toHaveBeenCalled();
+    });
+  });
+
   it("hydrates realtime text and applies the later attachment update", () => {
     const handlers = {};
     const realtimeChannel = {

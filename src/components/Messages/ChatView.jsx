@@ -453,6 +453,7 @@ const ChatView = ({ conversation, currentUser, focusComposer = false, onBack, on
 const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBack, onStartCall, onNavigate }) => {
   const [messages,setMessages]         = useState([]);
   const [loading,setLoading]           = useState(true);
+  const [messageLoadError,setMessageLoadError] = useState(false);
   const [status,setStatus]             = useState({online:false,lastSeenText:"Offline"});
   const [typing,setTyping]             = useState({isTyping:false,userName:""});
   const [showMenu,setShowMenu]         = useState(false);
@@ -521,14 +522,16 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
   },[currentUser.id,patchStatus]);
 
   useEffect(()=>{conversationState.setActive(convId);return()=>conversationState.clearActive();},[convId]);
-  useEffect(()=>{
+  const loadConversationMessages=useCallback(async()=>{
     const requestId = ++messagesRequestRef.current;
     const cached=conversationState.getMessages?.(convId)||[];
     setMessages(cached);
     setLoading(cached.length===0);
+    setMessageLoadError(false);
     setReadStatus({});
     setNewMessageId(null);
-    dmMessageService.loadMessages(convId).then(msgs=>{
+    try {
+      const msgs=await dmMessageService.loadMessages(convId);
       if (requestId !== messagesRequestRef.current) return;
       setMessages(msgs); setLoading(false); seedFromMessages(msgs);
       const firstUnread = msgs.find((message) => String(message.sender_id) !== String(currentUser.id) && !message.read);
@@ -537,10 +540,16 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
       setTimeout(()=>{
         const divider=containerRef.current?.querySelector("[data-new-message-divider]");
         if(firstUnread&&divider)divider.scrollIntoView({behavior:"instant",block:"start"});
-        else scrollToBottom("auto");
+        else endRef.current?.scrollIntoView({behavior:"instant"});
       },50);
-    }).catch(()=>setLoading(false));
+    } catch (error) {
+      console.error("[DM] Could not load conversation messages:", error);
+      if (requestId !== messagesRequestRef.current) return;
+      setMessageLoadError(true);
+      setLoading(false);
+    }
   },[convId,currentUser.id,seedFromMessages]);
+  useEffect(()=>{ loadConversationMessages(); },[loadConversationMessages]);
 
   useEffect(()=>{
     const unsub=dmMessageService.subscribeToConversation(convId,{
@@ -746,6 +755,13 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
         <div className="cv-msgs-overlay"/>
         <div className="cv-msgs-content">
           {loading&&<div className="cv-loading"><div className="cv-spinner"/></div>}
+          {!loading&&communityMessages.length===0&&(
+            <div className={`cv-chat-empty${messageLoadError?" cv-chat-error":""}`} role={messageLoadError?"alert":"status"}>
+              <strong>{messageLoadError?"Could not load messages":"Start the conversation"}</strong>
+              <span>{messageLoadError?"Check your connection and try again.":"Send a message to get things going."}</span>
+              {messageLoadError&&<button type="button" onClick={loadConversationMessages}>Retry</button>}
+            </div>
+          )}
           <MessageList
             messages={communityMessages}
             pendingMessages={[]}
@@ -916,6 +932,11 @@ export const CV_CSS = `
 .cv-msgs-default .cv-msgs-overlay{background:rgba(0,0,0,.08);}
 .cv-msgs-content{position:relative;z-index:1;padding:0 2px 4px;display:flex;flex-direction:column;gap:0;}
 .cv-loading{display:flex;justify-content:center;padding:40px;}
+.cv-chat-empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:48px 20px;text-align:center;color:#a1aaa2;}
+.cv-chat-empty strong{color:#e5e7eb;font-size:calc((15px) + 1px);}
+.cv-chat-empty span{font-size:calc((13px) + 1px);}
+.cv-chat-error strong{color:#fca5a5;}
+.cv-chat-empty button{margin-top:5px;padding:7px 14px;border:1px solid rgba(132,204,22,.35);border-radius:10px;background:rgba(132,204,22,.1);color:#baff82;font-weight:700;cursor:pointer;}
 .cv-spinner{width:22px;height:22px;border:2px solid rgba(132,204,22,.15);border-top-color:#84cc16;border-radius:50%;animation:cvSpin .7s linear infinite;}
 @keyframes cvSpin{to{transform:rotate(360deg)}}
 .cv-root .jump-btn{position:fixed;bottom:80px;right:18px;z-index:15;width:38px;height:38px;border-radius:50%;background:rgba(10,12,10,.96);border:1.5px solid rgba(156,255,0,.4);color:#9cff00;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.4);transition:all .2s cubic-bezier(.34,1.56,.64,1);}

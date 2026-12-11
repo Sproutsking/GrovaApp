@@ -35,6 +35,10 @@ import PlatformSelector   from "../Distribution/PlatformSelector";
 import DistributionStatus from "../Distribution/DistributionStatus";
 import useTrinitylens from "../../hooks/useTrinitylens";
 import { useToast } from "../../contexts/ToastContext";
+import {
+  AGRICULTURE_CATEGORIES,
+  CULTURE_AGRICULTURE_CATEGORIES,
+} from "../../constants/agricultureCategories";
 
 // ── Helper: fire the optimistic publish event ─────────────────────────────────
 const dispatchPublish = (item, type, metadata = {}) => {
@@ -223,6 +227,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
     { id: "indigenous", name: "Indigenous" },
     { id: "world-music", name: "World Music" },
     { id: "global-food", name: "Global Food" },
+    ...CULTURE_AGRICULTURE_CATEGORIES,
   ];
 
   const postCategories = [
@@ -230,28 +235,31 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
     "Blockchain","Crypto","NFTs","Web3","DeFi","Business","Finance","Health","Fitness",
     "Fashion","Gaming","Sports","Education","Science","Nature","Entertainment","News",
     "Comedy","Beauty","DIY","Parenting","Pets","Politics","Real Estate","Sustainability",
-    "Spirituality","Automotive","Books","Movies",
+    "Spirituality","Automotive","Books","Movies", ...AGRICULTURE_CATEGORIES,
   ];
   const reelCategories = [
     "Entertainment","Comedy","Education","Music","Dance","Fashion","Fitness","Gaming",
     "Crypto News","Tech Reviews","Tutorials","Vlogs","Travel","Food","Sports",
     "Art & Design","Blockchain","NFT Showcase","Web3","Lifestyle","Beauty","DIY",
     "Challenges","Pranks","Animals","Nature","Science","ASMR","Magic","Dance Covers",
+    ...AGRICULTURE_CATEGORIES,
   ];
-  const modePostCategories = activeTrinityLens === "gaming"
+  const modePostCategoryBase = activeTrinityLens === "gaming"
     ? ["Gaming", "Esports", "Game Guides", "Game Reviews", "Gaming News"]
     : activeTrinityLens === "web3"
       ? ["Web3", "Blockchain", "DeFi", "DAOs", "Crypto News"]
       : activeTrinityLens === "streaming"
         ? ["Stream Events", "Creator Updates", "Community Moments", "Clips", "Collaboration"]
       : postCategories;
-  const modeReelCategories = activeTrinityLens === "gaming"
+  const modeReelCategoryBase = activeTrinityLens === "gaming"
     ? ["Gaming", "Esports", "Game Clips", "Game Guides", "Live Highlights"]
     : activeTrinityLens === "web3"
       ? ["Web3", "Crypto News", "Token Analysis", "NFT Showcase", "Protocol Updates"]
       : activeTrinityLens === "streaming"
         ? ["Live Highlights", "Stream Clips", "Event Recaps", "Creator Tips", "Community Moments"]
       : reelCategories;
+  const modePostCategories = [...new Set([...modePostCategoryBase, ...AGRICULTURE_CATEGORIES])];
+  const modeReelCategories = [...new Set([...modeReelCategoryBase, ...AGRICULTURE_CATEGORIES])];
   useEffect(() => {
     setPostCategory(modePostCategories[0]);
     setReelCategory(modeReelCategories[0]);
@@ -261,6 +269,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
     "Wisdom","Crypto Stories","Blockchain Tales","Tech Fiction","Entrepreneurship",
     "Success Stories","Historical","Fantasy","Thriller","Horror","Biography","Memoir",
     "Self-Help","Poetry","Drama","Comedy","Satire","Dystopian","Utopian",
+    ...AGRICULTURE_CATEGORIES,
   ];
   const titleColors = [
     { name: "White",  value: "#ffffff" }, { name: "Green",  value: "#84cc16" },
@@ -451,7 +460,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       setIsUnlimitedAccess(false); setStoryCover(null);
       setTitleColor("#ffffff"); setTextColor("#d4d4d4");
     } else if (activeTab === "culture") {
-      setCultureCaption(""); setCultureMedia(null); setCultureCategory("trending");
+      setCultureCaption(""); setCultureMedia(null); setCultureCategory("afro-music");
     }
     setHasUnsavedChanges(false);
     setCurrentDraftId(null);
