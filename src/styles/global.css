@@ -373,6 +373,26 @@ img, video {
   will-change: scroll-position;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar,
+  .xv-sidebar {
+    transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .main-content-desktop {
+    transition:
+      left 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      right 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .trending-sidebar {
+    transition:
+      width 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 220ms ease,
+      visibility 0s linear;
+  }
+}
+
 .main-content-desktop--home {
   top: var(--desktop-header-height);
 }
@@ -411,7 +431,10 @@ img, video {
 }
 
 .desktop-layout--without-trending .trending-sidebar {
-  display: none !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, 0s, 220ms;
 }
 
 /* ==========================================================================
@@ -992,7 +1015,7 @@ img, video {
   }
 }
 
-@media (min-width: 769px) and (max-width: 1100px) {
+@media (min-width: 769px) and (max-width: 1050px) {
   :root {
     --sidebar-w: 112px;
     --layout-gutter: 0px;
