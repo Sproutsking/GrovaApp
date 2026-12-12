@@ -1015,7 +1015,7 @@ img, video {
   }
 }
 
-@media (min-width: 769px) and (max-width: 1050px) {
+@media (min-width: 769px) and (max-width: 1000px) {
   :root {
     --sidebar-w: 112px;
     --layout-gutter: 0px;
