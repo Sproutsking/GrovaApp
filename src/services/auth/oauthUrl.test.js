@@ -1,6 +1,7 @@
 import {
   isOAuthCallbackUrl,
   cleanOAuthCallbackParams,
+  getOAuthCallbackError,
 } from "./oauthUrl";
 
 describe("oauthUrl helpers", () => {
@@ -19,5 +20,15 @@ describe("oauthUrl helpers", () => {
     expect(cleaned.searchParams.has("error_code")).toBe(false);
     expect(cleaned.searchParams.has("code")).toBe(false);
     expect(cleaned.searchParams.has("state")).toBe(false);
+  });
+
+  it("reads Supabase OAuth errors from the URL fragment and removes them", () => {
+    const callbackUrl = "https://app.xeevia.com/auth/callback#error=server_error&error_code=server_error&error_description=Error+getting+user+profile+from+external+provider";
+    const cleaned = cleanOAuthCallbackParams(callbackUrl);
+
+    expect(getOAuthCallbackError(callbackUrl))
+      .toBe("Error getting user profile from external provider");
+    expect(isOAuthCallbackUrl(callbackUrl)).toBe(false);
+    expect(cleaned.hash).toBe("");
   });
 });

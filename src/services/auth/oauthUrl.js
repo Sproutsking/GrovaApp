@@ -3,7 +3,7 @@ export function isOAuthCallbackUrl(rawUrl = "") {
     const input = typeof rawUrl === "string" ? rawUrl : String(rawUrl || "");
     const fallback = input.startsWith("?") || input.startsWith("#") ? `https://app.local${input}` : input;
     const url = new URL(fallback, "https://app.local");
-    const params = url.searchParams;
+    const params = new URLSearchParams(`${url.search.slice(1)}&${url.hash.slice(1)}`);
 
     if (params.has("error") || params.has("error_code")) {
       return false;
@@ -16,6 +16,22 @@ export function isOAuthCallbackUrl(rawUrl = "") {
   }
 }
 
+export function getOAuthCallbackError(rawUrl = "") {
+  try {
+    const input = typeof rawUrl === "string" ? rawUrl : String(rawUrl || "");
+    const fallback = input.startsWith("?") || input.startsWith("#") ? `https://app.local${input}` : input;
+    const url = new URL(fallback, "https://app.local");
+    const params = new URLSearchParams(`${url.search.slice(1)}&${url.hash.slice(1)}`);
+    if (!params.has("error") && !params.has("error_code")) return null;
+    return (params.get("error_description")
+      || params.get("error_code")
+      || params.get("error")
+      || "OAuth sign-in was not completed.").replace(/\+/g, " ");
+  } catch {
+    return null;
+  }
+}
+
 export function cleanOAuthCallbackParams(rawUrl = "") {
   try {
     const input = typeof rawUrl === "string" ? rawUrl : String(rawUrl || "");
@@ -25,6 +41,12 @@ export function cleanOAuthCallbackParams(rawUrl = "") {
     ["error", "error_code", "error_description", "state", "code"].forEach((key) => {
       url.searchParams.delete(key);
     });
+
+    const hashParams = new URLSearchParams(url.hash.slice(1));
+    ["error", "error_code", "error_description", "state", "code"].forEach((key) => {
+      hashParams.delete(key);
+    });
+    url.hash = hashParams.toString();
 
     return url;
   } catch {

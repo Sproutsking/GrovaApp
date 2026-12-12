@@ -42,6 +42,7 @@ import React, {
   useCallback,
 } from "react";
 import { supabase } from "../../services/config/supabase";
+import { cleanOAuthCallbackParams, getOAuthCallbackError } from "../../services/auth/oauthUrl";
 import { isAbortError } from "../../services/shared/abortHandler";
 import sessionRefreshManager from "../../services/auth/sessionRefresh";
 import { grantSignupEP } from "../../services/economy/epEconomyService";
@@ -92,18 +93,10 @@ function isNetworkError(err) {
 
 function cleanOAuthErrorParams() {
   try {
-    const url = new URL(window.location.href);
-    const hasError =
-      url.searchParams.has("error") || url.searchParams.has("error_code");
-    if (!hasError) return null;
-    const message = (url.searchParams.get("error_description")
-      || url.searchParams.get("error_code")
-      || url.searchParams.get("error")
-      || "OAuth sign-in was not completed.").replace(/\+/g, " ");
-    ["error", "error_code", "error_description", "state"].forEach((k) => {
-      url.searchParams.delete(k);
-    });
-    window.history.replaceState({}, "", url.toString());
+    const callbackUrl = window.location.href;
+    const message = getOAuthCallbackError(callbackUrl);
+    if (!message) return null;
+    window.history.replaceState({}, "", cleanOAuthCallbackParams(callbackUrl).toString());
     return message;
   } catch {}
   return null;
