@@ -1154,27 +1154,14 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         return;
       }
 
-      const nav = document.querySelector(".sidebar, .xv-sidebar");
       const frame = document.querySelector(".desktop-layout");
-      if (!nav || !frame) {
+      if (!frame) {
         setHasRoomForTrending(false);
         return;
       }
 
       const frameWidth = frame.getBoundingClientRect().width;
-      const navWidth = nav.getBoundingClientRect().width;
-      const rootStyle = window.getComputedStyle(document.documentElement);
-      const trendingWidth = parseFloat(rootStyle.getPropertyValue("--trending-w")) || 0;
-      const layoutGutter = parseFloat(rootStyle.getPropertyValue("--layout-gutter")) || 0;
-      const minContentWidth = parseFloat(rootStyle.getPropertyValue("--main-content-min-w")) || 420;
-
-      setHasRoomForTrending(shouldShowTrendingSidebar({
-        layoutWidth: frameWidth,
-        sidebarWidth: navWidth,
-        trendingWidth,
-        layoutGutter,
-        minContentWidth,
-      }));
+      setHasRoomForTrending(shouldShowTrendingSidebar(frameWidth));
     };
 
     measureTrendingFit();

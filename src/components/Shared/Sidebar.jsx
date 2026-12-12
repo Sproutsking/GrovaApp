@@ -645,7 +645,7 @@ const Sidebar = ({
           box-shadow: 0 6px 16px var(--accent-shadow);
         }
 
-        @media (min-width: 901px) and (max-width: 1100px) {
+        @media (min-width: 769px) and (max-width: 1100px) {
           .sidebar .logo-section {
             flex-direction: column;
             justify-content: center;

@@ -342,7 +342,7 @@ const STYLES = `
     font-family: 'DM Mono', monospace;
   }
 
-  @media (min-width: 901px) and (max-width: 1100px) {
+  @media (min-width: 769px) and (max-width: 1100px) {
     .xv-sidebar .xv-logo {
       justify-content: center;
       padding: 12px 4px;

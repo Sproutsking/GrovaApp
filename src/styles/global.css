@@ -984,7 +984,7 @@ img, video {
 
 @media (max-width: 1199px) and (min-width: 769px) {
   :root {
-    --trending-w: clamp(280px, 28vw, 320px);
+    --trending-w: clamp(240px, 26vw, 320px);
     --main-content-max-w: 600px;
     --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
     --layout-right: calc(var(--trending-w) + var(--layout-gutter));
@@ -992,23 +992,18 @@ img, video {
   }
 }
 
-@media (min-width: 901px) and (max-width: 1100px) {
+@media (min-width: 769px) and (max-width: 1100px) {
   :root {
-    --sidebar-w: 88px;
-    --layout-gutter: 16px;
-    --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
-    --layout-right: calc(var(--trending-w) + var(--layout-gutter));
+    --sidebar-w: 112px;
+    --layout-gutter: 0px;
+    --layout-left: var(--sidebar-w);
+    --layout-right: var(--trending-w);
   }
 }
 
 @media (min-width: 769px) and (max-width: 900px) {
   :root {
-    --sidebar-w: 88px;
-    --trending-w: 0px;
-    --layout-gutter: 16px;
     --main-content-max-w: 800px;
-    --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
-    --layout-right: max(0px, calc(100vw - var(--layout-left) - var(--main-content-max-w)));
   }
 }
 
