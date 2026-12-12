@@ -32,8 +32,6 @@
     </div>
   </main>
   <script type="module">
-    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-
     const params = new URLSearchParams(window.location.search);
     let pendingRequest = null;
     try {
@@ -88,7 +86,7 @@
       }
       const configKey = `xeevia-social-link-config-${platform}`;
       const config = JSON.parse(sessionStorage.getItem(configKey) || "null");
-      if (platform !== "instagram" && (!config?.url || !config?.key)) {
+      if (platform !== "instagram" && platform !== "x" && (!config?.url || !config?.key)) {
         throw new Error("The connection session expired. Close this window and try again.");
       }
 
@@ -119,6 +117,27 @@
         return;
       }
 
+      if (platform === "x") {
+        const code = params.get("code");
+        if (!code) throw new Error("X did not return an authorization code.");
+        if ((!window.opener || window.opener.closed) && typeof BroadcastChannel !== "function") {
+          throw new Error("The app window is no longer open. Close this window and start the connection again.");
+        }
+        clearPendingRequest();
+        notifyParent({
+          type: "XEEVIA_SOCIAL_LINKED",
+          platformKey: platform,
+          authorizationCode: code,
+          nonce,
+        });
+        title.textContent = "X authorized";
+        message.textContent = "Finishing the secure connection…";
+        spinner.hidden = true;
+        window.setTimeout(() => window.close(), 450);
+        return;
+      }
+
+      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
       const client = createClient(config.url, config.key, {
         auth: {
           persistSession: true,

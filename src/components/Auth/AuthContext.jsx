@@ -95,12 +95,18 @@ function cleanOAuthErrorParams() {
     const url = new URL(window.location.href);
     const hasError =
       url.searchParams.has("error") || url.searchParams.has("error_code");
-    if (!hasError) return;
+    if (!hasError) return null;
+    const message = (url.searchParams.get("error_description")
+      || url.searchParams.get("error_code")
+      || url.searchParams.get("error")
+      || "OAuth sign-in was not completed.").replace(/\+/g, " ");
     ["error", "error_code", "error_description", "state"].forEach((k) => {
       url.searchParams.delete(k);
     });
     window.history.replaceState({}, "", url.toString());
+    return message;
   } catch {}
+  return null;
 }
 
 function cleanPKCEParams() {
@@ -247,6 +253,7 @@ export default function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileLoadError, setProfileLoadError] = useState(null);
+  const [authError, setAuthError] = useState(null);
   // [NEW] Populated when admin bans/deletes this user while they're logged in
   const [kickReason, setKickReason] = useState(null); // { reason, message } | null
 
@@ -278,7 +285,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    cleanOAuthErrorParams();
+    const callbackError = cleanOAuthErrorParams();
+    if (callbackError) setAuthError(callbackError);
   }, []);
 
   // ── Set paid ──────────────────────────────────────────────────────────────
@@ -707,11 +715,17 @@ export default function AuthProvider({ children }) {
 
     // ── PKCE retry logic: OAuth callback can take 600-1500ms ─────────────────
     const waitForPKCESession = async () => {
+      let exchangeError = null;
       if (pkceCode) {
-        const { data, error } = await supabase.auth.exchangeCodeForSession(pkceCode);
-        if (!error && data?.session?.user) return data.session;
-        if (process.env.NODE_ENV === "development" && error) {
-          console.warn("[AuthContext] PKCE exchange deferred to session polling:", error.message);
+        try {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(pkceCode);
+          if (!error && data?.session?.user) return data.session;
+          if (error) exchangeError = error;
+        } catch (error) {
+          exchangeError = error;
+        }
+        if (process.env.NODE_ENV === "development" && exchangeError) {
+          console.warn("[AuthContext] PKCE exchange deferred to session polling:", exchangeError.message);
         }
       }
 
@@ -752,6 +766,7 @@ export default function AuthProvider({ children }) {
       console.warn(
         "[AuthContext] PKCE session not found after 10 retries — OAuth may have failed"
       );
+      setAuthError(exchangeError?.message || "OAuth sign-in could not be completed. Please try again.");
       return null;
     };
 
@@ -1008,6 +1023,7 @@ export default function AuthProvider({ children }) {
     if (stored && !paidCacheRef.current) paidCacheRef.current = true;
     return paidCacheRef.current;
   }, []);
+  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   return (
     <AuthContext.Provider
@@ -1019,6 +1035,8 @@ export default function AuthProvider({ children }) {
         loading,
         profileLoading,
         profileLoadError,
+        authError,
+        clearAuthError,
         signOut,
         signOutAllDevices,
         refreshProfile,

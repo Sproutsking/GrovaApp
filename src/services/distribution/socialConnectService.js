@@ -32,6 +32,7 @@
 // ============================================================================
 
 import { supabase } from "../config/supabase";
+import { createClient } from "@supabase/supabase-js";
 import { syncUserConnectorEvidence } from "../evidence/connectorService";
 import xrcService, { STREAM_TYPES, XRC_EVENTS } from "../xrc";
 
@@ -444,10 +445,38 @@ class SocialConnectService {
       }
 
       popup.document.open();
-      popup.document.write(this._buildLinkPopupHTML(platform, config, nonce));
+      popup.document.write(platform === "x"
+        ? this._buildXLinkPopupHTML(config)
+        : this._buildLinkPopupHTML(platform, config, nonce));
       popup.document.close();
 
+      const supabaseUrl = process.env.REACT_APP_SUPABASE_URL || "";
+      const supabaseKey = process.env.REACT_APP_SUPABASE_ANON_KEY || "";
+      const oauthStorageKey = `xeevia-social-link-${platform}-${nonce}`;
+      const oauthClient = platform === "x"
+        ? createClient(supabaseUrl, supabaseKey, {
+            auth: {
+              storageKey: oauthStorageKey,
+              flowType: "pkce",
+              autoRefreshToken: false,
+              persistSession: true,
+              detectSessionInUrl: false,
+            },
+          })
+        : null;
+
+      const clearOAuthStorage = () => {
+        if (!oauthClient) return;
+        try {
+          window.localStorage.removeItem(oauthStorageKey);
+          window.localStorage.removeItem(`${oauthStorageKey}-code-verifier`);
+        } catch (error) {
+          console.warn("[SocialConnect] Could not clear temporary X OAuth storage:", error?.message);
+        }
+      };
+
       let completed = false;
+      let pollInterval;
       const channel = typeof BroadcastChannel === "function"
         ? new BroadcastChannel(`xeevia-social-link-${nonce}`)
         : null;
@@ -464,13 +493,35 @@ class SocialConnectService {
         cleanup();
 
         if (payload.error) {
+          clearOAuthStorage();
           reject(new Error(payload.error));
           return;
         }
 
         try {
           let credentials = payload;
-          if (platform === "instagram") {
+          if (platform === "x") {
+            if (typeof payload.authorizationCode !== "string" || !payload.authorizationCode) {
+              throw new Error("X did not return an authorization code.");
+            }
+            const { data, error } = await oauthClient.auth.exchangeCodeForSession(payload.authorizationCode);
+            if (error) throw new Error(`X authorization could not be completed: ${error.message}`);
+            const session = data?.session;
+            if (!session?.user) throw new Error("X did not return a signed-in account.");
+            const identity = (session.user.identities || []).find((item) => ["x", "twitter"].includes(item.provider));
+            if (!identity) throw new Error("The authorized identity did not match X.");
+            credentials = {
+              accessToken: session.provider_token,
+              refreshToken: session.provider_refresh_token || null,
+              platformUserId: identity.identity_data?.user_name
+                || identity.identity_data?.preferred_username
+                || identity.identity_data?.sub
+                || identity.id,
+            };
+            const { error: signOutError } = await oauthClient.auth.signOut({ scope: "local" });
+            if (signOutError) throw new Error(`X was authorized, but its temporary session could not be cleared: ${signOutError.message}`);
+            clearOAuthStorage();
+          } else if (platform === "instagram") {
             if (typeof payload.authorizationCode !== "string" || !payload.authorizationCode) {
               throw new Error("Instagram did not return an authorization code.");
             }
@@ -520,6 +571,7 @@ class SocialConnectService {
           }
           resolve({ platform, platformUserId: credentials.platformUserId });
         } catch (error) {
+          clearOAuthStorage();
           reject(error);
         }
       };
@@ -533,11 +585,40 @@ class SocialConnectService {
 
       window.addEventListener("message", onMessage);
       channel?.addEventListener("message", onChannelMessage);
-      const pollInterval = setInterval(() => {
+      pollInterval = setInterval(() => {
         if (!popup.closed) return;
         cleanup();
+        clearOAuthStorage();
         reject(new Error("Sign-in was cancelled."));
       }, 600);
+
+      if (platform === "x") {
+        (async () => {
+          try {
+            popup.sessionStorage.setItem("xeevia-social-link-pending", JSON.stringify({ platform, nonce }));
+            const { data, error } = await oauthClient.auth.signInWithOAuth({
+              provider: config.provider,
+              options: {
+                redirectTo: `${window.location.origin}/auth-social-callback.html`,
+                skipBrowserRedirect: true,
+                scopes: config.scopes,
+                queryParams: { force_login: "true", access_type: "offline" },
+              },
+            });
+            if (error) throw error;
+            if (!data?.url) throw new Error("Supabase did not return an X authorization URL.");
+            popup.location.replace(data.url);
+          } catch (error) {
+            if (!completed) {
+              completed = true;
+              cleanup();
+              clearOAuthStorage();
+              if (!popup.closed) popup.close();
+              reject(new Error(`Could not start X authorization: ${error?.message || "Unknown error"}`));
+            }
+          }
+        })();
+      }
     });
   }
 
@@ -781,6 +862,7 @@ class SocialConnectService {
 
   // ── Build popup HTML for the OAuth link flow ──────────────────────────────
   _buildLinkPopupHTML(platform, config, nonce) {
+    if (platform === "x") return this._buildXLinkPopupHTML(config);
     if (platform === "instagram") {
       return this._buildInstagramOAuthPopupHTML(config, nonce);
     }
@@ -897,10 +979,8 @@ class SocialConnectService {
           ${platform === "x" ? "force_login:'true'," : ""}
           ${platform === "facebook" ? "auth_type:'rerequest'," : ""}
           access_type:'offline',
-        }
-
-        }
-      }
+        },
+      },
     });
     if(error){
       document.getElementById('sp').style.display='none';
@@ -910,6 +990,31 @@ class SocialConnectService {
       setTimeout(()=>window.close(),1200);
     }
   </script>
+</body>
+</html>`;
+  }
+
+  _buildXLinkPopupHTML(config) {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Connect ${config.label}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#080808;color:#e0e0e0;font-family:system-ui,sans-serif;text-align:center}
+    .logo{font-size:29px;font-weight:900;letter-spacing:-1px;color:#84cc16}
+    .spinner{width:40px;height:40px;border:3px solid rgba(163,230,53,.15);border-top-color:#a3e635;border-radius:50%;animation:spin .7s linear infinite}
+    .status{color:#aaa;font-size:13px}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div class="logo">XEEVIA</div>
+  <strong>Connect ${config.label}</strong>
+  <div class="spinner" aria-hidden="true"></div>
+  <p class="status">Opening X authorization…</p>
 </body>
 </html>`;
   }

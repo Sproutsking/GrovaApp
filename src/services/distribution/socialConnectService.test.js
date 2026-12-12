@@ -413,12 +413,12 @@ describe("ensurePlatformConnectionHistory", () => {
 });
 
 describe('OAuth callback URL', () => {
-  it('uses the allowlist-friendly static callback path and stores request context in the popup session', () => {
+  it('uses the app-bundled OAuth client for X instead of loading Supabase from a popup CDN import', () => {
     const html = socialConnectService._buildLinkPopupHTML('x', getPlatformConfig('x'), 'nonce-123');
 
-    expect(html).toContain(`redirectTo:'${window.location.origin}/auth-social-callback.html'`);
-    expect(html).not.toContain('auth-social-callback.html?platform=');
-    expect(html).toContain("sessionStorage.setItem('xeevia-social-link-pending', JSON.stringify({ platform, nonce }))");
+    expect(html).toContain("Connect X (Twitter)");
+    expect(html).not.toContain("cdn.jsdelivr.net");
+    expect(html).not.toContain("signInWithOAuth");
   });
 
   it('uses Instagram Business Login directly instead of Facebook OAuth', () => {

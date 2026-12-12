@@ -21,6 +21,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useAuth } from "./AuthContext";
 import authService from "../../services/auth/authService";
 import { fetchLiveStats } from "../../services/auth/paywallDataService";
 import PaywallGate from "./PaywallGate";
@@ -2191,6 +2192,7 @@ function WalletPickerContent({
 
 // ─── LOGIN VIEW ───────────────────────────────────────────────────────────────
 function LoginView() {
+  const { authError, clearAuthError } = useAuth();
   const [status, setStatus]   = useState("idle");
   const [provider, setProvider] = useState(null);
   const [errMsg, setErrMsg]   = useState("");
@@ -2206,6 +2208,11 @@ function LoginView() {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (!authError) return;
+    setErrMsg(authError);
+  }, [authError]);
 
   useEffect(() => {
     const updateWallets = () => setDetectedWallets(discoverWallets(window, [...announcedWallets.current.values()]));
@@ -2235,6 +2242,7 @@ function LoginView() {
   const go = useCallback(
     (providerID) => {
       if (status === "loading") return;
+      clearAuthError();
       setErrMsg("");
       setProvider(providerID);
       setStatus("loading");
@@ -2253,7 +2261,7 @@ function LoginView() {
         }
       });
     },
-    [status],
+    [clearAuthError, status],
   );
 
   const goWallet = useCallback(async (chain, selectedWallet) => {

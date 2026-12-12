@@ -48,7 +48,6 @@ import "./styles/lightTheme.css";
 import BoostStyles from "./components/Boost/BoostStyles";
 
 import { supabase }               from "./services/config/supabase";
-import { isOAuthCallbackUrl, cleanOAuthCallbackParams } from "./services/auth/oauthUrl";
 import mediaUrlService             from "./services/shared/mediaUrlService";
 import { pushService }             from "./services/notifications/pushService";
 import { listPwaInstallReports }   from "./services/notifications/pwaInstallationService";
@@ -141,20 +140,6 @@ const PSEUDO_TABS = new Set(["support", "notifications", "trending"]); // eslint
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const checkMobile = () => window.innerWidth <= 768;
-
-function hasOAuthCodeInUrl() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("error") || params.has("error_code")) {
-      const url = cleanOAuthCallbackParams(window.location.href);
-      window.history.replaceState({}, "", url.toString());
-      return false;
-    }
-    return isOAuthCallbackUrl(window.location.href);
-  } catch {
-    return false;
-  }
-}
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 const TabSkeleton = memo(() => (
@@ -1907,7 +1892,6 @@ function AppRouter() {
   const markInitialHomeReady = useCallback(() => setInitialHomeReady(true), []);
   const hasAuthUser = Boolean(user);
   const hasStartupSession = Boolean(user && profile);
-  hasOAuthCodeInUrl();
   const pathname = typeof window !== "undefined" ? window.location.pathname : "";
   const publicXrdMatch = pathname.match(/^\/xrd\/([^/]+)\/?$/);
   const xrcProfileMatch = pathname.match(/^\/xrc\/([^/]+)\/?$/);
