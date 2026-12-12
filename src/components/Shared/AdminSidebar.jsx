@@ -341,6 +341,55 @@ const STYLES = `
     font-style: italic;
     font-family: 'DM Mono', monospace;
   }
+
+  @media (min-width: 901px) and (max-width: 1100px) {
+    .xv-sidebar .xv-logo {
+      justify-content: center;
+      padding: 12px 4px;
+    }
+    .xv-sidebar .xv-logo > div:not(.xv-logo-icon) { display: none; }
+    .xv-sidebar .xv-nav { padding: 8px 4px; gap: 6px; }
+    .xv-sidebar .xv-nav-btn,
+    .xv-sidebar .xv-menu-btn,
+    .xv-sidebar .xv-admin-btn {
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-height: 58px;
+      padding: 5px 2px;
+      text-align: center;
+      font-size: 10px;
+    }
+    .xv-sidebar .xv-nav-btn > span:not(.xv-unread-badge) {
+      font-size: 10px;
+      line-height: 1.1;
+    }
+    .xv-sidebar .xv-icon-wrap { width: 30px; height: 30px; }
+    .xv-sidebar .xv-unread-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      margin: 0;
+    }
+    .xv-sidebar .xv-admin-btn-label { flex: 0 0 auto; font-size: 9px; }
+    .xv-sidebar .xv-admin-btn .xv-chevron { display: none; }
+    .xv-sidebar .xv-footer { padding: 8px 4px; }
+    .xv-sidebar .xv-profile-card {
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 2px;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .xv-sidebar .xv-profile-name { display: none; }
+    .xv-sidebar .xv-profile-role { font-size: 8px; }
+    .xv-sidebar .xv-signout-btn {
+      flex-direction: column;
+      gap: 3px;
+      padding: 5px 2px;
+      font-size: 9px;
+    }
+  }
 `;
 
 // ─────────────────────────────────────────────

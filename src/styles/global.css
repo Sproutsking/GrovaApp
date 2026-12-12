@@ -992,6 +992,25 @@ img, video {
   }
 }
 
+@media (min-width: 901px) and (max-width: 1100px) {
+  :root {
+    --sidebar-w: 88px;
+    --layout-gutter: 16px;
+    --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
+    --layout-right: calc(var(--trending-w) + var(--layout-gutter));
+  }
+}
+
+@media (min-width: 769px) and (max-width: 900px) {
+  :root {
+    --sidebar-w: 88px;
+    --trending-w: 0px;
+    --layout-gutter: 16px;
+    --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
+    --layout-right: max(0px, calc(100vw - var(--layout-left) - var(--main-content-max-w)));
+  }
+}
+
 /* Keep native dropdown indicators consistently inset from the control edge. */
 select:not([multiple]):not([size]),
 select:not([multiple])[size="1"] {

@@ -63,6 +63,7 @@ import callService                 from "./services/messages/callService";
 import { useNavigation }           from "./hooks/useNavigation";
 import { useBackButton }           from "./hooks/useBackButton";
 import { usePullToRefresh }        from "./hooks/usePullToRefresh";
+import { shouldShowTrendingSidebar } from "./utils/responsiveLayout";
 import { ToastProvider }           from "./contexts/ToastContext";
 
 // Auth system
@@ -1160,15 +1161,20 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         return;
       }
 
-      const navWidth = nav.getBoundingClientRect().width;
       const frameWidth = frame.getBoundingClientRect().width;
-      const railWidth = navWidth;
+      const navWidth = nav.getBoundingClientRect().width;
       const rootStyle = window.getComputedStyle(document.documentElement);
-      const rightGutter = parseFloat(rootStyle.getPropertyValue("--layout-gutter")) || 0;
-      const minFeedWidth = parseFloat(rootStyle.getPropertyValue("--main-content-min-w")) || 520;
-      const availableFeedWidth = frameWidth - navWidth - railWidth - rightGutter * 2;
+      const trendingWidth = parseFloat(rootStyle.getPropertyValue("--trending-w")) || 0;
+      const layoutGutter = parseFloat(rootStyle.getPropertyValue("--layout-gutter")) || 0;
+      const minContentWidth = parseFloat(rootStyle.getPropertyValue("--main-content-min-w")) || 420;
 
-      setHasRoomForTrending(railWidth > 0 && availableFeedWidth >= minFeedWidth);
+      setHasRoomForTrending(shouldShowTrendingSidebar({
+        layoutWidth: frameWidth,
+        sidebarWidth: navWidth,
+        trendingWidth,
+        layoutGutter,
+        minContentWidth,
+      }));
     };
 
     measureTrendingFit();

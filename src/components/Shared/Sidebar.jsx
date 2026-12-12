@@ -644,6 +644,30 @@ const Sidebar = ({
           transform: translateY(-3px) scale(1.05);
           box-shadow: 0 6px 16px var(--accent-shadow);
         }
+
+        @media (min-width: 901px) and (max-width: 1100px) {
+          .sidebar .logo-section {
+            flex-direction: column;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 4px;
+          }
+          .sidebar .logo-text { display: none; }
+          .sidebar .nav-container { padding: 10px 4px; gap: 6px; }
+          .sidebar .nav-item {
+            flex-direction: column;
+            justify-content: center;
+            gap: 4px;
+            min-height: 58px;
+            padding: 6px 2px;
+            text-align: center;
+            font-size: 10px;
+          }
+          .sidebar .item-label { font-size: 10px; line-height: 1.1; }
+          .sidebar .active-dot { right: 2px; top: 2px; }
+          .sidebar .nav-unread-badge { position: absolute; top: 2px; right: 2px; }
+          .sidebar .footer-section { display: none; }
+        }
       `}</style>
     </>
   );
