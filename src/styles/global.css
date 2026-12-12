@@ -1006,6 +1006,7 @@ img, video {
     --sidebar-w: 88px;
     --trending-w: 0px;
     --layout-gutter: 16px;
+    --main-content-max-w: 800px;
     --layout-left: calc(var(--sidebar-w) + var(--layout-gutter));
     --layout-right: max(0px, calc(100vw - var(--layout-left) - var(--main-content-max-w)));
   }
