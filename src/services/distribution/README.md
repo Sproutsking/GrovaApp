@@ -43,6 +43,32 @@ XRD sources, and community social-update tools use the same dialog.
   platform hosts. These links are user-provided and are not proof of ownership;
   never treat them as publishing credentials or verified identity evidence.
 
+### Auth session vs. X publishing connection
+
+Signing into X and connecting X as a publishing destination are separate
+grants, even though both use the same X OAuth 2.0 app:
+
+- App sign-in uses Supabase provider `x` and establishes the user's persistent
+  Xeevia session. The session should survive reloads and refresh until the user
+  signs out or the session is revoked.
+- The X publishing connection is a separate OAuth 2.0 authorization requesting
+  `tweet.write` and `offline.access` in addition to the required profile/read
+  scopes. It must not replace or sign out the Xeevia session.
+- A linked destination should remain connected across app sessions. The server
+  must securely persist the X access and refresh tokens, refresh and persist
+  rotated credentials before expiry, and mark the link as needing
+  reauthorization only if X revokes the grant or refresh fails.
+- Do not treat a connection row or an `encrypted_token` column name as proof
+  that a usable, safely encrypted, renewable credential exists. Verify token
+  encryption, refresh, and publishing as one end-to-end flow before claiming
+  durable X publishing is complete.
+
+The PWA source controls redirect behavior and session persistence; X Developer
+Portal controls the OAuth 2.0 client settings and allowed scopes. The X app's
+User authentication settings must use OAuth 2.0 and register the Supabase
+callback URL. Supabase's provider settings must reference that same X OAuth 2.0
+client. The app redirect allowlist must also include the Xeevia callback URL.
+
 ### Database Layer (`supabase/migrations/002_create_distribution_tables.sql`)
 
 ```
