@@ -62,7 +62,7 @@ class AuthService {
         options.queryParams = { access_type: "offline", prompt: "select_account" };
         break;
       case "x":
-        options.scopes = "tweet.read users.read users.email offline.access";
+        options.scopes = "tweet.read users.read";
         break;
       case "facebook":
         options.scopes = "email,public_profile";
@@ -75,15 +75,17 @@ class AuthService {
         break;
     }
 
+    const supabaseProvider = provider === "x" ? "twitter" : provider;
+
     // If caller requested the popup-based flow, open a controlled popup that
     // performs the OAuth dance in its own context, then POSTs the session
     // tokens back to the opener. This keeps the main window from being full
     // page-redirected and allows a smooth sign-in without losing state.
     if (usePopup) {
-      return await this._signInWithPopup(provider, options);
+      return await this._signInWithPopup(supabaseProvider, options);
     }
 
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options });
+    const { error } = await supabase.auth.signInWithOAuth({ provider: supabaseProvider, options });
     if (error) throw error;
     return true;
   }

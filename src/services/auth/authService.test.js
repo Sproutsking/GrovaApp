@@ -29,16 +29,28 @@ describe("AuthService X OAuth", () => {
     supabase.functions.invoke.mockResolvedValue({ data: {}, error: null });
   });
 
-  it("uses the current X OAuth provider and profile scopes for main sign-in", async () => {
+  it("uses the configured Supabase Twitter provider for X sign-in", async () => {
     await authService.signInOAuth("x");
 
     expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
-      provider: "x",
+      provider: "twitter",
       options: {
         redirectTo: "https://app.example/auth/callback",
         skipBrowserRedirect: false,
-        scopes: "tweet.read users.read users.email offline.access",
+        scopes: "tweet.read users.read",
       },
+    });
+  });
+
+  it("uses the configured Twitter provider in the popup sign-in flow", async () => {
+    const popupSignIn = jest.spyOn(authService, "_signInWithPopup").mockResolvedValue(true);
+
+    await authService.signInOAuth({ provider: "x", usePopup: true });
+
+    expect(popupSignIn).toHaveBeenCalledWith("twitter", {
+      redirectTo: "https://app.example/auth/callback",
+      skipBrowserRedirect: false,
+      scopes: "tweet.read users.read",
     });
   });
 
