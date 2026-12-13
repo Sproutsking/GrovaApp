@@ -238,6 +238,14 @@ self.addEventListener("fetch", (event) => {
 
   if (!event.request.url.startsWith(self.location.origin)) return;
 
+  if (
+    event.request.mode === "navigate"
+    && new URL(event.request.url).pathname === "/auth-social-callback.html"
+  ) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
   if (event.request.mode === "navigate") {
     event.respondWith(
       fetch(event.request)

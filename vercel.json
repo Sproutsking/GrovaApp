@@ -10,13 +10,13 @@
       "destination": "/api/share?path=:path*"
     },
     {
-      "source": "/((?!service-worker\\.js|manifest\\.json|favicon\\.png|logo192\\.png|logo512\\.png|OneSignalSDKWorker\\.js|OneSignalSDKUpdaterWorker\\.js|static/).*)",
+      "source": "/((?!service-worker\\.js|manifest\\.json|favicon\\.png|logo192\\.png|logo512\\.png|OneSignalSDKWorker\\.js|OneSignalSDKUpdaterWorker\\.js|auth-social-callback\\.html|static/).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
     {
-      "source": "/(index.html|auth/callback|auth/link-callback)",
+      "source": "/(index.html|auth-social-callback\\.html|auth/callback|auth/link-callback)",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
         { "key": "Pragma", "value": "no-cache" },
