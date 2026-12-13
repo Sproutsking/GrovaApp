@@ -1026,7 +1026,7 @@ img, video {
 
 @media (min-width: 801px) and (max-width: 900px) {
   :root {
-    --sidebar-w: 170px;
+    --sidebar-w: 190px;
     --layout-gutter: 0px;
     --layout-left: var(--sidebar-w);
     --layout-right: var(--trending-w);
