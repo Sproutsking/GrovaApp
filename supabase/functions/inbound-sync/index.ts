@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import { refreshXTokenIfNeeded } from "../_shared/xOAuth.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -248,23 +249,30 @@ serve(async (req) => {
           if (accountError) throw accountError;
           if (account) {
             const { data: token, error: tokenError } = await supabase.from("tokens")
-              .select("encrypted_token, expires_at")
+              .select("encrypted_token, refresh_token, expires_at, revoked")
               .eq("connection_id", account.id)
               .eq("revoked", false)
               .maybeSingle();
             if (tokenError) throw tokenError;
-            if (token && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) {
-              const providerToken = connection.provider === "facebook" || connection.provider === "instagram"
-                ? await decryptSocialToken(token.encrypted_token)
-                : decodeStoredToken(token.encrypted_token);
+            if (token) {
+              const isXConnection = connection.provider === "x" || connection.provider === "twitter";
+              const providerToken = isXConnection
+                ? await refreshXTokenIfNeeded(supabase, account.id, token)
+                : connection.provider === "facebook" || connection.provider === "instagram"
+                  ? await decryptSocialToken(token.encrypted_token)
+                  : decodeStoredToken(token.encrypted_token);
+              const expiresAt = token.expires_at ? new Date(token.expires_at).getTime() : null;
+              if (!isXConnection && expiresAt && expiresAt <= Date.now()) {
+                throw new Error(`${connection.provider} credential is expired. Reconnect the account.`);
+              }
               connection.__access_token = connection.provider === "instagram"
                 ? await refreshInstagramTokenIfNeeded(supabase, account.id, providerToken, token.expires_at || null)
                 : providerToken;
-              if (connection.provider === "x") xApiConnectionId = account.id;
+              if (isXConnection) xApiConnectionId = account.id;
             }
           }
         }
-        if (connection.provider === "x") {
+        if (connection.provider === "x" || connection.provider === "twitter") {
           if (!connection.__access_token || !xApiConnectionId) {
             throw new Error("X community sync requires an active publishing connection.");
           }

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import { refreshXTokenIfNeeded } from "../_shared/xOAuth.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -279,20 +280,29 @@ serve(async (req) => {
 
     const { data: tokenRow, error: tokenError } = await admin
       .from("tokens")
-      .select("encrypted_token,expires_at,revoked")
+      .select("encrypted_token,refresh_token,expires_at,revoked")
       .eq("connection_id", connection.id)
       .eq("revoked", false)
       .maybeSingle();
     if (tokenError) throw tokenError;
-    let token = platform === "instagram" || platform === "facebook"
-      ? tokenRow?.encrypted_token ? await decryptSocialToken(tokenRow.encrypted_token) : ""
-      : decodeStoredToken(tokenRow?.encrypted_token);
-    const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
-    if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
+    if (!tokenRow || tokenRow.revoked) {
       return json({ error: `The ${platform} publishing credential is missing or expired. Reconnect the platform with publishing permissions.` }, 409);
     }
-    if (platform === "instagram") {
-      token = await refreshInstagramTokenIfNeeded(admin, connection.id, token, tokenRow?.expires_at || null);
+
+    let token = "";
+    if (platform === "x") {
+      token = await refreshXTokenIfNeeded(admin, connection.id, tokenRow);
+    } else {
+      token = platform === "instagram" || platform === "facebook"
+        ? tokenRow.encrypted_token ? await decryptSocialToken(tokenRow.encrypted_token) : ""
+        : decodeStoredToken(tokenRow.encrypted_token);
+      const expiresAt = tokenRow.expires_at ? Date.parse(tokenRow.expires_at) : null;
+      if (!token || (tokenRow.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
+        return json({ error: `The ${platform} publishing credential is missing or expired. Reconnect the platform with publishing permissions.` }, 409);
+      }
+      if (platform === "instagram") {
+        token = await refreshInstagramTokenIfNeeded(admin, connection.id, token, tokenRow.expires_at || null);
+      }
     }
 
     let externalId: string;

@@ -310,7 +310,7 @@ class SocialConnectService {
         // Map Supabase providers to our platform keys
         const platformKey = this._providerToPlatform(provider);
         if (!platformKey) continue;
-        if (platformKey === "facebook" || platformKey === "instagram") continue;
+        if (platformKey === "facebook" || platformKey === "instagram" || platformKey === "x") continue;
 
         // Check if we already have this connection
         const { data: existing } = await supabase
@@ -650,6 +650,29 @@ class SocialConnectService {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || user?.id !== userId) throw new Error("Your session changed while linking this platform. Please try again.");
 
+    if (platform === "x") {
+      if (typeof refreshToken !== "string" || !refreshToken) {
+        throw new Error("X did not return a renewable credential. Confirm offline.access is enabled, then reconnect X.");
+      }
+      const { data, error } = await supabase.functions.invoke("store-x-connection", {
+        body: { accessToken, refreshToken },
+      });
+      if (error) {
+        throw new Error(error.message || "Xeevia could not securely save the renewable X connection.");
+      }
+      if (!data?.connectionId || !data?.platformUserId) {
+        throw new Error("X was authorized, but the secure connection was not confirmed.");
+      }
+      return {
+        id: data.connectionId,
+        user_id: userId,
+        provider: "x",
+        platform_user_id: data.platformUserId,
+        auth_status: "active",
+        connected_via: "x_secure_oauth",
+      };
+    }
+
     // Upsert connection record
     const { data: conn, error: connErr } = await supabase
       .from("connections")
@@ -697,20 +720,34 @@ class SocialConnectService {
 
   // ── Disconnect a platform ─────────────────────────────────────────────────
   async unlinkPlatform(userId, platform) {
-    const { data: conn, error: lookupError } = await supabase
+    let lookup = supabase
       .from("connections")
       .select("id, auth_status, connected_via, platform_user_id")
-      .eq("user_id", userId)
-      .eq("provider", platform)
-      .maybeSingle();
+      .eq("user_id", userId);
+    lookup = platform === "x"
+      ? lookup.in("provider", ["x", "twitter"]).order("updated_at", { ascending: false }).limit(1)
+      : lookup.eq("provider", platform);
+    const { data: conn, error: lookupError } = await lookup.maybeSingle();
     if (lookupError) throw new Error(`Failed to load connection before unlinking: ${lookupError.message}`);
+
+    if (platform === "x") {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || user?.id !== userId) throw new Error("Your session changed before X could be disconnected. Please try again.");
+      const { data, error } = await supabase.functions.invoke("disconnect-x-connection", {
+        body: {},
+      });
+      if (error) throw new Error(error.message || "X could not be disconnected.");
+      if (conn) await recordPlatformEvent(userId, "platform_disconnected", platform, conn);
+      return data || { disconnected: true };
+    }
 
     if (conn?.id) {
       // Revoke tokens
-      await supabase
+      const { error: tokenError } = await supabase
         .from("tokens")
         .update({ revoked: true })
         .eq("connection_id", conn.id);
+      if (tokenError) throw new Error(`Failed to revoke ${platform} credentials: ${tokenError.message}`);
     }
 
     // Mark connection as revoked

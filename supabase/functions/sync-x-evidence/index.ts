@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { refreshXTokenIfNeeded } from "../_shared/xOAuth.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -15,14 +16,6 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   status,
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
-
-function decodeStoredToken(value: unknown) {
-  if (typeof value !== "string" || !value) return "";
-  const bytea = value.match(/^\\x([0-9a-f]+)$/i);
-  if (!bytea) return value;
-  const bytes = new Uint8Array(bytea[1].match(/.{2}/g)?.map((part) => parseInt(part, 16)) || []);
-  return new TextDecoder().decode(bytes);
-}
 
 async function readXResponse(response: Response) {
   const text = await response.text();
@@ -103,17 +96,16 @@ serve(async (req) => {
     try {
       const { data: tokenRow, error: tokenError } = await admin
         .from("tokens")
-        .select("encrypted_token,expires_at,revoked")
+        .select("encrypted_token,refresh_token,expires_at,revoked")
         .eq("connection_id", connection.id)
         .eq("revoked", false)
         .maybeSingle();
       if (tokenError) throw tokenError;
-      const token = decodeStoredToken(tokenRow?.encrypted_token);
-      const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
-      if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
+      if (!tokenRow || tokenRow.revoked) {
         await releaseRefresh(admin, connection.id);
         return json({ error: "The X credential is missing or expired. Reconnect X and try again." }, 409);
       }
+      const token = await refreshXTokenIfNeeded(admin, connection.id, tokenRow);
 
       const profile = await readXResponse(await fetch(
         "https://api.x.com/2/users/me?user.fields=profile_image_url,verified,description,location",

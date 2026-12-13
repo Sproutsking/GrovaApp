@@ -54,14 +54,40 @@ grants, even though both use the same X OAuth 2.0 app:
 - The X publishing connection is a separate OAuth 2.0 authorization requesting
   `tweet.write` and `offline.access` in addition to the required profile/read
   scopes. It must not replace or sign out the Xeevia session.
-- A linked destination should remain connected across app sessions. The server
-  must securely persist the X access and refresh tokens, refresh and persist
-  rotated credentials before expiry, and mark the link as needing
-  reauthorization only if X revokes the grant or refresh fails.
-- Do not treat a connection row or an `encrypted_token` column name as proof
-  that a usable, safely encrypted, renewable credential exists. Verify token
-  encryption, refresh, and publishing as one end-to-end flow before claiming
-  durable X publishing is complete.
+- The X popup returns provider credentials to the authenticated
+  `store-x-connection` Edge Function. It verifies the X account, encrypts both
+  access and refresh tokens with the server-only `SOCIAL_TOKEN_ENCRYPTION_KEY`,
+  and stores them outside browser access. The X token RLS policy denies
+  authenticated clients direct read/write access.
+- Publishing and X evidence/community sync use the server-only `xOAuth.ts`
+  helper. It refreshes credentials shortly before expiry, encrypts and saves
+  rotated refresh tokens, and uses a database lease to prevent parallel
+  requests from consuming the same rotating refresh token.
+- `disconnect-x-connection` disables the app connection, clears the stored
+  credentials, and attempts to revoke both X tokens. If X cannot confirm
+  revocation, Xeevia stays disconnected and the UI tells the user to remove
+  Xeevia from X's **Settings → Security and account access → Apps and
+  sessions**.
+- A connection can remain usable until the user disconnects it, provided X
+  continues to honor the grant and refresh requests. X can still revoke access
+  independently; in that case the connection is marked expired and must be
+  authorized again. Old X tokens saved before server-side encryption are not
+  accepted as secure publishing credentials and require reconnecting.
+- Deploy migration `145_secure_x_publishing_tokens.sql` and the
+  `store-x-connection`, `disconnect-x-connection`, `publish-social-post`,
+  `sync-x-evidence`, and `inbound-sync` Edge Functions together. Configure
+  Edge Function secrets `SOCIAL_TOKEN_ENCRYPTION_KEY` and
+  `X_OAUTH_CLIENT_ID`; add `X_OAUTH_CLIENT_SECRET` only when the X app is
+  configured as a confidential client. The X OAuth client ID must match the
+  one configured in Supabase Auth. Never expose these values as `REACT_APP_*`
+  variables or commit them to the repository. X refresh tokens are single-use
+  and rotate during refresh; X currently documents them as lasting about six
+  months, so a provider-side expiry or revocation still requires the user to
+  authorize again. `SOCIAL_TOKEN_ENCRYPTION_KEY` must be base64 encoding of
+  exactly 32 random bytes; keep it stable because it also protects existing
+  Meta credentials. Deploy using `supabase db push` and
+  `supabase functions deploy` for each listed function after linking the
+  intended project, then add the secrets in Supabase Edge Function settings.
 
 The PWA source controls redirect behavior and session persistence; X Developer
 Portal controls the OAuth 2.0 client settings and allowed scopes. The X app's

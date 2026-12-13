@@ -542,8 +542,12 @@ const IdentitySection = ({ userId }) => {
 
     setBusy(platform);
     try {
-      await socialConnectService.unlinkPlatform(userId, platform);
-      notifySavedSuccessfully(`${meta?.name} disconnected.`);
+      const result = await socialConnectService.unlinkPlatform(userId, platform);
+      if (platform === "x" && result?.revocationWarning) {
+        showToast("error", `X was disconnected from Xeevia. ${result.revocationWarning}`, 9000);
+      } else {
+        notifySavedSuccessfully(`${meta?.name} disconnected.`);
+      }
       await load();
       window.dispatchEvent(new Event("xeevia:connections-changed"));
     } catch (err) {

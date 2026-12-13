@@ -8,6 +8,9 @@ jest.mock("../config/supabase", () => ({
       getUser: jest.fn(),
       getSession: jest.fn(),
     },
+    functions: {
+      invoke: jest.fn(),
+    },
     from: jest.fn(),
     rpc: jest.fn(),
   },
@@ -205,24 +208,7 @@ describe('resolveProviderLinkState', () => {
     expect(connectionQuery.upsert).not.toHaveBeenCalled();
   });
 
-  it("refreshes the publishing token for an already-active identity connection", async () => {
-    const connectionQuery = {
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockReturnThis(),
-      maybeSingle: jest.fn().mockResolvedValue({
-        data: {
-          id: "connection-x",
-          auth_status: "active",
-          platform_user_id: "xuser",
-          connected_via: "supabase_identity",
-        },
-        error: null,
-      }),
-    };
-    const tokenQuery = {
-      upsert: jest.fn().mockResolvedValue({ error: null }),
-    };
-
+  it("never imports an X sign-in token as a publishing credential", async () => {
     supabase.auth.getUser.mockResolvedValue({
       data: {
         user: {
@@ -240,20 +226,10 @@ describe('resolveProviderLinkState', () => {
         },
       },
     });
-    supabase.from.mockImplementation((table) => (
-      table === "connections" ? connectionQuery : tokenQuery
-    ));
 
     await expect(socialConnectService.checkAndImportExistingIdentities("user-1"))
-      .resolves.toEqual({ x: true });
-
-    expect(tokenQuery.upsert).toHaveBeenCalledWith({
-      connection_id: "connection-x",
-      encrypted_token: "fresh-provider-token",
-      refresh_token: "fresh-refresh-token",
-      expires_at: null,
-      revoked: false,
-    }, { onConflict: "connection_id" });
+      .resolves.toEqual({});
+    expect(supabase.from).not.toHaveBeenCalled();
   });
 });
 
@@ -333,7 +309,74 @@ describe('getConnections', () => {
   });
 });
 
+describe('unlinkPlatform', () => {
+  it('disconnects X only through the authenticated server function', async () => {
+    const connectionQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      in: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: 'connection-x', auth_status: 'active' },
+        error: null,
+      }),
+    };
+    supabase.from.mockReturnValue(connectionQuery);
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+    supabase.functions.invoke.mockResolvedValue({
+      data: { disconnected: true, providerRevoked: true },
+      error: null,
+    });
+
+    await expect(socialConnectService.unlinkPlatform('user-1', 'x'))
+      .resolves.toMatchObject({ disconnected: true, providerRevoked: true });
+
+    expect(supabase.functions.invoke).toHaveBeenCalledWith('disconnect-x-connection', { body: {} });
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('_storeConnection', () => {
+  it('stores X credentials only through the authenticated secure server function', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+    supabase.functions.invoke.mockResolvedValue({
+      data: { connectionId: 'connection-x', platformUserId: 'x-user' },
+      error: null,
+    });
+
+    await expect(socialConnectService._storeConnection(
+      'user-1',
+      'x',
+      'untrusted-handle',
+      'access-token',
+      'refresh-token',
+    )).resolves.toMatchObject({
+      id: 'connection-x',
+      platform_user_id: 'x-user',
+      connected_via: 'x_secure_oauth',
+    });
+
+    expect(supabase.functions.invoke).toHaveBeenCalledWith('store-x-connection', {
+      body: { accessToken: 'access-token', refreshToken: 'refresh-token' },
+    });
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it('refuses to store X credentials without offline refresh access', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
+
+    await expect(socialConnectService._storeConnection(
+      'user-1',
+      'x',
+      'x-user',
+      'access-token',
+      null,
+    )).rejects.toThrow('offline.access');
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
   it('inserts the provider token when no token row exists without requiring an ON CONFLICT constraint', async () => {
     const connectionQuery = {
       upsert: jest.fn().mockReturnThis(),
