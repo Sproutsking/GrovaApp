@@ -28,6 +28,7 @@ import ReelCard from "../Home/ReelCard";
 import StoryCard from "../Home/StoryCard";
 import ProfilePreview from "../Shared/ProfilePreview";
 import XRCOracleExplorer from "../Oracle/XRCOracleExplorer";
+import UserProfileModal from "../Modals/UserProfileModal";
 import evidenceService from "../../services/evidence/evidenceService";
 import { STREAM_REGISTRY } from "../../services/xrc";
 
@@ -338,7 +339,16 @@ const EvidenceGraphPanel = ({ graph, loading }) => {
 // XRC Oracle panel is now opened through the modal quick-action button in the Explore header.
 
 // ── MAIN ExploreView ──────────────────────────────────────────────────────────
-const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcService, searchRequest }) => {
+const ExploreView = ({
+  currentUser,
+  userId,
+  onAuthorClick,
+  onActionMenu,
+  xrcService,
+  searchRequest,
+  deepLinkTarget,
+  clearDeepLink,
+}) => {
   const [searchQuery, setSearchQuery]         = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [activeTab, setActiveTab]             = useState("all");
@@ -351,6 +361,7 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
   const [content, setContent] = useState({ stories: [], posts: [], reels: [], users: [], tags: [], mentions: [], userContext: null, searchType: null });
   const [showOracleModal, setShowOracleModal] = useState(false);
   const [preRendered, setPreRendered] = useState(false);
+  const [deepLinkedProfileId, setDeepLinkedProfileId] = useState(null);
 
   const searchRef = useRef(null);
   const searchDropdownRef = useRef(null);
@@ -373,6 +384,12 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
     setSearchQuery(searchRequest.query);
     setShowSearchPanel(false);
   }, [searchRequest]);
+
+  useEffect(() => {
+    if (deepLinkTarget?.type !== "profile" || !deepLinkTarget.id) return;
+    setDeepLinkedProfileId(deepLinkTarget.id);
+    clearDeepLink?.();
+  }, [deepLinkTarget, clearDeepLink]);
 
   const tabs = [
     { id: "all",     label: "All" },
@@ -1227,6 +1244,13 @@ const ExploreView = ({ currentUser, userId, onAuthorClick, onActionMenu, xrcServ
           )}
         </div>
       </div>
+      {deepLinkedProfileId && (
+        <UserProfileModal
+          user={{ id: deepLinkedProfileId }}
+          currentUser={currentUser}
+          onClose={() => setDeepLinkedProfileId(null)}
+        />
+      )}
     </>
   );
 };

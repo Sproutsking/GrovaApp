@@ -6,6 +6,10 @@ import {
 } from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
 import useNotificationFollowBack from "./useNotificationFollowBack";
+import {
+  getNotificationDestination,
+  getNotificationDestinationLabel,
+} from "../../services/notifications/notificationNavigation";
 
 // ============================================================================
 // NotificationFeed — v3 FINAL (Built on your v2)
@@ -47,32 +51,6 @@ const COLOR_MAP = {
   mention:                { color: "#84cc16", bg: "rgba(132,204,22,0.15)" },
 };
 
-function resolveUrl(notif) {
-  const { type, entity_id, actor } = notif;
-  const actorId = actor?.id;
-  switch (type) {
-    case "like": case "comment": case "comment_reply": case "mention": case "new_post": case "share":
-      return entity_id ? `/post/${entity_id}` : null;
-    case "new_reel": return entity_id ? `/reel/${entity_id}` : null;
-    case "new_story": case "unlock": case "story_unlocked_by_you":
-      return entity_id ? `/story/${entity_id}` : null;
-    case "follow": case "profile_view":
-      return actorId ? `/profile/${actorId}` : null;
-    case "milestone_followers": case "payment_confirmed":
-      return "/account";
-    default: return null;
-  }
-}
-
-function contentLabel(notif) {
-  const { type, metadata } = notif;
-  if (type === "new_reel") return "Reel";
-  if (["new_story", "unlock", "story_unlocked_by_you"].includes(type)) return "Story";
-  if (metadata?.content_type === "reel") return "Reel";
-  if (metadata?.content_type === "story") return "Story";
-  return "Post";
-}
-
 function formatTime(timestamp) {
   const diff = Date.now() - new Date(timestamp).getTime();
   const m = Math.floor(diff / 60_000);
@@ -85,8 +63,8 @@ function formatTime(timestamp) {
 }
 
 const FeedActionButtons = memo(({ notif, onNavigate, currentUserId }) => {
-  const url     = resolveUrl(notif);
-  const label   = contentLabel(notif);
+  const url     = getNotificationDestination(notif);
+  const label   = getNotificationDestinationLabel(notif) || "Post";
   const actorId = notif.actor?.id;
   const { type } = notif;
 
@@ -160,7 +138,7 @@ const NotificationItem = memo(({ notification, onRead, onNavigate, currentUserId
 
   const handleBodyClick = useCallback(() => {
     if (!notification.is_read) onRead(notification.id);
-    const url = resolveUrl(notification);
+    const url = getNotificationDestination(notification);
     if (url && onNavigate) onNavigate(url);
   }, [notification, onRead, onNavigate]);
 

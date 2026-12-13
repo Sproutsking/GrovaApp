@@ -33,6 +33,10 @@ import {
 } from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
 import useNotificationFollowBack from "./useNotificationFollowBack";
+import {
+  getNotificationDestination,
+  getNotificationDestinationLabel,
+} from "../../services/notifications/notificationNavigation";
 
 // ============================================================================
 // NotificationSidebar — v4
@@ -117,38 +121,6 @@ const COLOR_MAP = {
   mention:                { color: "#84cc16", bg: "rgba(132,204,22,0.13)" },
 };
 
-// ── Deep-link resolver (v3, unchanged) ───────────────────────────────────────
-function resolveUrl(notif) {
-  const { type, entity_id, actor } = notif;
-  const actorId = actor?.id;
-  switch (type) {
-    case "like":
-    case "comment":
-    case "comment_reply":
-    case "mention":
-    case "new_post":
-    case "share":          return entity_id ? `/post/${entity_id}`    : null;
-    case "new_reel":       return entity_id ? `/reel/${entity_id}`    : null;
-    case "new_story":
-    case "unlock":
-    case "story_unlocked_by_you": return entity_id ? `/story/${entity_id}` : null;
-    case "follow":
-    case "profile_view":   return actorId   ? `/profile/${actorId}`  : null;
-    case "milestone_followers":
-    case "payment_confirmed": return "/account";
-    default: return null;
-  }
-}
-
-function contentLabel(notif) {
-  const { type, metadata } = notif;
-  if (type === "new_reel") return "Reel";
-  if (["new_story","unlock","story_unlocked_by_you"].includes(type)) return "Story";
-  if (metadata?.content_type === "reel")  return "Reel";
-  if (metadata?.content_type === "story") return "Story";
-  return "Post";
-}
-
 // ── Time formatter ────────────────────────────────────────────────────────────
 function timeAgo(ts) {
   const s = Math.floor((Date.now() - new Date(ts)) / 1000);
@@ -161,8 +133,8 @@ function timeAgo(ts) {
 
 // ── Action buttons (v3, unchanged) ───────────────────────────────────────────
 const ActionButtons = memo(({ notif, onNavigate, currentUserId }) => {
-  const url     = resolveUrl(notif);
-  const label   = contentLabel(notif);
+  const url     = getNotificationDestination(notif);
+  const label   = getNotificationDestinationLabel(notif) || "Post";
   const actorId = notif.actor?.id;
   const { type } = notif;
   const { state: followState, follow, errorMessage: followError } = useNotificationFollowBack(type === "follow" ? actorId : null, currentUserId);
@@ -243,7 +215,7 @@ const NotifItem = memo(({ notif, onRead, onNavigate, currentUserId }) => {
       window.dispatchEvent(new CustomEvent("xeevia:open-ad-offers"));
       return;
     }
-    const url = resolveUrl(notif);
+    const url = getNotificationDestination(notif);
     if (!isPW && url && onNavigate) onNavigate(url);
   }, [notif, onRead, onNavigate, isPW]);
 

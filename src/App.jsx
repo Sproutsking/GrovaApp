@@ -605,6 +605,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     setShowAdminDashboard(false);
     setOverlayTab(null);
   }, [user?.id]);
+  const clearDeepLink = useCallback(() => setDeepLinkTarget(null), []);
 
   useEffect(() => {
     if (!user?.id || !profile) return;
@@ -1184,7 +1185,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             <div ref={feedRef}>
               <HomeViewRouter
                 {...viewProps}
-                clearDeepLink={() => setDeepLinkTarget(null)}
+                clearDeepLink={clearDeepLink}
                 homeSection={homeSection}
                 setHomeSection={setHomeSection}
                 feedFilter={feedFilter}
@@ -1202,7 +1203,12 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         id: "search",
         el: (
           <Suspense fallback={<TabSkeleton />}>
-            <ExploreView {...viewProps} xrcService={xrcService} searchRequest={exploreSearchRequest} />
+            <ExploreView
+              {...viewProps}
+              clearDeepLink={clearDeepLink}
+              xrcService={xrcService}
+              searchRequest={exploreSearchRequest}
+            />
           </Suspense>
         ),
       },
