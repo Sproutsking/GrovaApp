@@ -101,7 +101,7 @@ const FAQ_DATA = [
     questions: [
       {
         q: "How do I install the app without opening a browser tab?",
-        a: "Use the Install App section in Support. It triggers the in-app install flow so the experience stays inside the Xeevia UI and feels native instead of browser-based.",
+        a: "On supported browsers, choose Install from the address bar or browser menu. On iPhone or iPad, use Share → Add to Home Screen. Xeevia may also show an install prompt when your browser supports it.",
       },
       {
         q: "Why do I see a different experience on mobile and desktop?",
@@ -137,8 +137,8 @@ const FAQ_DATA = [
 function FAQItem({ question, answer, isOpen, onToggle }) {
   return (
     <div style={{
-      background:   isOpen ? "rgba(132,204,22,0.04)" : "rgba(255,255,255,0.015)",
-      border:       `1px solid ${isOpen ? "rgba(132,204,22,0.22)" : "rgba(255,255,255,0.06)"}`,
+      background:   isOpen ? "#090d05" : "#050505",
+      border:       `1px solid ${isOpen ? "rgba(163,230,53,0.28)" : "#1d1d1d"}`,
       borderRadius: 13,
       overflow:     "hidden",
       transition:   "border-color .2s, background .2s",
@@ -204,12 +204,10 @@ export default function FAQTab({ onNavigateToContact }) {
       <div style={{
         padding: "16px 18px 16px",
         borderBottom: "1px solid rgba(255,255,255,0.05)",
-        background: "linear-gradient(135deg, rgba(139,92,246,0.06) 0%, transparent 60%)",
-        position: "relative", overflow: "hidden",
+        background: "#000",
       }}>
-        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(139,92,246,.3), transparent)" }} />
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16 }}>
-          <div style={{ width: 48, height: 48, borderRadius: 14, flexShrink: 0, background: "rgba(139,92,246,0.1)", border: "1px solid rgba(139,92,246,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 25 }}>❓</div>
+          <div style={{ width: 48, height: 48, borderRadius: 14, flexShrink: 0, background: "#0b1205", border: "1px solid rgba(163,230,53,.24)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 25 }}>❓</div>
           <div>
             <div style={{ fontSize: 19, fontWeight: 800, color: "#fff", marginBottom: 3 }}>Frequently Asked Questions</div>
             <div style={{ fontSize: 12, color: "#484848" }}>
@@ -219,11 +217,11 @@ export default function FAQTab({ onNavigateToContact }) {
         </div>
         <div style={{
           display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
-          background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)",
+          background: "#070707", border: "1px solid #252525",
           borderRadius: 13, transition: "border-color .18s",
         }}
           onFocusCapture={(e) => e.currentTarget.style.borderColor = "rgba(132,204,22,.3)"}
-          onBlurCapture={(e)  => e.currentTarget.style.borderColor = "rgba(255,255,255,.09)"}
+          onBlurCapture={(e)  => e.currentTarget.style.borderColor = "#252525"}
         >
           <Search size={15} style={{ color: "#525252", flexShrink: 0 }} />
           <input
@@ -252,7 +250,7 @@ export default function FAQTab({ onNavigateToContact }) {
               <button key={cat.category} onClick={() => setOpenCategory(active ? null : cat.category)} style={{
                 padding: "5px 13px", borderRadius: 20,
                 border: `1px solid ${active ? "rgba(132,204,22,0.42)" : "rgba(255,255,255,0.08)"}`,
-                background: active ? "rgba(132,204,22,0.1)" : "rgba(255,255,255,0.03)",
+                background: active ? "#0b1205" : "#070707",
                 color: active ? "#a3e635" : "#6b7280",
                 fontSize: 13, fontWeight: 600, cursor: "pointer",
                 display: "flex", alignItems: "center", gap: 5, transition: "all .18s",
@@ -305,7 +303,7 @@ export default function FAQTab({ onNavigateToContact }) {
         )}
 
         {filteredData.length > 0 && (
-          <div style={{ marginTop: 10, padding: "20px", background: "rgba(132,204,22,0.03)", border: "1px solid rgba(132,204,22,0.12)", borderRadius: 16, textAlign: "center" }}>
+          <div style={{ marginTop: 10, padding: "20px", background: "#050505", border: "1px solid #222", borderRadius: 16, textAlign: "center" }}>
             <div style={{ fontSize: 23, marginBottom: 10 }}>💬</div>
             <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", marginBottom: 6 }}>Didn't find your answer?</div>
             <div style={{ fontSize: 13, color: "#484848", marginBottom: 16 }}>Our support team responds within 2–4 hours on weekdays.</div>

@@ -995,7 +995,7 @@ function renderMarkdown(text) {
 function ArticleView({ article, topic, onBack, onContact }) {
   return (
     <div>
-      <div style={{ padding: "14px 18px 12px", borderBottom: "1px solid rgba(255,255,255,0.05)", background: `${topic.color}05` }}>
+      <div style={{ padding: "14px 18px 12px", borderBottom: "1px solid rgba(255,255,255,0.08)", background: "#000" }}>
         <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", cursor: "pointer", color: "#525252", fontSize: 13, padding: 0, marginBottom: 10, transition: "color .18s" }}
           onMouseEnter={(e) => e.currentTarget.style.color = topic.color}
           onMouseLeave={(e) => e.currentTarget.style.color = "#525252"}>
@@ -1012,7 +1012,7 @@ function ArticleView({ article, topic, onBack, onContact }) {
         </div>
       </div>
       <div style={{ padding: "16px 18px 14px" }}>{renderMarkdown(article.content)}</div>
-      <div style={{ margin: "4px 18px 24px", padding: "16px", background: "rgba(132,204,22,0.04)", border: "1px solid rgba(132,204,22,0.14)", borderRadius: 16 }}>
+      <div style={{ margin: "4px 18px 24px", padding: "16px", background: "#050505", border: "1px solid #252525", borderRadius: 16 }}>
         <div style={{ fontSize: 25, marginBottom: 10 }}>🙋</div>
         <div style={{ fontSize: 15, fontWeight: 800, color: "#fff", marginBottom: 5 }}>Still need help?</div>
         <div style={{ fontSize: 13, color: "#484848", marginBottom: 16 }}>Our support team is ready to assist you directly.</div>
@@ -1028,8 +1028,7 @@ function ArticleView({ article, topic, onBack, onContact }) {
 function TopicView({ topic, onSelectArticle, onBack }) {
   return (
     <div>
-      <div style={{ padding: "16px 18px 14px", borderBottom: "1px solid rgba(255,255,255,0.05)", background: `linear-gradient(135deg, ${topic.color}07, transparent)`, position: "relative", overflow: "hidden" }}>
-        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg, transparent, ${topic.color}50, transparent)` }} />
+      <div style={{ padding: "16px 18px 14px", borderBottom: "1px solid rgba(255,255,255,0.08)", background: "#000", position: "relative", overflow: "hidden" }}>
         <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", cursor: "pointer", color: "#525252", fontSize: 13, padding: 0, marginBottom: 14 }}>
           <ArrowLeft size={13} /> All Topics
         </button>
@@ -1110,11 +1109,9 @@ export default function HelpTab({ onNavigateToContact, onViewChange }) {
   return (
     <div>
       {/* Hero */}
-      <div style={{ padding: "16px 18px 16px", background: "linear-gradient(135deg, rgba(132,204,22,0.07) 0%, transparent 60%)", borderBottom: "1px solid rgba(132,204,22,0.1)", position: "relative", overflow: "hidden" }}>
-        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(132,204,22,.4), transparent)" }} />
-        <div style={{ position: "absolute", top: -40, right: -40, width: 120, height: 120, borderRadius: "50%", background: "rgba(132,204,22,.04)" }} />
+      <div style={{ padding: "16px 18px 16px", background: "#000", borderBottom: "1px solid rgba(255,255,255,.08)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 18 }}>
-          <div style={{ width: 54, height: 54, borderRadius: 17, flexShrink: 0, background: "rgba(132,204,22,0.1)", border: "1px solid rgba(132,204,22,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 27, boxShadow: "0 4px 18px rgba(132,204,22,.14)" }}>🌿</div>
+          <div style={{ width: 54, height: 54, borderRadius: 17, flexShrink: 0, background: "#0b1205", border: "1px solid rgba(163,230,53,.24)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 27 }}>🌿</div>
           <div>
             <div style={{ fontSize: 23, fontWeight: 800, color: "#fff", marginBottom: 4, letterSpacing: "-.3px" }}>How can we help?</div>
             <div style={{ fontSize: 13, color: "#484848", display: "flex", alignItems: "center", gap: 5 }}>
@@ -1122,9 +1119,9 @@ export default function HelpTab({ onNavigateToContact, onViewChange }) {
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)", borderRadius: 13, transition: "border-color .18s" }}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px", background: "#070707", border: "1px solid #252525", borderRadius: 13, transition: "border-color .18s" }}
           onFocusCapture={(e) => e.currentTarget.style.borderColor = "rgba(132,204,22,.35)"}
-          onBlurCapture={(e)  => e.currentTarget.style.borderColor = "rgba(255,255,255,.09)"}>
+          onBlurCapture={(e)  => e.currentTarget.style.borderColor = "#252525"}>
           <Search size={15} style={{ color: "#525252", flexShrink: 0 }} />
           <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search help articles..."
             style={{ flex: 1, background: "none", border: "none", color: "#fff", fontSize: 14, outline: "none" }} />

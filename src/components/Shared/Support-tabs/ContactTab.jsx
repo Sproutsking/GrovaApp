@@ -845,14 +845,9 @@ export default function ContactTab({ userId: userIdProp }) {
       {/* Header */}
       <div style={{
         padding: "22px 18px 16px",
-        borderBottom: "1px solid rgba(255,255,255,0.05)",
-        background: "linear-gradient(135deg, rgba(59,130,246,0.05) 0%, transparent 60%)",
-        position: "relative", overflow: "hidden",
+        borderBottom: "1px solid rgba(255,255,255,0.08)",
+        background: "#000",
       }}>
-        <div style={{
-          position: "absolute", top: 0, left: 0, right: 0, height: 1,
-          background: "linear-gradient(90deg, transparent, rgba(59,130,246,.3), transparent)",
-        }} />
 
         {/* User row */}
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16 }}>
