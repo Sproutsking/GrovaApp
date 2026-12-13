@@ -1015,17 +1015,31 @@ img, video {
   }
 }
 
-@media (min-width: 769px) and (max-width: 1000px) {
+@media (min-width: 901px) and (max-width: 1000px) {
   :root {
-    --sidebar-w: 112px;
+    --sidebar-w: 210px;
     --layout-gutter: 0px;
     --layout-left: var(--sidebar-w);
     --layout-right: var(--trending-w);
   }
 }
 
-@media (min-width: 769px) and (max-width: 900px) {
+@media (min-width: 801px) and (max-width: 900px) {
   :root {
+    --sidebar-w: 170px;
+    --layout-gutter: 0px;
+    --layout-left: var(--sidebar-w);
+    --layout-right: var(--trending-w);
+    --main-content-max-w: 800px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 800px) {
+  :root {
+    --sidebar-w: 112px;
+    --layout-gutter: 0px;
+    --layout-left: var(--sidebar-w);
+    --layout-right: var(--trending-w);
     --main-content-max-w: 800px;
   }
 }
