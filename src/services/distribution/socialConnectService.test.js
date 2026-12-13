@@ -470,6 +470,8 @@ describe('OAuth callback URL', () => {
     expect(html).toContain('https://www.instagram.com/oauth/authorize');
     expect(html).toContain('instagram_business_basic,instagram_business_content_publish');
     expect(html).toContain('response_type: "code"');
+    expect(html).toContain('enable_fb_login: "false"');
+    expect(html).not.toContain('graph.facebook.com');
     expect(html).not.toContain('signInWithOAuth');
     expect(html).toContain('state: nonce');
   });

@@ -892,7 +892,7 @@ class SocialConnectService {
       notion:        "notion",
       apple:         "apple",
       tiktok:        "tiktok",
-      // Instagram shares Facebook's OAuth
+      // Instagram uses its own Business Login flow, not Supabase OAuth.
     };
     return map[provider] || null;
   }

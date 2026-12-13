@@ -32,6 +32,7 @@
     </div>
   </main>
   <script type="module">
+  (async () => {
     const params = new URLSearchParams(window.location.search);
     let pendingRequest = null;
     try {
@@ -152,7 +153,7 @@
       const session = data?.session;
       if (!session?.user) throw new Error("The provider did not return a verified account session.");
 
-      const providerAliases = { x: ["x", "twitter"], instagram: ["facebook"] };
+      const providerAliases = { x: ["x", "twitter"] };
       const expected = providerAliases[platform] || [platform === "linkedin" ? "linkedin_oidc" : platform];
       const identity = (session.user.identities || []).find((item) => expected.includes(item.provider));
       if (!identity) throw new Error("The authorized identity did not match the platform requested.");
@@ -185,7 +186,7 @@
         window.setTimeout(() => window.close(), 450);
       };
 
-      if (platform === "facebook" || platform === "instagram") {
+      if (platform === "facebook") {
         const query = new URLSearchParams({
           fields: "id,name,instagram_business_account{id,username}",
           access_token: accessToken,
@@ -196,19 +197,10 @@
           throw new Error(pageResult.error?.message || "Meta could not list the Pages this account can manage.");
         }
         const pages = Array.isArray(pageResult.data) ? pageResult.data : [];
-        const targets = platform === "instagram"
-          ? pages.flatMap((page) => page.instagram_business_account?.id
-            ? [{
-              id: String(page.instagram_business_account.id),
-              label: `${page.instagram_business_account.username ? `@${page.instagram_business_account.username}` : "Instagram account"} — ${page.name || "Facebook Page"}`,
-            }]
-            : [])
-          : pages.map((page) => ({ id: String(page.id), label: page.name || "Facebook Page" }));
+        const targets = pages.map((page) => ({ id: String(page.id), label: page.name || "Facebook Page" }));
 
         if (!targets.length) {
-          throw new Error(platform === "instagram"
-            ? "No Instagram Professional account linked to a Facebook Page was found. Link your Instagram Professional account to a Facebook Page, then try again."
-            : "No Facebook Page you can manage was found. Grant Page access in Meta, then try again.");
+          throw new Error("No Facebook Page you can manage was found. Grant Page access in Meta, then try again.");
         }
         if (targets.length === 1) {
           platformUserId = targets[0].id;
@@ -222,9 +214,7 @@
           }
           spinner.hidden = true;
           accountPicker.hidden = false;
-          message.textContent = platform === "instagram"
-            ? "Choose the Instagram account to connect."
-            : "Choose the Facebook Page to connect.";
+          message.textContent = "Choose the Facebook Page to connect.";
           accountConfirm.addEventListener("click", () => {
             accountConfirm.disabled = true;
             finish(accountSelect.value).catch((error) => fail(error?.message || "The connection could not be completed."));
@@ -232,10 +222,11 @@
         }
       }
 
-      if (platform !== "facebook" && platform !== "instagram") await finish(platformUserId);
+      if (platform !== "facebook") await finish(platformUserId);
     } catch (error) {
       fail(error?.message || "The account could not be connected.");
     }
+  })();
   </script>
 </body>
 </html>

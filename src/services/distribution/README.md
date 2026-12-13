@@ -26,10 +26,11 @@ XRD sources, and community social-update tools use the same dialog.
   establish an OAuth connection; provider setup and allowed scopes still
   determine whether any API data can be read. OAuth linking alone does not
   implement project, design, workspace, or page synchronization.
-- Instagram is not a separate Supabase OAuth provider. It uses Meta's
-  `facebook` provider with Instagram/Page permissions, then the callback finds
-  and asks the user to select the actual Instagram Professional account linked
-  to a Facebook Page. Facebook linking similarly selects a managed Page.
+- Instagram uses its own Instagram Business Login authorization at
+  `instagram.com`; it does not use Supabase's `facebook` provider and does not
+  require a Facebook Page. The direct Instagram API supports Professional
+  accounts (Business or Creator), not personal accounts. Facebook linking is a
+  separate flow that selects a managed Facebook Page.
 - Enable and configure each OAuth provider in Supabase Authentication >
   Providers and configure its provider-side callback URL. App code cannot
   enable dashboard providers or supply the provider client credentials.
@@ -37,6 +38,13 @@ XRD sources, and community social-update tools use the same dialog.
   `/auth-social-callback.html`; the current app view and session remain in place.
 - Add `/auth-social-callback.html` to the Supabase Auth redirect URL allowlist
   for each deployment origin.
+- For direct Instagram Business Login, set the public
+  `REACT_APP_INSTAGRAM_APP_ID` to the Instagram App ID and set the matching
+  `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, and exact
+  `INSTAGRAM_REDIRECT_URI` (`https://<your-origin>/auth-social-callback.html`)
+  as Edge Function secrets. Register that same redirect URI in the Meta
+  Instagram Business Login settings. The App Secret must never be exposed as
+  a `REACT_APP_*` variable.
 - OAuth providers prove control of the account that authorized the app. The
   requested scopes still determine whether the credential can publish.
 - Profile-only connectors accept HTTPS URLs only from their configured
@@ -88,6 +96,17 @@ grants, even though both use the same X OAuth 2.0 app:
   Meta credentials. Deploy using `supabase db push` and
   `supabase functions deploy` for each listed function after linking the
   intended project, then add the secrets in Supabase Edge Function settings.
+
+### Facebook and Instagram token lifecycle
+
+Facebook and Instagram credentials are also encrypted server-side, but they do
+not yet have the complete X lifecycle. Instagram uses direct Instagram Business
+Login for eligible Professional accounts, stores its long-lived token encrypted,
+and refreshes it server-side near expiry. Facebook uses Facebook OAuth for Page
+publishing and currently has no automatic token refresh. Neither platform yet
+has the X-style server-side disconnect that revokes provider access and erases
+the stored credential; do not assume either remains connected until explicit
+disconnect or that the current unlink action erases its encrypted token.
 
 The PWA source controls redirect behavior and session persistence; X Developer
 Portal controls the OAuth 2.0 client settings and allowed scopes. The X app's

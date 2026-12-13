@@ -50,7 +50,7 @@ export default function LinkIdentityCallback() {
         const expectedProviders = {
           x: ["x", "twitter"],
           linkedin: ["linkedin", "linkedin_oidc"],
-          instagram: ["instagram", "facebook"],
+          instagram: ["instagram"],
         }[pending.platform] || [pending.platform];
         if (!expectedProviders.includes(latestIdentity.provider)) {
           throw new Error("The returned provider did not match the identity you selected.");
