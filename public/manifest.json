@@ -16,12 +16,6 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/favicon.png",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
       "src": "/logo192.png",
       "type": "image/png",
       "sizes": "192x192",

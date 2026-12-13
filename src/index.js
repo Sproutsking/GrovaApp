@@ -680,12 +680,12 @@ window.addEventListener("beforeinstallprompt", (event) => {
       const accountReported = Boolean(account?.reports.length);
       if (accountReported) window.__xvAccountInstallReported = true;
       if (installed || accountReported || shouldSuppressInstallPrompt() || installPromptShown || !isPromptDue("install")) return;
-      queuePrompt("install", "Install Xeevia to keep it fast and always available.");
+      queuePrompt("install", "Install Xeevia for its own app name, icon, and standalone window.");
     })
     .catch((error) => {
       console.error("[PWA] Could not check account install history:", error);
       if (!shouldSuppressInstallPrompt() && !installPromptShown && isPromptDue("install")) {
-        queuePrompt("install", "Install Xeevia to keep it fast and always available.");
+        queuePrompt("install", "Install Xeevia for its own app name, icon, and standalone window.");
       }
     });
 });
@@ -712,7 +712,7 @@ window.__xvRequestInstall = async () => {
     return false;
   }
   if (!deferredInstallEvent) return false;
-  showAppPrompt({ type: "install", message: "Install Xeevia to keep it fast and always available." });
+  showAppPrompt({ type: "install", message: "Install Xeevia for its own app name, icon, and standalone window." });
   return true;
 };
 
