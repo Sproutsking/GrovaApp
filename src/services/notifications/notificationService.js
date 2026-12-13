@@ -11,6 +11,7 @@
 import { supabase } from "../config/supabase";
 import mediaUrlService from "../shared/mediaUrlService";
 import { getNotificationHomeTab } from "../unread/homeTabUnreadModel";
+import { deduplicateNotifications } from "./notificationDeduplication";
 
 class NotificationService {
   constructor() {
@@ -30,7 +31,6 @@ class NotificationService {
     this._channel = null;
 
     this._seenRealtimeIds = new Set();
-    this._seenContentKeys = new Map();
 
     this._refetchTimer = null;
 
@@ -99,7 +99,6 @@ class NotificationService {
     this._fetchMutex     = false;
     this._initPromise    = null;
     this._seenRealtimeIds.clear();
-    this._seenContentKeys.clear();
   }
 
   // =========================================================================
@@ -139,13 +138,17 @@ class NotificationService {
     if (!uid) return 0;
     try {
       const clearedAt = await this._getBadgeClearedAt(uid);
-      const { count, error } = await supabase
+      const { data, count, error } = await supabase
         .from("notifications")
-        .select("id", { count: "exact", head: true })
+        .select("type, actor_user_id, recipient_user_id, entity_id, message, metadata, created_at", { count: "exact" })
         .eq("recipient_user_id", uid)
-        .gt("created_at", clearedAt);
+        .gt("created_at", clearedAt)
+        .order("created_at", { ascending: false })
+        .limit(1000);
       if (error) throw error;
-      return count || 0;
+      const uniqueCount = deduplicateNotifications(data || []).length;
+      const duplicateCount = Math.max(0, (data || []).length - uniqueCount);
+      return Math.max(0, (count || 0) - duplicateCount);
     } catch {
       return this._badgeCount;
     }
@@ -272,7 +275,7 @@ class NotificationService {
       const { data, error } = await supabase
         .from("notifications")
         .select(`
-          id, type, message, entity_id, is_read, metadata, created_at,
+          id, type, message, entity_id, actor_user_id, is_read, metadata, created_at,
           actor:actor_user_id (
             id, full_name, username, avatar_id, verified
           )
@@ -283,14 +286,17 @@ class NotificationService {
 
       if (error) throw error;
 
-      const fresh = (data || []).map((n) => this._enrich(n));
+      const fresh = deduplicateNotifications(data || []).map((n) => ({
+        ...this._enrich(n),
+        recipient_user_id: userId,
+      }));
 
       if (this._cache && this._cache.length > 0) {
         const freshIds       = new Set(fresh.map((n) => n.id));
         const optimisticOnly = this._cache.filter(
           (n) => n._optimistic && !freshIds.has(n.id)
         );
-        this._cache = [...optimisticOnly, ...fresh];
+        this._cache = deduplicateNotifications([...optimisticOnly, ...fresh]);
       } else {
         this._cache = fresh;
       }
@@ -319,6 +325,8 @@ class NotificationService {
       is_read:    n.is_read,
       metadata:   n.metadata || {},
       created_at: n.created_at,
+      actor_user_id: n.actor_user_id || n.actor?.id || null,
+      recipient_user_id: n.recipient_user_id || this._userId || null,
       actor: n.actor
         ? {
             id:       n.actor.id,
@@ -372,41 +380,13 @@ class NotificationService {
     ).length;
   }
 
-  // =========================================================================
-  // DEDUP HELPERS (slightly improved window)
-  // =========================================================================
-
-  _contentKey(row) {
-    const actorId    = row.actor_user_id || "none";
-    const entityId   = row.entity_id     || "none";
-    const recipId    = row.recipient_user_id || this._userId || "none";
-    return `${row.type}:${actorId}:${entityId}:${recipId}`;
-  }
-
   _isDuplicate(row) {
-    if (this._seenRealtimeIds.has(row.id)) return true;
-
-    const ck  = this._contentKey(row);
-    const now = Date.now();
-    const ts  = this._seenContentKeys.get(ck);
-    if (ts && now - ts < 30000) return true;   // 30s window (better than 10s for social actions)
-
-    return false;
+    return this._seenRealtimeIds.has(row.id);
   }
 
   _registerSeen(row) {
-    const ck = this._contentKey(row);
-    const now = Date.now();
-
     this._seenRealtimeIds.add(row.id);
     setTimeout(() => this._seenRealtimeIds.delete(row.id), 60_000);
-
-    this._seenContentKeys.set(ck, now);
-    setTimeout(() => {
-      if (this._seenContentKeys.get(ck) === now) {
-        this._seenContentKeys.delete(ck);
-      }
-    }, 45000);
   }
 
   // =========================================================================
@@ -437,12 +417,19 @@ class NotificationService {
           this._registerSeen(row);
 
           if (this._cache?.some((n) => n.id === row.id)) {
-            this._emit("new_notification", row);
             return;
           }
 
           const enriched = { ...this._enrich(row), _optimistic: true };
-          this._cache      = this._cache ? [enriched, ...this._cache] : [enriched];
+          const nextCache = deduplicateNotifications([
+            ...(this._cache || []).map((notification) => ({
+              ...notification,
+              recipient_user_id: userId,
+            })),
+            { ...enriched, recipient_user_id: userId },
+          ]);
+          if (!nextCache.some((notification) => notification.id === row.id)) return;
+          this._cache      = [enriched, ...nextCache.filter((notification) => notification.id !== row.id)];
           this._cacheFetchedAt = Date.now();
           this._badgeCount     = (this._badgeCount || 0) + 1;
           this._notifySubscribers();

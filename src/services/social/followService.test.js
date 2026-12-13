@@ -2,12 +2,14 @@ import FollowModel from "../../models/FollowModel";
 import followService from "./followService";
 import { supabase } from "../config/supabase";
 import xrcService, { XRC_EVENTS } from "../xrc";
+import pushService from "../notifications/pushService";
 
 jest.mock("../../models/FollowModel", () => ({
   __esModule: true,
   default: {
     getFollowing: jest.fn(),
     followUser: jest.fn(),
+    isFollowing: jest.fn(),
     unfollowUser: jest.fn(),
   },
 }));
@@ -93,6 +95,25 @@ describe("followService XRC history", () => {
       { event: "follow_added", follower_id: "follower-1", following_id: "following-1" },
       "follower-1",
     );
+  });
+
+  it("does not send another follow push when the relationship already exists", async () => {
+    FollowModel.followUser.mockResolvedValue({ success: true, already_following: true });
+
+    await expect(followService.followUser("follower-1", "following-1"))
+      .resolves.toMatchObject({ success: true, already_following: true });
+
+    expect(pushService.sendPushToUser).not.toHaveBeenCalled();
+    expect(xrcService.writeRecord).not.toHaveBeenCalled();
+  });
+
+  it("confirms a duplicate follow before treating it as successful", async () => {
+    FollowModel.followUser.mockResolvedValue({ success: false, error: "duplicate follow" });
+    FollowModel.isFollowing.mockResolvedValue(true);
+
+    await expect(followService.followUser("follower-1", "following-1"))
+      .resolves.toMatchObject({ success: true, alreadyFollowing: true });
+    expect(pushService.sendPushToUser).not.toHaveBeenCalled();
   });
 
   it("records an unfollow after the relationship is successfully removed", async () => {

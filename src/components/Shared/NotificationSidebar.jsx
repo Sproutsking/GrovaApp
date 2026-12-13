@@ -32,8 +32,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
-import { supabase } from "../../services/config/supabase";
-import followService from "../../services/social/followService";
+import useNotificationFollowBack from "./useNotificationFollowBack";
 
 // ============================================================================
 // NotificationSidebar — v4
@@ -160,34 +159,13 @@ function timeAgo(ts) {
   return new Date(ts).toLocaleDateString("en-US", { month:"short", day:"numeric" });
 }
 
-// ── Follow-back hook ──────────────────────────────────────────────────────────
-function useFollowBack(actorId, currentUserId) {
-  const [state, setState] = useState("idle");
-  const [errorMessage, setErrorMessage] = useState("");
-  const follow = useCallback(async (e) => {
-    e.stopPropagation();
-    if (!actorId || !currentUserId || !["idle", "error"].includes(state)) return;
-    setState("loading");
-    setErrorMessage("");
-    try {
-      const result = await followService.followUser(currentUserId, actorId);
-      if (result?.success === false) throw new Error(result.error || "Follow failed");
-      setState("done");
-    } catch (error) {
-      setErrorMessage(/insufficient ep/i.test(error?.message || "") ? "Following costs 2 EP" : "Could not follow. Retry.");
-      setState("error");
-    }
-  }, [actorId, currentUserId, state]);
-  return { state, follow, errorMessage };
-}
-
 // ── Action buttons (v3, unchanged) ───────────────────────────────────────────
 const ActionButtons = memo(({ notif, onNavigate, currentUserId }) => {
   const url     = resolveUrl(notif);
   const label   = contentLabel(notif);
   const actorId = notif.actor?.id;
   const { type } = notif;
-  const { state: followState, follow, errorMessage: followError } = useFollowBack(type === "follow" ? actorId : null, currentUserId);
+  const { state: followState, follow, errorMessage: followError } = useNotificationFollowBack(type === "follow" ? actorId : null, currentUserId);
 
   const handleViewContent = useCallback((e) => {
     e.stopPropagation();
@@ -558,7 +536,14 @@ const CSS = `
   .ns {
     position:fixed; top:0; right:0;
     width:36%; max-width:100vw; height:100vh;
-    background:var(--panel);
+    --panel:#000;
+    --surface:#050505;
+    --surface-strong:#111;
+    --surface-border:#292929;
+    --text:#f5f5f5;
+    --text-secondary:#a3a3a3;
+    color-scheme:dark;
+    background:#000;
     border-left:1px solid rgba(132,204,22,.15);
     display:flex; flex-direction:column;
     z-index:10001;
@@ -583,7 +568,7 @@ const CSS = `
     padding:calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
     border-bottom:1px solid var(--surface-border);
     flex-shrink:0;
-    background:color-mix(in srgb, var(--surface) 90%, white 10%);
+    background:#000;
     backdrop-filter:blur(10px);
     position:sticky; top:0; z-index:2;
   }

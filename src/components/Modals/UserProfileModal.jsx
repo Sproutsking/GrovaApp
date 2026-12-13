@@ -55,6 +55,7 @@ import XRDProfileDashboard from "./XRDProfileDashboard";
 import xrcService from "../../services/xrc";
 import socialConnectService from "../../services/distribution/socialConnectService";
 import { pushService } from "../../services/notifications/pushService";
+import { recordProfileViewOnce } from "../../services/notifications/profileViewTrackingService";
 import dmMessageService from "../../services/messages/dmMessageService";
 import { buildShareUrl } from "../../utils/shareLinks";
 import ShareModal from "./ShareModal";
@@ -624,17 +625,9 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
     const viewKey = `${myId}:${targetId}`;
     if (profileViewAttempted.current === viewKey) return;
     profileViewAttempted.current = viewKey;
-    let active = true;
     const recordProfileView = async () => {
-      const { error } = await supabase.from("profile_views").insert({
-        profile_id: targetId,
-        viewer_id: myId,
-      });
-      if (error) {
-        console.warn("[UserProfileModal] Could not record profile view:", error.message);
-        return;
-      }
-      if (!active) return;
+      const result = await recordProfileViewOnce(myId, targetId);
+      if (!result.recorded) return;
       const actorName = currentUser?.full_name || currentUser?.fullName || currentUser?.name || "Someone";
       pushService.sendPushToUser({
         recipientUserId: targetId,
@@ -651,7 +644,6 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
     recordProfileView().catch((error) => {
       console.warn("[UserProfileModal] Could not record profile view:", error?.message || error);
     });
-    return () => { active = false; };
   }, [targetId, myId, currentUser?.full_name, currentUser?.fullName, currentUser?.name]);
 
   useEffect(() => {

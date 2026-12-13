@@ -107,8 +107,11 @@ class FollowService {
         const failureReason = result.error || result.message || "Failed to follow user";
         const msg = String(failureReason).toLowerCase();
         if (msg.includes("already") || msg.includes("duplicate") || result.code === "23505") {
-          notifyFollowState(followerId, followingId, true);
-          return { success: true, alreadyFollowing: true };
+          const alreadyFollowing = await FollowModel.isFollowing(followerId, followingId);
+          if (alreadyFollowing) {
+            notifyFollowState(followerId, followingId, true);
+            return { success: true, alreadyFollowing: true };
+          }
         }
         console.warn("[FollowService] followUser non-success:", failureReason);
         reportFollowFailure(failureReason);
@@ -117,7 +120,7 @@ class FollowService {
 
       notifyFollowState(followerId, followingId, true);
       if (!result.already_following && !result.alreadyFollowing) {
-        await recordFollowEvent("follow_added", followerId, followingId);
+        recordFollowEvent("follow_added", followerId, followingId);
         recordAdFollowConversion(followingId);
         // [PUSH-1] Fire push after confirmed success — never awaited
         _sendFollowPush(followerId, followingId);
@@ -132,10 +135,11 @@ class FollowService {
         err?.code === "23505" ||
         msg.includes("23505")
       ) {
-        notifyFollowState(followerId, followingId, true);
-        // Still send push even on duplicate — user did follow
-        _sendFollowPush(followerId, followingId);
-        return { success: true, alreadyFollowing: true };
+        const alreadyFollowing = await FollowModel.isFollowing(followerId, followingId);
+        if (alreadyFollowing) {
+          notifyFollowState(followerId, followingId, true);
+          return { success: true, alreadyFollowing: true };
+        }
       }
       console.error("[FollowService] followUser error:", err);
       const error = err?.message || "Failed to follow user";

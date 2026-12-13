@@ -5,8 +5,7 @@ import {
   CornerDownRight, AtSign, Bell, CheckCheck,
 } from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
-import { supabase } from "../../services/config/supabase";
-import followService from "../../services/social/followService";
+import useNotificationFollowBack from "./useNotificationFollowBack";
 
 // ============================================================================
 // NotificationFeed — v3 FINAL (Built on your v2)
@@ -85,40 +84,13 @@ function formatTime(timestamp) {
   return "Just now";
 }
 
-// Client-side deduplication key
-function getContentKey(notif) {
-  const actor = notif.actor_user_id || notif.actor?.id || "none";
-  const entity = notif.entity_id || "none";
-  return `${notif.type}:${actor}:${entity}`;
-}
-
-function useFollowBack(actorId, currentUserId) {
-  const [state, setState] = useState("idle");
-  const [errorMessage, setErrorMessage] = useState("");
-  const follow = useCallback(async (e) => {
-    e.stopPropagation();
-    if (!actorId || !currentUserId || !["idle", "error"].includes(state)) return;
-    setState("loading");
-    setErrorMessage("");
-    try {
-      const result = await followService.followUser(currentUserId, actorId);
-      if (result?.success === false) throw new Error(result.error || "Follow failed");
-      setState("done");
-    } catch (error) {
-      setErrorMessage(/insufficient ep/i.test(error?.message || "") ? "Following costs 2 EP" : "Could not follow. Retry.");
-      setState("error");
-    }
-  }, [actorId, currentUserId, state]);
-  return { state, follow, errorMessage };
-}
-
 const FeedActionButtons = memo(({ notif, onNavigate, currentUserId }) => {
   const url     = resolveUrl(notif);
   const label   = contentLabel(notif);
   const actorId = notif.actor?.id;
   const { type } = notif;
 
-  const { state: followState, follow, errorMessage: followError } = useFollowBack(
+  const { state: followState, follow, errorMessage: followError } = useNotificationFollowBack(
     type === "follow" ? actorId : null,
     currentUserId,
   );
@@ -241,17 +213,7 @@ const NotificationFeed = ({ userId, currentUser, onNavigate, onClose }) => {
 
   const load = useCallback(async () => {
     if (!userId) return;
-    let data = await notificationService.getNotifications(userId, 50, true);
-
-    // Client-side deduplication
-    const seen = new Map();
-    data = data.filter(n => {
-      const key = getContentKey(n);
-      if (seen.has(key)) return false;
-      seen.set(key, true);
-      return true;
-    });
-
+    const data = await notificationService.getNotifications(userId, 50, true);
     setNotifications(data);
     setLoading(false);
   }, [userId]);
@@ -262,15 +224,7 @@ const NotificationFeed = ({ userId, currentUser, onNavigate, onClose }) => {
     const unsub = notificationService.subscribe(() => {
       const cached = notificationService._cache;
       if (cached) {
-        let filtered = [...cached];
-        const seen = new Map();
-        filtered = filtered.filter(n => {
-          const key = getContentKey(n);
-          if (seen.has(key)) return false;
-          seen.set(key, true);
-          return true;
-        });
-        setNotifications(filtered);
+        setNotifications([...cached]);
       }
     });
     return unsub;
