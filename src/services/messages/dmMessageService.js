@@ -26,6 +26,7 @@ class DMMessageService {
     this.conversationCallbacks = new Map();
     this.userId = null;
     this.pendingMessages = new Map();
+    this.pendingBroadcasts = new Map();
     this._seenBroadcastIds = new Set();
   }
 
@@ -36,20 +37,38 @@ class DMMessageService {
   }
 
   // ── Safe broadcast helper ─────────────────────────────────────────────────
-  _sendBroadcast(channel, event, payload, retried = false) {
-    if (!channel) return;
-    const channelKey = channel.topic;
-    const ready = this.channelReady.get(channelKey);
-    if (!ready && !retried) {
-      setTimeout(
-        () => this._sendBroadcast(channel, event, payload, true),
-        1000,
-      );
+  _sendBroadcast(channel, event, payload) {
+    const conversationId = payload?.conversation_id || payload?.conversationId;
+    const channelKey =
+      channel?.topic || (conversationId ? `conversation:${conversationId}` : null);
+    if (!channelKey) return;
+
+    const activeChannel =
+      channel || this.conversationChannels.get(channelKey);
+    if (!activeChannel || !this.channelReady.get(channelKey)) {
+      const queue = this.pendingBroadcasts.get(channelKey) || [];
+      const now = Date.now();
+      const recent = queue.filter((item) => item.expiresAt > now);
+      recent.push({ event, payload, expiresAt: now + 30_000 });
+      this.pendingBroadcasts.set(channelKey, recent.slice(-100));
       return;
     }
-    channel.send({ type: "broadcast", event, payload }).catch((err) => {
+
+    activeChannel.send({ type: "broadcast", event, payload }).catch((err) => {
       console.warn("[DM] broadcast warn:", err?.message || err);
     });
+  }
+
+  _flushPendingBroadcasts(channelKey) {
+    const channel = this.conversationChannels.get(channelKey);
+    if (!channel || !this.channelReady.get(channelKey)) return;
+
+    const pending = this.pendingBroadcasts.get(channelKey) || [];
+    this.pendingBroadcasts.delete(channelKey);
+    const now = Date.now();
+    pending
+      .filter((item) => item.expiresAt > now)
+      .forEach(({ event, payload }) => this._sendBroadcast(channel, event, payload));
   }
 
   // =========================================================================
@@ -368,6 +387,13 @@ class DMMessageService {
         }
         data = fallback.data;
         error = fallback.error;
+        if (!error && data?.created_at) {
+          const { error: conversationError } = await supabase
+            .from("conversations")
+            .update({ last_message_at: data.created_at })
+            .eq("id", conversationId);
+          if (conversationError) throw conversationError;
+        }
       }
 
       if (error) throw error;
@@ -422,6 +448,7 @@ class DMMessageService {
         conversationState.emit();
 
         this._sendBroadcast(channel, "new_message", {
+          message_id: savedMessage.id,
           tempId,
           conversation_id: conversationId,
           sender_id: senderId,
@@ -433,16 +460,19 @@ class DMMessageService {
           created_at: savedMessage.created_at || optimisticMessage.created_at,
         });
         this._sendBroadcast(channel, "message_confirmed", {
+          conversation_id: conversationId,
           tempId,
           realId: savedMessage.id,
           created_at: savedMessage.created_at,
         });
-        this._triggerDmPush(conversationId, senderId, messageContent);
+        this._triggerDmPush(conversationId, senderId, messageContent, savedMessage.id);
       }
 
-      attachments = await Promise.all(
-        selected.map(({ file }) => uploadService.uploadMessageAttachment(file)),
-      );
+      if (selected.length) {
+        attachments = await Promise.all(
+          selected.map(({ file }) => uploadService.uploadMessageAttachment(file)),
+        );
+      }
       const primary = attachments[0] || null;
       conversationState.updateMessage(savedMessage?.id || tempId, {
         media_url: primary?.url || null,
@@ -479,31 +509,17 @@ class DMMessageService {
           created_at: optimisticMessage.created_at,
         });
         savedMessage = await persistMessage(attachments);
-        this._triggerDmPush(conversationId, senderId, messageContent);
+        this._triggerDmPush(conversationId, senderId, messageContent, savedMessage.id);
       }
 
       // Replace optimistic with real message
-      const current = conversationState.getMessages(conversationId);
-      const updated = current.map((m) =>
-        m._tempId === tempId ? { ...savedMessage, _replaced: true } : m,
-      );
-      conversationState.state.messagesByConversation.set(
-        conversationId,
-        updated,
-      );
+      conversationState.confirmMessage(conversationId, tempId, savedMessage);
       conversationState.state.messageStatusById.set(savedMessage.id, "sent");
-      conversationState.emit();
       this.pendingMessages.delete(tempId);
-
-      // Update conversation last_message_at
-      supabase
-        .from("conversations")
-        .update({ last_message_at: savedMessage.created_at })
-        .eq("id", conversationId)
-        .then();
 
       if (stagesText) {
         this._sendBroadcast(channel, "message_media_updated", {
+          conversation_id: conversationId,
           messageId: savedMessage.id,
           media_url: savedMessage.media_url,
           media_type: savedMessage.media_type,
@@ -511,6 +527,7 @@ class DMMessageService {
         });
       } else {
         this._sendBroadcast(channel, "message_confirmed", {
+          conversation_id: conversationId,
           tempId,
           realId: savedMessage.id,
           created_at: savedMessage.created_at,
@@ -552,12 +569,17 @@ class DMMessageService {
       this.pendingMessages.delete(tempId);
       if (savedMessage) {
         this._sendBroadcast(channel, "message_media_failed", {
+          conversation_id: conversationId,
           messageId: savedMessage.id,
         });
         const partialError = new Error(`Message sent, but its attachment could not be uploaded: ${error.message}`);
         partialError.messageSent = true;
         throw partialError;
       }
+      this._sendBroadcast(channel, "message_failed", {
+        conversation_id: conversationId,
+        tempId,
+      });
       console.error("❌ [DM] Message send failed:", error);
       throw error;
     }
@@ -600,7 +622,7 @@ class DMMessageService {
   // =========================================================================
   // PUSH — [PUSH-1][PUSH-2] actorUserId added, metadata flat
   // =========================================================================
-  async _triggerDmPush(conversationId, senderId, content) {
+  async _triggerDmPush(conversationId, senderId, content, messageId = null) {
     try {
       let conv = conversationState.getConversation(conversationId);
       if (!conv) {
@@ -644,6 +666,7 @@ class DMMessageService {
           // [PUSH-2] flat — no nested data key
           url: `/messages?openUser=${encodeURIComponent(senderId)}`,
           conversation_id: conversationId,
+          message_id: messageId,
           notification_id: notifId,
           senderName,
         },
@@ -686,7 +709,9 @@ class DMMessageService {
         setTimeout(() => this._seenBroadcastIds.delete(payload.tempId), 30_000);
 
         const message = {
-          id: payload.tempId || `temp_${Date.now()}`,
+          id: payload.message_id || payload.tempId || `temp_${Date.now()}`,
+          _tempId: payload.tempId || undefined,
+          _realtime: true,
           conversation_id: payload.conversation_id,
           sender_id: payload.sender_id,
           content: payload.content,
@@ -699,16 +724,19 @@ class DMMessageService {
           read: false,
         };
 
+        const alreadyReceived = conversationState
+          .getMessages(conversationId)
+          .some((existing) => existing.id === message.id);
         conversationState.addMessage(conversationId, message);
 
-        if (
+        if (!alreadyReceived &&
           !conversationState.isActive(conversationId) &&
           payload.sender_id !== this.userId
         ) {
           conversationState.incrementUnread(conversationId, payload.sender_id);
         }
 
-        if (payload.sender_id !== this.userId && payload.tempId) {
+        if (!alreadyReceived && payload.sender_id !== this.userId && payload.tempId) {
           this._sendBroadcast(channel, "message_delivered", {
             tempId: payload.tempId,
             conversation_id: conversationId,
@@ -716,25 +744,13 @@ class DMMessageService {
           });
         }
 
-        notify("onMessage", message);
+        if (!alreadyReceived) notify("onMessage", message);
       })
       .on("broadcast", { event: "message_confirmed" }, ({ payload }) => {
-        const current = conversationState.getMessages(conversationId);
-        const updated = current.map((m) =>
-          m.id === payload.tempId || m._tempId === payload.tempId
-            ? {
-                ...m,
-                id: payload.realId,
-                _tempId: undefined,
-                _optimistic: false,
-              }
-            : m,
-        );
-        conversationState.state.messagesByConversation.set(
-          conversationId,
-          updated,
-        );
-        conversationState.emit();
+        conversationState.confirmMessage(conversationId, payload.tempId, {
+          id: payload.realId,
+          created_at: payload.created_at,
+        });
       })
       .on("broadcast", { event: "message_media_updated" }, ({ payload }) => {
         if (!payload?.messageId) return;
@@ -753,6 +769,9 @@ class DMMessageService {
           attachments: [],
           _attachmentFailed: true,
         });
+      })
+      .on("broadcast", { event: "message_failed" }, ({ payload }) => {
+        if (payload?.tempId) conversationState.deleteMessage(payload.tempId);
       })
       .on("broadcast", { event: "message_delivered" }, ({ payload }) => {
         if (payload.recipient_id === this.userId) return;
@@ -792,9 +811,31 @@ class DMMessageService {
         });
         notify("onStatus", message);
       })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, ({ new: row }) => {
+        if (!row?.id) return;
+        const message = {
+          ...row,
+          attachments: Array.isArray(row.attachments) ? row.attachments : [],
+          _realtime: true,
+        };
+        const alreadyReceived = conversationState
+          .getMessages(conversationId)
+          .some((existing) => existing.id === message.id);
+        conversationState.addMessage(conversationId, message);
+        if (alreadyReceived) return;
+
+        if (
+          !conversationState.isActive(conversationId) &&
+          message.sender_id !== this.userId
+        ) {
+          conversationState.incrementUnread(conversationId, message.sender_id);
+        }
+        notify("onMessage", message);
+      })
       .subscribe((status) => {
         console.log(`🔌 [DM] ${channelKey}: ${status}`);
         this.channelReady.set(channelKey, status === "SUBSCRIBED");
+        if (status === "SUBSCRIBED") this._flushPendingBroadcasts(channelKey);
       });
 
     this.conversationChannels.set(channelKey, channel);
@@ -805,6 +846,7 @@ class DMMessageService {
         this.conversationChannels.delete(channelKey);
         this.conversationCallbacks.delete(channelKey);
         this.channelReady.delete(channelKey);
+        this.pendingBroadcasts.delete(channelKey);
       }
     };
   }
@@ -881,6 +923,7 @@ class DMMessageService {
       this.listChannel = null;
     }
     this.pendingMessages.clear();
+    this.pendingBroadcasts.clear();
     this._seenBroadcastIds.clear();
   }
 }

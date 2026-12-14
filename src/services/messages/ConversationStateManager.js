@@ -59,9 +59,23 @@ class ConversationStateManager {
   // ── MESSAGES ───────────────────────────────────────────────────────────────
 
   initMessages(conversationId, messages) {
-    this.state.messagesByConversation.set(conversationId, messages);
+    const current = this.state.messagesByConversation.get(conversationId) || [];
+    const loadedIds = new Set(messages.map((message) => message.id));
+    const merged = new Map(messages.map((message) => [message.id, message]));
+    current.forEach((message) => {
+      if (
+        (message._optimistic || message._realtime) &&
+        !loadedIds.has(message.id)
+      ) {
+        merged.set(message.id, message);
+      }
+    });
+    const completeMessages = Array.from(merged.values()).sort(
+      (left, right) => new Date(left.created_at) - new Date(right.created_at),
+    );
+    this.state.messagesByConversation.set(conversationId, completeMessages);
 
-    messages.forEach((msg) => {
+    completeMessages.forEach((msg) => {
       const status = msg.read ? "read" : msg.delivered ? "delivered" : "sent";
       this.state.messageStatusById.set(msg.id, status);
     });
@@ -73,7 +87,7 @@ class ConversationStateManager {
     let messages = this.state.messagesByConversation.get(conversationId) || [];
 
     const existingIdx = messages.findIndex(
-      (m) => m.id === message.id || (m._tempId && m._tempId === message._tempId)
+      (m) => m.id === message.id || (message._tempId && m._tempId === message._tempId)
     );
 
     if (existingIdx !== -1) {
@@ -92,6 +106,55 @@ class ConversationStateManager {
       last_message_at: message.created_at,
     });
 
+    this.emit();
+  }
+
+  confirmMessage(conversationId, tempId, message) {
+    if (!tempId || !message?.id) return;
+
+    const messages = this.state.messagesByConversation.get(conversationId) || [];
+    const tempIndex = messages.findIndex(
+      (item) => item.id === tempId || item._tempId === tempId,
+    );
+    const realIndex = messages.findIndex((item) => item.id === message.id);
+    const temporary = tempIndex >= 0 ? messages[tempIndex] : null;
+    const persisted = realIndex >= 0 ? messages[realIndex] : null;
+    const confirmed = {
+      ...(temporary || {}),
+      ...(persisted || {}),
+      ...message,
+      id: message.id,
+      _tempId: undefined,
+      _optimistic: false,
+    };
+
+    if (!confirmed.attachments?.length && temporary?.attachments?.length) {
+      confirmed.attachments = temporary.attachments;
+    }
+
+    const next = messages.filter(
+      (_, index) => index !== tempIndex && index !== realIndex,
+    );
+    const existingIndexes = [tempIndex, realIndex].filter((index) => index >= 0);
+    const insertAt = Math.min(
+      existingIndexes.length ? Math.min(...existingIndexes) : next.length,
+      next.length,
+    );
+    next.splice(insertAt, 0, confirmed);
+    this.state.messagesByConversation.set(conversationId, next);
+    this.state.messageStatusById.set(
+      message.id,
+      message.read ? "read" : message.delivered ? "delivered" : "sent",
+    );
+
+    const conversation = this.state.conversations.get(conversationId);
+    if (conversation) {
+      this.state.conversations.set(conversationId, {
+        ...conversation,
+        lastMessage: confirmed,
+        last_message_at: confirmed.created_at,
+      });
+    }
     this.emit();
   }
 

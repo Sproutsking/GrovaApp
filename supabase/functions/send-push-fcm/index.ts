@@ -49,6 +49,8 @@ const CORS_HEADERS = {
 const FIREBASE_PROJECT_ID = Deno.env.get("FIREBASE_PROJECT_ID") ?? "";
 const FIREBASE_PRIVATE_KEY = Deno.env.get("FIREBASE_PRIVATE_KEY") ?? "";
 const FIREBASE_CLIENT_EMAIL = Deno.env.get("FIREBASE_CLIENT_EMAIL") ?? "";
+let firebaseAccessTokenCache: { value: string; expiresAt: number } | null = null;
+let firebaseAccessTokenRequest: Promise<string> | null = null;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function json(data: unknown, status = 200) {
@@ -61,6 +63,26 @@ function json(data: unknown, status = 200) {
 // ── Firebase JWT generation ──────────────────────────────────────────────────
 // Create OAuth 2.0 access token for FCM API using service account
 async function getFirebaseAccessToken(): Promise<string> {
+  if (
+    firebaseAccessTokenCache &&
+    firebaseAccessTokenCache.expiresAt > Date.now() + 60_000
+  ) {
+    return firebaseAccessTokenCache.value;
+  }
+  if (firebaseAccessTokenRequest) return firebaseAccessTokenRequest;
+
+  const request = fetchFirebaseAccessToken();
+  firebaseAccessTokenRequest = request;
+  try {
+    return await request;
+  } finally {
+    if (firebaseAccessTokenRequest === request) {
+      firebaseAccessTokenRequest = null;
+    }
+  }
+}
+
+async function fetchFirebaseAccessToken(): Promise<string> {
   const header = { alg: "RS256", typ: "JWT" };
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + 3600; // 1 hour
@@ -105,10 +127,21 @@ async function getFirebaseAccessToken(): Promise<string> {
       throw new Error(`FCM token fetch failed: ${res.status}`);
     }
 
-    const data = (await res.json()) as { access_token?: unknown };
+    const data = (await res.json()) as {
+      access_token?: unknown;
+      expires_in?: unknown;
+    };
     if (typeof data.access_token !== "string" || !data.access_token) {
       throw new Error("OAuth response did not contain an access token");
     }
+    const expiresIn = Number(data.expires_in);
+    if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+      throw new Error("OAuth response did not contain a valid token lifetime");
+    }
+    firebaseAccessTokenCache = {
+      value: data.access_token,
+      expiresAt: Date.now() + expiresIn * 1000,
+    };
     return data.access_token;
   } catch (err) {
     console.error("[FCM] getFirebaseAccessToken error:", err);
@@ -475,6 +508,64 @@ function normalizeCommunityMention(value: unknown): string {
     .replace(/[@#]/g, "");
 }
 
+async function resolveAuthorizedDirectMessage(
+  supa: SupabaseClient<any, "public", "public">,
+  input: {
+    actorId: string;
+    recipientId: string;
+    conversationId: string | null;
+    messageId: string | null;
+  },
+): Promise<{ content: string } | null> {
+  const { actorId, recipientId, conversationId, messageId } = input;
+  if (!conversationId) return null;
+
+  const recentAfter = new Date(Date.now() - EVENT_FRESHNESS_MS).toISOString();
+  const messageResultPromise = messageId
+    ? supa
+      .from("messages")
+      .select("id, content")
+      .eq("id", messageId)
+      .eq("conversation_id", conversationId)
+      .eq("sender_id", actorId)
+      .gte("created_at", recentAfter)
+      .maybeSingle()
+    : supa
+      .from("messages")
+      .select("id, content")
+      .eq("conversation_id", conversationId)
+      .eq("sender_id", actorId)
+      .gte("created_at", recentAfter)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+  const [messageResult, conversationResult] = await Promise.all([
+    messageResultPromise,
+    supa
+      .from("conversations")
+      .select("user1_id, user2_id")
+      .eq("id", conversationId)
+      .maybeSingle(),
+  ]);
+  if (messageResult.error) {
+    console.error("[FCM] Could not verify direct-message event:", messageResult.error.message);
+    return null;
+  }
+  if (conversationResult.error) {
+    console.error("[FCM] Could not verify conversation:", conversationResult.error.message);
+    return null;
+  }
+
+  const conversation = conversationResult.data;
+  const participantsMatch =
+    (conversation?.user1_id === actorId && conversation?.user2_id === recipientId) ||
+    (conversation?.user2_id === actorId && conversation?.user1_id === recipientId);
+  if (!messageResult.data || !participantsMatch) return null;
+
+  return { content: String(messageResult.data.content ?? "") };
+}
+
 async function isCommunityMessageMentioned(
   supa: SupabaseClient<any, "public", "public">,
   communityId: string,
@@ -708,36 +799,6 @@ async function authorizePushEvent(
             .maybeSingle(),
           "story unlock event",
         ),
-      );
-    }
-
-    if (type === "dm" && entityId) {
-      const message = await hasRecentRow(
-        supa
-          .from("messages")
-          .select("id")
-          .eq("conversation_id", entityId)
-          .eq("sender_id", actorId)
-          .gte("created_at", recentAfter)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        "direct-message event",
-      );
-      if (!message) return false;
-
-      const { data: conversation, error } = await supa
-        .from("conversations")
-        .select("user1_id, user2_id")
-        .eq("id", entityId)
-        .maybeSingle();
-      if (error) {
-        console.error("[FCM] Could not verify conversation:", error.message);
-        return false;
-      }
-      return (
-        (conversation?.user1_id === actorId && conversation?.user2_id === recipientId) ||
-        (conversation?.user2_id === actorId && conversation?.user1_id === recipientId)
       );
     }
 
@@ -1047,13 +1108,23 @@ serve(async (req: Request) => {
     return json({ sent: 0, reason: "self_notification_skipped" });
   }
 
-  const eventIsAuthorized = await authorizePushEvent(supa, {
-    actorId: user.id,
-    recipientId: recipientUserId,
-    type,
-    entityId,
-    metadata,
-  });
+  const directMessage = type === "dm"
+    ? await resolveAuthorizedDirectMessage(supa, {
+      actorId: user.id,
+      recipientId: recipientUserId,
+      conversationId: entityId,
+      messageId: typeof metadata.message_id === "string" ? metadata.message_id : null,
+    })
+    : null;
+  const eventIsAuthorized = type === "dm"
+    ? Boolean(directMessage)
+    : await authorizePushEvent(supa, {
+      actorId: user.id,
+      recipientId: recipientUserId,
+      type,
+      entityId,
+      metadata,
+    });
   if (!eventIsAuthorized) {
     return json({ error: "No matching authorized notification event" }, 403);
   }
@@ -1079,26 +1150,39 @@ serve(async (req: Request) => {
     transfer_sent: "notify_payments",
   };
   const preferenceKey = preferenceByType[type];
-  if (preferenceKey && type !== "call_cancelled") {
-    const { data: recipientProfile, error: preferencesError } = await supa
+  const [recipientProfileResult, actorProfileResult, subscriptionsResult] = await Promise.all([
+    preferenceKey && type !== "call_cancelled"
+      ? supa
+        .from("profiles")
+        .select("preferences")
+        .eq("id", recipientUserId)
+        .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supa
       .from("profiles")
-      .select("preferences")
-      .eq("id", recipientUserId)
-      .maybeSingle();
-    if (preferencesError) {
-      console.error("[FCM] Could not verify recipient notification preferences:", preferencesError.message);
-      return json({ error: "Could not verify notification preferences" }, 503);
-    }
-    if (!isNotificationPreferenceEnabled(recipientProfile?.preferences?.[preferenceKey])) {
-      return json({ sent: 0, reason: "notification_disabled" });
-    }
+      .select("full_name, username, avatar_id")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supa
+      .from("push_subscriptions")
+      .select("id, provider, fcm_token, endpoint, p256dh, auth")
+      .eq("user_id", recipientUserId)
+      .in("provider", ["fcm", "legacy"])
+      .eq("is_active", true),
+  ]);
+  if (preferenceKey && type !== "call_cancelled" && recipientProfileResult.error) {
+    console.error("[FCM] Could not verify recipient notification preferences:", recipientProfileResult.error.message);
+    return json({ error: "Could not verify notification preferences" }, 503);
+  }
+  if (
+    preferenceKey &&
+    type !== "call_cancelled" &&
+    !isNotificationPreferenceEnabled(recipientProfileResult.data?.preferences?.[preferenceKey])
+  ) {
+    return json({ sent: 0, reason: "notification_disabled" });
   }
 
-  const { data: actorProfile, error: profileError } = await supa
-    .from("profiles")
-    .select("full_name, username, avatar_id")
-    .eq("id", user.id)
-    .maybeSingle();
+  const { data: actorProfile, error: profileError } = actorProfileResult;
   if (profileError) {
     console.error("[FCM] Could not resolve notification actor:", profileError.message);
     return json({ error: "Could not prepare notification" }, 503);
@@ -1109,13 +1193,7 @@ serve(async (req: Request) => {
   ) || "Someone";
 
   // ── Fetch active FCM and legacy Web Push subscriptions ─────────────────────
-  const { data: subs, error: subErr } = await supa
-    .from("push_subscriptions")
-    .select("id, provider, fcm_token, endpoint, p256dh, auth")
-    .eq("user_id", recipientUserId)
-    .in("provider", ["fcm", "legacy"])
-    .eq("is_active", true);
-
+  const { data: subs, error: subErr } = subscriptionsResult;
   if (subErr) {
     console.error("[FCM] DB error fetching subscriptions:", subErr.message);
     return json({ error: subErr.message }, 500);
@@ -1170,21 +1248,10 @@ serve(async (req: Request) => {
   }
 
   if (type === "dm") {
-    const { data: latestMessage, error: messageError } = await supa
-      .from("messages")
-      .select("content")
-      .eq("conversation_id", entityId)
-      .eq("sender_id", user.id)
-      .gte("created_at", new Date(Date.now() - EVENT_FRESHNESS_MS).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (messageError) {
-      console.error("[FCM] Could not resolve direct-message preview:", messageError.message);
-      return json({ error: "Could not prepare notification" }, 503);
+    if (!directMessage) {
+      return json({ error: "No matching authorized notification event" }, 403);
     }
-    if (!latestMessage) return json({ error: "No matching direct message" }, 403);
-    merged.message = latestMessage.content;
+    merged.message = directMessage.content;
     merged.conversation_id = entityId;
   } else if (type === "incoming_call") {
     merged.callId = entityId;

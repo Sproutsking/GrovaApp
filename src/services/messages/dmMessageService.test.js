@@ -1,6 +1,7 @@
 import dmMessageService from "./dmMessageService";
 import conversationState from "./ConversationStateManager";
 import { supabase } from "../config/supabase";
+import pushService from "../notifications/pushService";
 
 const mockUploadMessageAttachment = jest.fn();
 
@@ -49,8 +50,12 @@ describe("direct message attachment sending", () => {
     });
 
     dmMessageService.pendingMessages.clear();
+    dmMessageService.pendingBroadcasts.clear();
     dmMessageService._seenBroadcastIds.clear();
     dmMessageService.conversationChannels.clear();
+    dmMessageService.channelReady.clear();
+    dmMessageService.conversationCallbacks.clear();
+    conversationState.reset();
     conversationState.initConversations([{
       id: conversationId,
       user1_id: senderId,
@@ -76,6 +81,7 @@ describe("direct message attachment sending", () => {
     dmMessageService.channelReady.set(channel.topic, true);
     supabase.from.mockReturnValue(queryBuilder);
     mockUploadMessageAttachment.mockReset();
+    pushService.sendPushToUser.mockReset().mockResolvedValue(undefined);
     supabase.rpc.mockReset();
   });
 
@@ -142,6 +148,12 @@ describe("direct message attachment sending", () => {
     }));
 
     for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    expect(pushService.sendPushToUser).toHaveBeenCalledWith(expect.objectContaining({
+      recipientUserId: recipientId,
+      actorUserId: senderId,
+      type: "dm",
+      metadata: expect.objectContaining({ message_id: "message-1" }),
+    }));
     expect(mockUploadMessageAttachment).toHaveBeenCalledWith(imageFile);
     expect(broadcasts[0]).toMatchObject({
       event: "new_message",
@@ -289,6 +301,68 @@ describe("direct message attachment sending", () => {
     });
   });
 
+  it("broadcasts a text message before waiting for database confirmation", async () => {
+    let confirmSave;
+    supabase.rpc.mockReturnValue(new Promise((resolve) => {
+      confirmSave = resolve;
+    }));
+
+    const sending = dmMessageService.sendMessage(
+      conversationId,
+      "Fast message",
+      senderId,
+    );
+
+    expect(broadcasts[0]).toMatchObject({
+      event: "new_message",
+      payload: {
+        content: "Fast message",
+        sender_id: senderId,
+      },
+    });
+    expect(conversationState.getMessages(conversationId)[0]).toMatchObject({
+      content: "Fast message",
+      _optimistic: true,
+    });
+
+    confirmSave({
+      data: {
+        id: "fast-message-1",
+        conversation_id: conversationId,
+        sender_id: senderId,
+        content: "Fast message",
+        attachments: [],
+        created_at: new Date().toISOString(),
+      },
+      error: null,
+    });
+    await expect(sending).resolves.toMatchObject({ id: "fast-message-1" });
+    expect(conversationState.getMessages(conversationId)).toHaveLength(1);
+    expect(conversationState.getMessages(conversationId)[0]).toMatchObject({
+      id: "fast-message-1",
+      content: "Fast message",
+      _optimistic: false,
+    });
+  });
+
+  it("clears the recipient's optimistic broadcast if persistence fails", async () => {
+    const persistenceError = new Error("Database unavailable");
+    supabase.rpc.mockResolvedValue({ data: null, error: persistenceError });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const sending = dmMessageService.sendMessage(
+      conversationId,
+      "Do not retain this message",
+      senderId,
+    );
+    await expect(sending).rejects.toBe(persistenceError);
+
+    expect(broadcasts.map(({ event }) => event)).toEqual([
+      "new_message",
+      "message_failed",
+    ]);
+  });
+
   describe("direct conversation creation", () => {
     const createdConversation = {
       id: "created-conversation",
@@ -383,5 +457,111 @@ describe("direct message attachment sending", () => {
       attachments: [{ type: "image", url: "https://cdn.example/photo.png" }],
     });
     unsubscribe();
+  });
+
+  it("reconciles database and broadcast delivery without duplicating a message", () => {
+    const handlers = {};
+    const realtimeChannel = {
+      topic: `conversation:${conversationId}`,
+      send: jest.fn().mockResolvedValue("ok"),
+      on: jest.fn((type, options, callback) => {
+        handlers[`${type}:${options.event}`] = callback;
+        return realtimeChannel;
+      }),
+      subscribe: jest.fn((callback) => {
+        callback("SUBSCRIBED");
+        return realtimeChannel;
+      }),
+    };
+    supabase.channel.mockReturnValue(realtimeChannel);
+    dmMessageService.conversationChannels.clear();
+    dmMessageService.conversationCallbacks.clear();
+    dmMessageService.userId = recipientId;
+
+    const unsubscribe = dmMessageService.subscribeToConversation(conversationId);
+    const persistedMessage = {
+      id: "message-realtime-1",
+      conversation_id: conversationId,
+      sender_id: senderId,
+      content: "Delivered once",
+      attachments: [],
+      created_at: new Date().toISOString(),
+    };
+    handlers["postgres_changes:INSERT"]({ new: persistedMessage });
+    handlers["broadcast:new_message"]({
+      payload: {
+        message_id: persistedMessage.id,
+        tempId: "temp-realtime-1",
+        conversation_id: conversationId,
+        sender_id: senderId,
+        content: persistedMessage.content,
+        created_at: persistedMessage.created_at,
+      },
+    });
+    handlers["broadcast:message_confirmed"]({
+      payload: {
+        tempId: "temp-realtime-1",
+        realId: persistedMessage.id,
+        created_at: persistedMessage.created_at,
+      },
+    });
+
+    expect(conversationState.getMessages(conversationId)).toHaveLength(1);
+    expect(conversationState.getMessages(conversationId)[0]).toMatchObject({
+      id: persistedMessage.id,
+      content: "Delivered once",
+      _optimistic: false,
+    });
+    unsubscribe();
+  });
+
+  it("queues broadcasts until the conversation channel is subscribed", () => {
+    let updateStatus;
+    const realtimeChannel = {
+      topic: `conversation:${conversationId}`,
+      send: jest.fn().mockResolvedValue("ok"),
+      on: jest.fn(() => realtimeChannel),
+      subscribe: jest.fn((callback) => {
+        updateStatus = callback;
+        return realtimeChannel;
+      }),
+    };
+    supabase.channel.mockReturnValue(realtimeChannel);
+    dmMessageService.conversationChannels.clear();
+    dmMessageService.channelReady.clear();
+    dmMessageService.conversationCallbacks.clear();
+
+    const unsubscribe = dmMessageService.subscribeToConversation(conversationId);
+    expect(dmMessageService.channelReady.get(realtimeChannel.topic)).toBeUndefined();
+    dmMessageService._sendBroadcast(realtimeChannel, "typing", {
+      conversation_id: conversationId,
+      userId: senderId,
+      isTyping: true,
+    });
+
+    expect(realtimeChannel.send).not.toHaveBeenCalled();
+    updateStatus("SUBSCRIBED");
+    expect(realtimeChannel.send).toHaveBeenCalledWith({
+      type: "broadcast",
+      event: "typing",
+      payload: expect.objectContaining({ isTyping: true }),
+    });
+    unsubscribe();
+  });
+
+  it("keeps a realtime message received during loading when the older fetch completes", () => {
+    const realtimeMessage = {
+      id: "message-arrived-during-load",
+      conversation_id: conversationId,
+      sender_id: recipientId,
+      content: "Arrived while loading",
+      created_at: new Date().toISOString(),
+      _realtime: true,
+    };
+    conversationState.addMessage(conversationId, realtimeMessage);
+
+    conversationState.initMessages(conversationId, []);
+
+    expect(conversationState.getMessages(conversationId)).toEqual([realtimeMessage]);
   });
 });

@@ -12,6 +12,7 @@ import React, { useState, useEffect, useRef, useCallback, memo } from "react";
 import { ChevronDown } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
 import dmMessageService from "../../services/messages/dmMessageService";
+import messageNotificationService from "../../services/messages/MessageNotificationService";
 import onlineStatusService from "../../services/messages/onlineStatusService";
 import conversationState from "../../services/messages/ConversationStateManager";
 import backgroundService from "../../services/messages/BackgroundService";
@@ -521,7 +522,14 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
     patchStatus(ids,"read");
   },[currentUser.id,patchStatus]);
 
-  useEffect(()=>{conversationState.setActive(convId);return()=>conversationState.clearActive();},[convId]);
+  useEffect(()=>{
+    conversationState.setActive(convId);
+    messageNotificationService.setActiveConversation(convId);
+    return()=>{
+      conversationState.clearActive();
+      messageNotificationService.clearActiveConversation();
+    };
+  },[convId]);
   const loadConversationMessages=useCallback(async()=>{
     const requestId = ++messagesRequestRef.current;
     const cached=conversationState.getMessages?.(convId)||[];
