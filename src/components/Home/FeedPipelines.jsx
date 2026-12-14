@@ -1,56 +1,37 @@
-// src/components/Home/FeedPipelines.jsx — v8 PERFECT
+// src/components/Home/FeedPipelines.jsx — feed suggestion pipelines
 //
 // ═══════════════════════════════════════════════════════════════════════════
-// WHAT IS FIXED vs v6:
+// Marketplace suggestions replace the feed's former Discovery strip. The
+// standalone media-discovery feature remains separate and unchanged.
 //
-// [FIX-1] NEVER-BLACK CARDS — removed background:#0a0a0a from .fp-dc-wrap
-//         and .fp-rt-wrap. Every card now has a per-category/per-reel
-//         cinematic gradient as the base layer. Thumbnails fade in OVER it.
-//         Even if the network fails, the card is always visually filled.
-//
-// [FIX-2] AVATAR FALLBACK — FollowCard tries getImageUrl first (which
-//         exists on all mediaUrlService builds), falls back to initials
-//         rendered over a deterministic gradient. Never a black square.
-//
-// [FIX-3] REEL THUMBNAIL FALLBACK — ReelThumb now has a gradient base
-//         that is always visible. Category label shows on gradient when
-//         no image loads. Image fades in over it.
-//
-// [FIX-4] NAVIGATION — handlePipelineNavigate in PostTab was dropping
-//         entityId. Fixed here: onNavigate("reels", reel.id) flows
-//         correctly. Discovery cards navigate to "discovery" which
-//         HomeView now maps to the DiscoveryTab if it exists.
-//
-// [FIX-5] CATEGORY_GRADIENTS defined locally — no external import needed.
-//         Each Discovery card background is a rich cinematic gradient
-//         derived from its category. No dependency on discoveryService.
-//
-// INJECTION LAYOUT (unchanged, correct):
-//   Discovery → 2–5 | Follows → 10–15 | Reels → 20–28 | News → 30–43
-//   Discovery re-appears every 4th slot (~50 posts). Cycles 10–20 apart.
+// INJECTION LAYOUT:
+//   Marketplace → 2–5 | Follows → 10–15 | Reels → 20–28 | News → 30–43
+//   Communities appear about once per two follow-pipeline cycles.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import React, {
   useState, useEffect, useRef, useCallback, useMemo,
 } from "react";
 import {
-  Users, Film, Newspaper, Compass, UserPlus, Check, Play,
+  Users, Film, Newspaper, Store, UserPlus, Check, Play,
   ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { supabase }      from "../../services/config/supabase";
 import mediaUrlService   from "../../services/shared/mediaUrlService";
 import reelService       from "../../services/home/reelService";
 import followService     from "../../services/social/followService";
+import communityService  from "../../services/community/communityService";
+import marketplaceService from "../../services/marketplace/marketplaceService";
+import { rankItems } from "../../services/discovery/discoveryPersonalizationModel";
 import UserProfileModal  from "../Modals/UserProfileModal";
-import { getDiscoveryFeed } from "../../services/discovery/discoveryService";
-import { rankItems, getTopCategories } from "../../services/discovery/discoveryPersonalizationModel";
 
 // ─── Pipeline type constants ──────────────────────────────────────────────────
 export const PIPELINE = {
   FOLLOWS:   "follows",
   REELS:     "reels",
   NEWS:      "news",
-  DISCOVERY: "discovery",
+  MARKETPLACE: "marketplace",
+  COMMUNITIES: "communities",
 };
 
 // ─── Module-level cache (5 min TTL) ──────────────────────────────────────────
@@ -111,28 +92,6 @@ const _ect = _conn?.effectiveType || "4g";
 const _save = _conn?.saveData || false;
 const THUMB_QUALITY = "auto:good";
 const TOP_THUMB_QUALITY = "auto:good";
-
-// ─── [FIX-5] Per-category cinematic gradients (self-contained) ───────────────
-const CATEGORY_GRADIENTS = {
-  "Ocean":            "linear-gradient(160deg,#0c2a4a 0%,#0a4a6e 40%,#0e7490 100%)",
-  "Jungle":           "linear-gradient(160deg,#052e16 0%,#14532d 50%,#166534 100%)",
-  "Predator":         "linear-gradient(160deg,#1c0a00 0%,#431407 50%,#7c2d12 100%)",
-  "Birds":            "linear-gradient(160deg,#0c1445 0%,#1e3a8a 50%,#1d4ed8 100%)",
-  "Space & Earth":    "linear-gradient(160deg,#020617 0%,#0f172a 40%,#1e1b4b 100%)",
-  "Snow":             "linear-gradient(160deg,#0c1a2e 0%,#1e3a5f 50%,#e2e8f0 100%)",
-  "Rain":             "linear-gradient(160deg,#0a0f1e 0%,#1e293b 50%,#334155 100%)",
-  "Waterfalls":       "linear-gradient(160deg,#042f2e 0%,#134e4a 50%,#0d9488 100%)",
-  "Macro Wildlife":   "linear-gradient(160deg,#1a2e05 0%,#365314 50%,#4d7c0f 100%)",
-  "Mountains":        "linear-gradient(160deg,#1c1917 0%,#292524 50%,#78716c 100%)",
-  "Desert":           "linear-gradient(160deg,#1c1400 0%,#451a03 50%,#92400e 100%)",
-  "Night Nature":     "linear-gradient(160deg,#020617 0%,#1e1b4b 50%,#312e81 100%)",
-  "Storms":           "linear-gradient(160deg,#09090b 0%,#18181b 50%,#3f3f46 100%)",
-  "Aerial Earth":     "linear-gradient(160deg,#0c1445 0%,#1e3a8a 40%,#0e7490 100%)",
-  "Relaxation":       "linear-gradient(160deg,#042f2e 0%,#0f4c5c 50%,#0ea5e9 100%)",
-  "Survival":         "linear-gradient(160deg,#1c0a00 0%,#292524 50%,#57534e 100%)",
-  "Extreme Nature":   "linear-gradient(160deg,#1c0000 0%,#450a0a 50%,#b91c1c 100%)",
-};
-const DEFAULT_CATEGORY_GRAD = "linear-gradient(160deg,#0a0a14,#1a1a2e)";
 
 // ─── Pipeline reel thumbnail preloader ──────────────────────────────────────
 const _pipelineReelThumbsPreloaded = new Set();
@@ -202,13 +161,15 @@ function safeAvatarUrl(avatarId) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// useFeedInjections — PRECISION LAYOUT
-// Discovery 2-5 | Follows 10-15 | Reels 20-28 | News 30-43 | cycle 10-20
+// useFeedInjections — seeded feed placements
+// Marketplace 2-5 | Follows 10-15 | Reels 20-28 | News 30-43
+// Community rows are placed about once per two follow-pipeline cycles.
 // ═══════════════════════════════════════════════════════════════════════════════
 export function useFeedInjections(postCount) {
   const mapRef     = useRef(new Map());
   const cursorRef  = useRef(0);
   const typeIdxRef = useRef(0);
+  const communityCursorRef = useRef(0);
 
   const sessionOrder = useMemo(() => {
     const rng  = makeLCG(_SESSION_SEED);
@@ -217,18 +178,18 @@ export function useFeedInjections(postCount) {
       const j = Math.floor(rng() * (i + 1));
       [rest[i], rest[j]] = [rest[j], rest[i]];
     }
-    return [PIPELINE.DISCOVERY, PIPELINE.FOLLOWS, ...rest];
+    return [PIPELINE.MARKETPLACE, PIPELINE.FOLLOWS, ...rest];
   }, []);
 
   useMemo(() => {
     if (postCount < 2) return;
     const rng = makeLCG(_SESSION_SEED ^ postCount);
 
-    // SLOT 0: Discovery at 2-5
+    // The marketplace replaces only the feed's former Discovery card strip.
     if (cursorRef.current === 0 && postCount >= 6) {
       const firstPos = 2 + Math.floor(makeLCG(_SESSION_SEED)() * 4);
       if (!mapRef.current.has(firstPos)) {
-        mapRef.current.set(firstPos, PIPELINE.DISCOVERY);
+        mapRef.current.set(firstPos, PIPELINE.MARKETPLACE);
         cursorRef.current  = firstPos;
         typeIdxRef.current = 1;
       }
@@ -237,7 +198,7 @@ export function useFeedInjections(postCount) {
     while (cursorRef.current < postCount) {
       const ti = typeIdxRef.current;
       let gap;
-      if      (ti % 4 === 0) gap = 45 + Math.floor(rng() * 11); // re-Discovery ~50
+      if      (ti % 4 === 0) gap = 45 + Math.floor(rng() * 11); // Re-marketplace ~50
       else if (ti === 1)      gap =  5 + Math.floor(rng() *  6); // Follows 10-15
       else if (ti === 2)      gap = 10 + Math.floor(rng() *  4); // Reels 20-28
       else if (ti === 3)      gap = 10 + Math.floor(rng() *  6); // News 30-43
@@ -258,6 +219,29 @@ export function useFeedInjections(postCount) {
       } else {
         cursorRef.current += 1;
       }
+    }
+
+    const communityRng = makeLCG(Math.abs(_SESSION_SEED ^ 0x5f3759df));
+    if (communityCursorRef.current === 0) {
+      const firstCommunityPosition = 140 + Math.floor(communityRng() * 41);
+      if (firstCommunityPosition < postCount) {
+        let position = firstCommunityPosition;
+        while ([...mapRef.current.keys()].some((key) => Math.abs(key - position) < 3)) position++;
+        if (position < postCount) {
+          mapRef.current.set(position, PIPELINE.COMMUNITIES);
+          communityCursorRef.current = position;
+        }
+      }
+    }
+
+    while (communityCursorRef.current > 0) {
+      const nextPosition = communityCursorRef.current + 140 + Math.floor(communityRng() * 41);
+      if (nextPosition >= postCount) break;
+      let position = nextPosition;
+      while ([...mapRef.current.keys()].some((key) => Math.abs(key - position) < 3)) position++;
+      if (position >= postCount) break;
+      mapRef.current.set(position, PIPELINE.COMMUNITIES);
+      communityCursorRef.current = position;
     }
   }, [postCount, sessionOrder]);
 
@@ -399,16 +383,20 @@ export const FollowsPipeline = ({ currentUser }) => {
   const [loading, setLoading] = useState(true);
   const stripRef   = useRef(null);
   const fetchedRef = useRef(false);
+  const fetchedUserRef = useRef(null);
+  const cacheKey = `${PIPELINE.FOLLOWS}:${currentUser?.id || "anonymous"}`;
 
   useEffect(() => {
     if (!currentUser?.id) {
+      fetchedRef.current = false;
+      fetchedUserRef.current = null;
       setLoading(false);
       return undefined;
     }
-    if (fetchedRef.current) return undefined;
+    if (fetchedRef.current && fetchedUserRef.current === currentUser.id) return undefined;
     fetchedRef.current = true;
+    fetchedUserRef.current = currentUser.id;
     let cancelled = false;
-    const cacheKey = `${PIPELINE.FOLLOWS}:${currentUser.id}`;
     const cached = getCached(cacheKey);
     if (cached) { setUsers(cached); setLoading(false); return; }
 
@@ -466,7 +454,7 @@ export const FollowsPipeline = ({ currentUser }) => {
       }
     });
     return () => { cancelled = true; };
-  }, [currentUser?.id]);
+  }, [cacheKey, currentUser?.id]);
 
   const isEmpty = useDeferredEmpty(loading, users.length);
   if (isEmpty) return null;
@@ -562,7 +550,7 @@ export const ReelsPipeline = ({ onNavigate }) => {
         const data   = await reelService.getReels({ limit: 24 });
         if (cancelled) return;
         const items  = Array.isArray(data) ? data : [];
-        const result = rankItems(items.sort((a,b) => (b.views||0)-(a.views||0))).slice(0, 16);
+        const result = rankItems(items.sort((a,b) => (b.views||0)-(a.views||0)), "reels").slice(0, 16);
         setCached(PIPELINE.REELS, result);
         setReels(result);
         // Preload reel thumbnails ahead of user click
@@ -625,179 +613,219 @@ export const NewsPipeline = () => (
 );
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// [PIPELINE-DISCOVERY] — [FIX-1][FIX-5] gradient base, shimmer, title on card
+// Marketplace and community suggestions
 // ═══════════════════════════════════════════════════════════════════════════════
-const MOOD_GRAD = {
-  calm:         "linear-gradient(90deg,#0ea5e9,#06b6d4)",
-  intense:      "linear-gradient(90deg,#ef4444,#f97316)",
-  motivational: "linear-gradient(90deg,#f59e0b,#eab308)",
-  cinematic:    "linear-gradient(90deg,#e879f9,#a78bfa)",
-  curious:      "linear-gradient(90deg,#10b981,#84cc16)",
-  night:        "linear-gradient(90deg,#6366f1,#8b5cf6)",
-};
-const DEFAULT_MOOD_GRAD = "linear-gradient(90deg,#84cc16,#22d3ee)";
+const formatNaira = (minor) => `₦${(Number(minor || 0) / 100).toLocaleString("en-NG", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})}`;
 
-const DiscoveryThumb = React.memo(({ clip, index = 0, onNavigate }) => {
-  const [thumbLoaded, setThumbLoaded] = useState(false);
-  const [thumbErr,    setThumbErr]    = useState(false);
-  const [isHovered,   setIsHovered]   = useState(false);
-  const isHighPriority = index <= 3;
-  const videoRef   = useRef(null);
-  const hoverTimer = useRef(null);
-
-  const moodGrad = MOOD_GRAD[clip.mood] || DEFAULT_MOOD_GRAD;
-  const bgGrad   = CATEGORY_GRADIENTS[clip.category] || DEFAULT_CATEGORY_GRAD;
-  const hasThumb = !!(clip.thumbnailUrl && !thumbErr);
-
-  const handleMouseEnter = useCallback(() => {
-    setIsHovered(true);
-    const el = videoRef.current;
-    if (el && clip.videoUrl) {
-      const assign = () => {
-        if (!el.src) el.src = clip.videoUrl;
-        hoverTimer.current = setTimeout(() => { el.play().catch(() => {}); }, 120);
-      };
-      typeof requestIdleCallback !== "undefined"
-        ? requestIdleCallback(assign, { timeout: 300 }) : assign();
-    }
-  }, [clip.videoUrl]);
-
-  const handleMouseLeave = useCallback(() => {
-    setIsHovered(false);
-    clearTimeout(hoverTimer.current);
-    const el = videoRef.current;
-    if (el) { el.pause(); el.currentTime = 0; }
-  }, []);
-
-  useEffect(() => () => clearTimeout(hoverTimer.current), []);
-
+const MarketplaceStoreCard = ({ store, onNavigate }) => {
+  const product = store.products?.[0];
+  const image = product?.image_urls?.[0] || store.banner_url;
+  const [imageFailed, setImageFailed] = useState(false);
   return (
-    <button
-      className="fp-dc"
-      onClick={() => onNavigate?.("discovery", clip.category)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onFocus={handleMouseEnter}
-      onBlur={handleMouseLeave}
-      aria-label={clip.title}
-    >
-      {/* Mood accent bar at top */}
-      <div className="fp-dc-mood-bar" style={{ background: moodGrad }} />
-
-      <div className="fp-dc-wrap">
-        {/* [FIX-1] GRADIENT BASE — always rendered, no z-index fighting */}
-        <div className="fp-dc-bg" style={{ background: bgGrad }} />
-
-        {/* Shimmer while no thumb loaded */}
-        {!hasThumb && <div className="fp-dc-shimmer" />}
-
-        {/* Video on hover */}
-        {clip.videoUrl && (
-          <video
-            ref={videoRef} muted playsInline loop preload="none"
-            className={`fp-dc-video${isHovered ? " fp-dc-video--on" : ""}`}
-          />
-        )}
-
-        {/* Thumbnail fades in over gradient */}
-        {clip.thumbnailUrl && (
-          <img
-            src={clip.thumbnailUrl} alt={clip.title}
-            className="fp-dc-img"
-            loading={isHighPriority ? "eager" : "lazy"}
-            fetchPriority={isHighPriority ? "high" : "auto"}
-            decoding="async"
-            style={{ opacity: (thumbLoaded && !thumbErr) ? 1 : 0, transition: "opacity 0.25s" }}
-            onLoad={() => setThumbLoaded(true)}
-            onError={() => setThumbErr(true)}
-          />
-        )}
-
-        {/* Cinematic bottom gradient */}
-        <div className="fp-dc-overlay" />
-
-        {/* Play ring on hover */}
-        <div className={`fp-dc-play-ring${isHovered ? " fp-dc-play-ring--on" : ""}`}>
-          <Play size={16} fill="#fff" color="#fff" />
+    <article className="fp-market-card">
+      <button
+        type="button"
+        className="fp-market-image"
+        onClick={() => onNavigate?.("marketplace", store.id)}
+        aria-label={`Visit ${store.name}`}
+      >
+        {image && !imageFailed
+          ? <img src={image} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} />
+          : <div className="fp-market-placeholder">{store.name?.slice(0, 1)?.toUpperCase() || "X"}</div>}
+        <span className="fp-market-category">{store.category || "Shop"}</span>
+      </button>
+      <div className="fp-market-body">
+        <strong title={store.name}>{store.name}</strong>
+        <span className="fp-market-product" title={product?.name || "Explore the shop"}>
+          {product?.name || "Explore the shop"}
+        </span>
+        <div className="fp-market-bottom">
+          <span>{product ? formatNaira(product.price_minor) : "Shop now"}</span>
+          <button type="button" onClick={() => onNavigate?.("marketplace", store.id)}>Visit</button>
         </div>
-
-        {/* Category + mood — always visible on gradient */}
-        <div className="fp-dc-cat">{clip.category}</div>
-        <div className="fp-dc-mood-chip" style={{ background: moodGrad }}>
-          {clip.mood || "cinematic"}
-        </div>
-
-        {/* Title shown on gradient when no thumbnail */}
-        {!hasThumb && (
-          <div className="fp-dc-gradient-title">{clip.title}</div>
-        )}
       </div>
-
-      <div className="fp-dc-title">{clip.title}</div>
-    </button>
+    </article>
   );
-});
-DiscoveryThumb.displayName = "DiscoveryThumb";
+};
 
-export const DiscoveryPipeline = ({ onNavigate }) => {
-  const [clips,   setClips]   = useState([]);
+export const MarketplacePipeline = ({ onNavigate }) => {
+  const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
-  const stripRef   = useRef(null);
+  const [error, setError] = useState("");
+  const stripRef = useRef(null);
   const fetchedRef = useRef(false);
 
   useEffect(() => {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
     let cancelled = false;
-    const cached = getCached(PIPELINE.DISCOVERY);
-    if (cached) { setClips(cached); setLoading(false); return; }
+    const cacheKey = PIPELINE.MARKETPLACE;
+    const cached = getCached(cacheKey);
+    if (cached) {
+      setStores(cached);
+      setLoading(false);
+      return undefined;
+    }
 
-    const load = async () => {
-      try {
-        const data    = await getDiscoveryFeed({ limit: 18 });
+    marketplaceService.getFeaturedStores()
+      .then((result) => {
         if (cancelled) return;
-        const topCats = getTopCategories(5);
-        const ranked  = Array.isArray(data) ? data : [];
-        const sorted  = [...ranked].sort((a, b) => {
-          const ai = topCats.indexOf((a.category || "").toLowerCase());
-          const bi = topCats.indexOf((b.category || "").toLowerCase());
-          const aS = ai === -1 ? 999 : ai;
-          const bS = bi === -1 ? 999 : bi;
-          if (aS !== bS) return aS - bS;
-          return (b.engagementScore||0) - (a.engagementScore||0);
-        });
-        const result = sorted.slice(0, 16);
-        setCached(PIPELINE.DISCOVERY, result);
-        if (!cancelled) setClips(result);
-      } catch {
-        if (!cancelled) { setClips([]); fetchedRef.current = false; }
-      } finally {
+        setCached(cacheKey, result);
+        setStores(result);
+      })
+      .catch((loadError) => {
+        console.error("[Marketplace] Could not load feed stores:", loadError);
+        if (!cancelled) {
+          setError("Shops are temporarily unavailable.");
+          fetchedRef.current = false;
+        }
+      })
+      .finally(() => {
         if (!cancelled) setLoading(false);
-      }
-    };
-    withTimeout(load()).then((result) => {
-      if (result?.__timedOut && !cancelled) {
-        setLoading(false);
-        fetchedRef.current = false;
-      }
-    });
+      });
     return () => { cancelled = true; };
   }, []);
 
-  const isEmpty = useDeferredEmpty(loading, clips.length);
-  if (isEmpty) return null;
+  const isEmpty = useDeferredEmpty(loading, stores.length);
+  if (isEmpty && !error) return null;
 
   return (
     <PipelineShell
-      Icon={Compass} label="Discovery Stream"
-      badge="LIVE"
-      badgeBg="linear-gradient(90deg,rgba(132,204,22,0.9),rgba(34,211,238,0.9))"
-      accentColor="linear-gradient(135deg,#84cc16,#22d3ee)"
+      Icon={Store}
+      label="Shops to explore"
+      badge="MARKET"
+      badgeBg="linear-gradient(90deg,#a3e635,#65a30d)"
+      accentColor="linear-gradient(135deg,#a3e635,#65a30d)"
       stripRef={stripRef}
     >
       {loading
-        ? [1,2,3,4,5,6].map(i => <Skel key={i} w={158} h={224} tint="rgba(132,204,22,0.06)" />)
-        : clips.map((c, i) => <DiscoveryThumb key={c.id} clip={c} index={i} onNavigate={onNavigate} />)}
+        ? [1, 2, 3, 4, 5].map((index) => <Skel key={index} w={158} h={224} tint="rgba(132,204,22,0.06)" />)
+        : error
+          ? <p className="fp-inline-error">{error}</p>
+          : stores.map((store) => <MarketplaceStoreCard key={store.id} store={store} onNavigate={onNavigate} />)}
+    </PipelineShell>
+  );
+};
+
+const CommunitySuggestionCard = ({ community, currentUserId, onJoined }) => {
+  const [joining, setJoining] = useState(false);
+  const [joined, setJoined] = useState(false);
+  const [error, setError] = useState("");
+  const icon = typeof community.icon === "string" ? community.icon : "";
+  const isImage = /^https?:\/\//i.test(icon);
+
+  const handleJoin = async () => {
+    if (!currentUserId || joining || joined) return;
+    setJoining(true);
+    setError("");
+    try {
+      await communityService.joinCommunity(community.id, currentUserId);
+      setJoined(true);
+      onJoined?.(community.id);
+    } catch (joinError) {
+      console.error("[Community] Could not join suggested community:", joinError);
+      setError(joinError.message || "Could not join. Try again.");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  return (
+    <article className="fp-community-card">
+      <div className="fp-community-avatar" style={{ background: community.banner_gradient || "linear-gradient(135deg,#365314,#166534)" }}>
+        {isImage ? <img src={icon} alt="" loading="lazy" /> : <span>{icon || community.name?.slice(0, 1) || "C"}</span>}
+      </div>
+      <div className="fp-community-body">
+        <strong title={community.name}>{community.name}</strong>
+        <span>{Number(community.member_count || 0).toLocaleString()} members</span>
+        <p>{community.description || "Meet people and join the conversation."}</p>
+        <button type="button" onClick={handleJoin} disabled={joining || joined || !currentUserId}>
+          {joining ? "Joining…" : joined ? "Joined" : "Join community"}
+        </button>
+        {error && <small role="alert">{error}</small>}
+      </div>
+    </article>
+  );
+};
+
+export const CommunitiesPipeline = ({ currentUser }) => {
+  const [communities, setCommunities] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const stripRef = useRef(null);
+  const fetchedRef = useRef(false);
+  const cacheKey = `${PIPELINE.COMMUNITIES}:${currentUser?.id}`;
+
+  const handleJoined = useCallback((communityId) => {
+    setCommunities((current) => current.filter((community) => community.id !== communityId));
+    setCached(cacheKey, (getCached(cacheKey) || []).filter((community) => community.id !== communityId));
+  }, [cacheKey]);
+
+  useEffect(() => {
+    if (!currentUser?.id || fetchedRef.current) {
+      if (!currentUser?.id) setLoading(false);
+      return undefined;
+    }
+    fetchedRef.current = true;
+    let cancelled = false;
+    const cached = getCached(cacheKey);
+    if (cached) {
+      setCommunities(cached);
+      setLoading(false);
+      return undefined;
+    }
+
+    Promise.all([
+      communityService.fetchCommunities(currentUser.id),
+      communityService.fetchUserCommunities(currentUser.id),
+    ])
+      .then(([available, memberships]) => {
+        if (cancelled) return;
+        const joinedIds = new Set((memberships || []).map((community) => String(community.id)));
+        const suggestions = (available || [])
+          .filter((community) => !community.is_private
+            && String(community.owner_id) !== String(currentUser.id)
+            && !joinedIds.has(String(community.id)))
+          .sort((a, b) => Number(b.trending_score || b.member_count || 0) - Number(a.trending_score || a.member_count || 0))
+          .slice(0, 12);
+        setCached(cacheKey, suggestions);
+        setCommunities(suggestions);
+      })
+      .catch((loadError) => {
+        console.error("[Community] Could not load join suggestions:", loadError);
+        if (!cancelled) {
+          setError("Community suggestions are temporarily unavailable.");
+          fetchedRef.current = false;
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.id]);
+
+  const isEmpty = useDeferredEmpty(loading, communities.length);
+  if (isEmpty && !error) return null;
+
+  return (
+    <PipelineShell
+      Icon={Users}
+      label="Communities to join"
+      badge="COMMUNITY"
+      badgeBg="linear-gradient(90deg,#22d3ee,#2563eb)"
+      accentColor="linear-gradient(135deg,#22d3ee,#2563eb)"
+      stripRef={stripRef}
+    >
+      {loading
+        ? [1, 2, 3, 4].map((index) => <Skel key={index} w={148} h={218} tint="rgba(34,211,238,0.06)" />)
+        : error
+          ? <p className="fp-inline-error">{error}</p>
+          : communities.map((community) => (
+            <CommunitySuggestionCard key={community.id} community={community} currentUserId={currentUser?.id} onJoined={handleJoined} />
+          ))}
     </PipelineShell>
   );
 };
@@ -810,7 +838,8 @@ export const FeedPipeline = ({ type, currentUser, onNavigate }) => {
     case PIPELINE.FOLLOWS:   return <FollowsPipeline  currentUser={currentUser} />;
     case PIPELINE.REELS:     return <ReelsPipeline    onNavigate={onNavigate} />;
     case PIPELINE.NEWS:      return <NewsPipeline />;
-    case PIPELINE.DISCOVERY: return <DiscoveryPipeline onNavigate={onNavigate} />;
+    case PIPELINE.MARKETPLACE: return <MarketplacePipeline onNavigate={onNavigate} />;
+    case PIPELINE.COMMUNITIES: return <CommunitiesPipeline currentUser={currentUser} />;
     default:                 return null;
   }
 };
@@ -868,36 +897,40 @@ const FP_CSS = `
 .fp-rt-dur{position:absolute;bottom:6px;right:7px;font-size:calc((9px) + 1px);font-weight:700;color:rgba(255,255,255,0.7);background:rgba(0,0,0,0.6);padding:1px 5px;border-radius:4px;z-index:3;}
 .fp-rt-cap{font-size:calc((11px) + 1px);font-weight:700;color:rgba(255,255,255,0.62);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0 2px;}
 
-/* Discovery cards */
-.fp-dc{width:158px;min-width:158px;display:flex;flex-direction:column;gap:0;background:transparent;border:none;padding:0;cursor:pointer;text-align:left;scroll-snap-align:start;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:transform .22s cubic-bezier(.34,1.2,.64,1);}
-.fp-dc:hover{transform:scale(1.03);}
-.fp-dc:active{transform:scale(0.97);}
-.fp-dc-mood-bar{width:100%;height:3px;border-radius:3px 3px 0 0;flex-shrink:0;}
-/* [FIX-1] no background:#0a0a0a — transparent so gradient base shows */
-.fp-dc-wrap{position:relative;width:158px;height:224px;border-radius:0 0 14px 14px;overflow:hidden;border:1px solid rgba(255,255,255,0.07);border-top:none;background:transparent;}
-.fp-dc:hover .fp-dc-wrap{border-color:rgba(132,204,22,0.22);}
-/* Gradient base — always the bottom layer */
-.fp-dc-bg{position:absolute;inset:0;}
-/* Shimmer animation while loading */
-@keyframes fpShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}
-.fp-dc-shimmer{position:absolute;inset:0;overflow:hidden;}
-.fp-dc-shimmer::after{content:"";position:absolute;top:0;left:0;width:50%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.05),transparent);animation:fpShimmer 1.8s ease-in-out infinite;}
-.fp-dc-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .3s ease;z-index:2;}
-.fp-dc-video--on{opacity:1;}
-.fp-dc-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;}
-.fp-dc-overlay{position:absolute;inset:0;z-index:3;background:linear-gradient(to bottom,rgba(0,0,0,0.1) 0%,transparent 30%,rgba(0,0,0,0.85) 100%);pointer-events:none;}
-.fp-dc-play-ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,0.55);border:1.5px solid rgba(255,255,255,0.35);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);z-index:4;opacity:0;transition:opacity .2s ease;pointer-events:none;}
-.fp-dc-play-ring--on{opacity:1;}
-.fp-dc-cat{position:absolute;bottom:28px;left:8px;z-index:4;font-size:calc((8.5px) + 1px);font-weight:800;color:rgba(255,255,255,0.65);letter-spacing:.07em;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,0.9);}
-.fp-dc-mood-chip{position:absolute;bottom:8px;right:7px;z-index:4;font-size:calc((7.5px) + 1px);font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:2px 6px;border-radius:4px;opacity:0.88;}
-.fp-dc-gradient-title{position:absolute;bottom:46px;left:8px;right:8px;z-index:4;font-size:calc((12px) + 1px);font-weight:700;color:rgba(255,255,255,0.88);line-height:1.3;text-shadow:0 2px 8px rgba(0,0,0,0.95);}
-.fp-dc-title{font-size:calc((11px) + 1px);font-weight:700;color:rgba(255,255,255,0.65);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:6px 2px 0;}
+/* Marketplace store cards */
+.fp-market-card{width:158px;min-width:158px;height:224px;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:#10140f;scroll-snap-align:start;flex-shrink:0;transition:transform .18s,border-color .18s;}
+.fp-market-card:hover{transform:translateY(-2px);border-color:rgba(163,230,53,.38);}
+.fp-market-image{position:relative;width:100%;height:112px;flex-shrink:0;padding:0;overflow:hidden;border:0;background:linear-gradient(135deg,#182716,#10150f);cursor:pointer;}
+.fp-market-image img{width:100%;height:100%;object-fit:cover;display:block;}
+.fp-market-placeholder{width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(circle at 30% 20%,rgba(163,230,53,.18),transparent 50%),linear-gradient(135deg,#172315,#10150f);color:#c4f28e;font-size:34px;font-weight:900;}
+.fp-market-category{position:absolute;left:7px;bottom:7px;max-width:calc(100% - 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 7px;border-radius:12px;background:rgba(0,0,0,.62);color:#e5f7d1;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;}
+.fp-market-body{display:flex;flex:1;min-height:0;flex-direction:column;padding:8px 9px;}
+.fp-market-body>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1f5ed;font-size:11px;}
+.fp-market-product{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px;color:#899382;font-size:9px;}
+.fp-market-bottom{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto;padding-top:7px;}
+.fp-market-bottom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d4f4aa;font-size:10px;font-weight:800;}
+.fp-market-bottom button{padding:5px 8px;border:1px solid rgba(163,230,53,.3);border-radius:7px;background:rgba(163,230,53,.1);color:#c8f89b;font:800 9px inherit;cursor:pointer;}
+.fp-market-bottom button{font-family:inherit;font-size:9px;font-weight:800;}
+
+/* Community suggestions */
+.fp-community-card{width:148px;min-width:148px;height:218px;display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:rgba(255,255,255,.03);scroll-snap-align:start;flex-shrink:0;}
+.fp-community-avatar{height:66px;flex-shrink:0;display:grid;place-items:center;overflow:hidden;color:#e3f7cf;font-size:25px;font-weight:900;}
+.fp-community-avatar img{width:100%;height:100%;object-fit:cover;}
+.fp-community-body{display:flex;flex:1;flex-direction:column;padding:9px;}
+.fp-community-body>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1f5ed;font-size:11px;}
+.fp-community-body>span{margin-top:3px;color:#79dcd7;font-size:9px;}
+.fp-community-body>p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0;color:#8d9788;font-size:9px;line-height:1.4;}
+.fp-community-body>button{margin-top:auto;padding:6px 4px;border:1px solid rgba(34,211,238,.25);border-radius:7px;background:rgba(34,211,238,.08);color:#8de8eb;font:800 9px inherit;cursor:pointer;}
+.fp-community-body>button{font-family:inherit;font-size:9px;font-weight:800;}
+.fp-community-body>button:disabled{opacity:.55;cursor:default;}
+.fp-community-body>small{margin-top:4px;color:#fca5a5;font-size:8px;}
+.fp-inline-error{align-self:center;margin:auto;padding:12px;color:#fca5a5;font-size:12px;}
 
 @media(max-width:768px){
   .fp-strip{padding:4px 12px 12px;gap:9px;}
   .fp-hdr{padding:8px 12px 5px;}
   .fp-arr{display:none;}
-  .fp-dc{width:148px;min-width:148px;}
-  .fp-dc-wrap{width:148px;height:210px;}
+  .fp-market-card{width:148px;min-width:148px;height:210px;}
+  .fp-market-image{height:104px;}
 }
 `;

@@ -301,6 +301,47 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return new Response("ok", { status: 200 });
   }
 
+  const marketplaceOrderId = String(metadata.marketplace_order_id ?? "");
+  if (purchaseKind === "marketplace" || marketplaceOrderId) {
+    if (purchaseKind !== "marketplace" || !marketplaceOrderId) {
+      console.error(`[paystack-webhook] Incomplete marketplace metadata ref=${reference}`);
+      await logWebhookEvent(db, eventType, reference, eventData, false, null, resolvedUserId);
+      return new Response("ok", { status: 200 });
+    }
+
+    const { data: order, error: orderError } = await db
+      .from("marketplace_orders")
+      .select("id,buyer_id,provider_reference")
+      .eq("id", marketplaceOrderId)
+      .maybeSingle();
+    if (orderError || !order || order.buyer_id !== resolvedUserId || order.provider_reference !== reference) {
+      console.error(`[paystack-webhook] Marketplace order mismatch ref=${reference}`, orderError?.message);
+      await logWebhookEvent(db, eventType, reference, eventData, false, null, resolvedUserId);
+      return new Response("ok", { status: 200 });
+    }
+
+    const { data: settlement, error: settlementError } = await db.rpc("settle_marketplace_order", {
+      p_order_id: order.id,
+      p_buyer_id: resolvedUserId,
+      p_reference: reference,
+      p_amount_minor: amountCents,
+      p_currency: currency,
+    });
+    if (settlementError) {
+      console.error(`[paystack-webhook] Marketplace settlement failed ref=${reference}:`, settlementError.message);
+      await logWebhookEvent(db, eventType, reference, eventData, false, null, resolvedUserId);
+      return new Response("ok", { status: 200 });
+    }
+
+    if (settlement === "payment_review") {
+      console.error(`[paystack-webhook] Late marketplace payment requires support review order=${order.id}`);
+    } else {
+      console.log(`[paystack-webhook] Marketplace order=${order.id} settled ref=${reference}`);
+    }
+    await logWebhookEvent(db, eventType, reference, eventData, true, null, resolvedUserId);
+    return new Response("ok", { status: 200 });
+  }
+
   const { data: paymentIntent, error: paymentIntentError } = await db
     .from("payment_intents")
     .select("user_id,product_id,provider,provider_session,amount_cents,currency,status,metadata")

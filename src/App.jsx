@@ -90,6 +90,7 @@ const PushPermissionNudge = lazy(() => import("./components/Shared/PushPermissio
 const AccountSwitchPrompt = lazy(() => import("./components/Shared/AccountSwitchPrompt"));
 const NetworkError = lazy(() => import("./components/Shared/NetworkError"));
 const IncomingCallToast = lazy(() => import("./components/Messages/IncomingCallToast"));
+const MarketplaceView = lazy(() => import("./components/Marketplace/MarketplaceView"));
 // DEV REMINDER: Keep account/security/profile writes inside XRC-aware services.
 // Never bypass `xrcService.writeRecord` or direct profile updates for verified user writes.
 // This ensures audit trails can trace posts, wallet transfers, profile changes, and security updates.
@@ -334,10 +335,13 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [userBalance,        setUserBalance]        = useState({ tokens: 0, points: 0 });
   const [profileData,        setProfileData]        = useState(null);
   const [activeTab,          setActiveTab]          = useState(() => (
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("share_target")
-      ? "create"
-      : "home"
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("marketplace_order")
+      ? "marketplace"
+      : typeof window !== "undefined" && new URLSearchParams(window.location.search).has("share_target")
+        ? "create"
+        : "home"
   ));
+  const [marketplaceStoreId, setMarketplaceStoreId] = useState(null);
   const [walletDestination,  setWalletDestination]  = useState(null);
   const [exploreSearchRequest, setExploreSearchRequest] = useState(null);
   const [hasRoomForTrending, setHasRoomForTrending] = useState(true);
@@ -358,9 +362,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [isOnline,           setIsOnline]           = useState(navigator.onLine);
   const [showOfflineBanner,  setShowOfflineBanner]  = useState(false);
   const [mountedTabs,        setMountedTabs]        = useState(() => new Set(
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("share_target")
-      ? ["home", "create"]
-      : ["home"],
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("marketplace_order")
+      ? ["home", "marketplace"]
+      : typeof window !== "undefined" && new URLSearchParams(window.location.search).has("share_target")
+        ? ["home", "create"]
+        : ["home"],
   ));
   const [deepLinkTarget,     setDeepLinkTarget]     = useState(null);
   const [themeMode, setThemeMode] = useState("dark");
@@ -1000,7 +1006,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   }, []);
 
   // ── MASTER NAVIGATION HANDLER ────────────────────────────────────────────
-  const handleTabChange = useCallback((newTab) => {
+  const handleTabChange = useCallback((newTab, targetId) => {
     if (newTab === "support")       { setShowSupport(true);       return; }
     if (newTab === "notifications") { setShowNotifications(true); return; }
     if (newTab === "messages")      {
@@ -1020,6 +1026,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     if (newTab === "admin") {
       if (isAdmin) setShowAdminDashboard(true);
       return;
+    }
+    if (newTab === "marketplace") {
+      setMarketplaceStoreId(targetId || null);
     }
     if (OVERLAY_TABS.has(newTab)) {
       if (newTab !== "stream") setStreamSession(null);
@@ -1237,6 +1246,18 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         el: (
           <Suspense fallback={<TabSkeleton />}>
             <CommunityView {...viewProps} activeTab={activeTab} />
+          </Suspense>
+        ),
+      },
+      {
+        id: "marketplace",
+        el: (
+          <Suspense fallback={<TabSkeleton />}>
+            <MarketplaceView
+              currentUser={currentUser}
+              initialStoreId={marketplaceStoreId}
+              onClose={() => handleTabChange("home")}
+            />
           </Suspense>
         ),
       },

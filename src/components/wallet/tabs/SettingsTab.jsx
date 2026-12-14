@@ -1,7 +1,7 @@
 // src/components/wallet/tabs/SettingsTab.jsx
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  Lock, Shield, Bell, Key, ChevronRight,
+  Lock, Shield, Bell, Key, ChevronRight, ArrowLeft,
 } from "lucide-react";
 import { useCurrency } from "../../../contexts/CurrencyContext";
 import { supabase } from "../../../services/config/supabase";

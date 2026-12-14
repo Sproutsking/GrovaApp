@@ -4,7 +4,7 @@
 // WORLD-CLASS UNIFIED FEEDS ARCHITECTURE:
 //
 // [ARCH-1]  Posts + Reels merged by ranking (engagement × recency) in one feed.
-//           Every pipeline injection (Discovery, Follows, Reels, News)
+//           Every pipeline injection (Marketplace, Follows, Reels, News, Communities)
 //           seamlessly mixed into the unified stream.
 //
 // [ARCH-2]  Three-tier preload engine: CRITICAL (12 slots), URGENT (8),
@@ -14,8 +14,8 @@
 // [ARCH-3]  Smart height estimation per item type. ResizeObserver tracks
 //           actual heights. Scroll-back never collapses placeholders.
 //
-// [ARCH-4]  Pipeline injection (Discovery 2-5, Follows 10-15, Reels 20-28,
-//           News 30-43) via useFeedInjections. Discovery recycles ~every 50.
+// [ARCH-4]  Pipeline injection (Marketplace 2-5, Follows 10-15, Reels 20-28,
+//           News 30-43, Communities about once per two follow cycles).
 //
 // [ARCH-5]  Video deep linking: clicking any video from any pipeline
 //           navigates to source tab + scrolls to exact position + plays.

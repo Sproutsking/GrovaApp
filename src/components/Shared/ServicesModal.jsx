@@ -30,6 +30,7 @@ const ALL_SERVICES = [
   { id:"community", Icon:Users,      label:"Community",  color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Your communities"  },
   { id:"wallet",    Icon:Wallet,     label:"Wallet",     color:"#fbbf24", bg:"rgba(251,191,36,0.12)",  section:"Navigate", desc:"GT & EP balance"   },
   { id:"collections", Icon:WalletCards, label:"Collections", color:"#d5ff60", bg:"rgba(213,255,96,0.12)", section:"Discover", desc:"Digital collectibles" },
+  { id:"marketplace", Icon:ShoppingBag, label:"Market", color:"#a3e635", bg:"rgba(163,230,53,0.12)", section:"Discover", desc:"Shop independent Xeevia sellers" },
   { id:"merchandise", Icon:ShoppingBag, label:"Merchandise", color:"#e9b97a", bg:"rgba(233,185,122,0.13)", section:"Discover", desc:"Xeevia goods, made for what’s next" },
   { id:"news",      Icon:Newspaper,  label:"News",       color:"#60a5fa", bg:"rgba(96,165,250,0.12)",  section:"Discover", desc:"Headlines & updates" },
   { id:"sports",    Icon:Trophy,     label:"Sports",     color:"#fb7185", bg:"rgba(251,113,133,0.12)", section:"Discover", desc:"Live moments & scores" },
@@ -54,6 +55,7 @@ const LENS_SERVICES = {
   gaming: [
     ["wallet", "Item Markets", "Trade game assets with escrow"],
     ["collections", "Collections", "Browse digital collectibles"],
+    ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
     ["community", "Matchmaking Hubs", "Find players, teams and clans"],
     ["community", "Clan Tools", "Build and manage your clan"],
@@ -62,6 +64,7 @@ const LENS_SERVICES = {
   ],
   web3: [
     ["collections", "Collections", "Browse digital collectibles"],
+    ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
     ["analytics", "Block Analytics", "Track wallet and network activity"],
     ["trending", "Market Watch", "Monitor token and protocol activity"],
@@ -71,6 +74,7 @@ const LENS_SERVICES = {
   ],
   streaming: [
     ["collections", "Collections", "Browse digital collectibles"],
+    ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
     ["stream", "Live Sessions", "Find broadcasts and join the event around them"],
     ["community", "Creator Communities", "Find the communities where creators gather"],
@@ -82,7 +86,7 @@ const LENS_SERVICES = {
 
 function resolveTab(id) {
   const map = {
-    home:"home", search:"search", community:"community", wallet:"wallet",
+    home:"home", search:"search", community:"community", wallet:"wallet", marketplace:"marketplace",
     news:"home", sports:"sports", trending:"trending", tags:"search",
     stream:"stream", analytics:"analytics", profile:"account",
     rewards:"rewards", upgrade:"upgrade", giftcards:"giftcards",

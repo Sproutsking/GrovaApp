@@ -1063,6 +1063,10 @@ const HomeView = ({
 
   // [ULTRA-3] Pipeline navigation — intercepts "reels" + reelId
   const handlePipelineNavigate = useCallback((dest, entityId) => {
+    if (dest === "marketplace") {
+      onNavigate?.("marketplace", entityId);
+      return;
+    }
     if (dest === "reels" && entityId) {
       setActiveHomeTab?.("reels");
       // After tab switch, scroll to the specific reel
