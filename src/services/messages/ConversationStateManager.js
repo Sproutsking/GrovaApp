@@ -58,13 +58,15 @@ class ConversationStateManager {
 
   // ── MESSAGES ───────────────────────────────────────────────────────────────
 
-  initMessages(conversationId, messages) {
+  initMessages(conversationId, messages, { preserveRealtimeIds = [] } = {}) {
     const current = this.state.messagesByConversation.get(conversationId) || [];
+    const realtimeIdsToPreserve = new Set(preserveRealtimeIds.map(String));
     const loadedIds = new Set(messages.map((message) => message.id));
     const merged = new Map(messages.map((message) => [message.id, message]));
     current.forEach((message) => {
       if (
-        (message._optimistic || message._realtime) &&
+        (message._optimistic
+          || (message._realtime && realtimeIdsToPreserve.has(String(message.id)))) &&
         !loadedIds.has(message.id)
       ) {
         merged.set(message.id, message);
@@ -187,11 +189,21 @@ class ConversationStateManager {
   }
 
   deleteMessage(messageId) {
+    const messageIdKey = String(messageId);
     for (const [convId, messages] of this.state.messagesByConversation) {
-      const filtered = messages.filter((m) => m.id !== messageId);
+      const filtered = messages.filter((message) => String(message.id) !== messageIdKey);
       if (filtered.length !== messages.length) {
         this.state.messagesByConversation.set(convId, filtered);
         this.state.messageStatusById.delete(messageId);
+        const conversation = this.state.conversations.get(convId);
+        if (String(conversation?.lastMessage?.id) === messageIdKey) {
+          const lastMessage = filtered[filtered.length - 1] || null;
+          this.state.conversations.set(convId, {
+            ...conversation,
+            lastMessage,
+            last_message_at: lastMessage?.created_at || conversation.created_at || null,
+          });
+        }
         this.emit();
         return;
       }

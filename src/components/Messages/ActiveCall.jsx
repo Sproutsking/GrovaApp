@@ -28,6 +28,7 @@ import mediaUrlService from "../../services/shared/mediaUrlService";
 import callService from "../../services/messages/callService";
 import { DEFAULT_ICE_SERVERS, getCallIceServers } from "../../services/messages/callIceConfig";
 import { getCallQualityLevel } from "../../services/messages/callQuality";
+import { createCallRetry } from "./callRetry";
 
 /* ─── helpers ─── */
 const fmt  = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -275,7 +276,7 @@ const Btn = ({ onClick, label, children, tog, red, green, lg }) => (
 /* ══════════════════════════════════════════════════════
    MAIN ACTIVE CALL
 ══════════════════════════════════════════════════════ */
-const ActiveCall = ({ call, onEnd, currentUser }) => {
+const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
   const isVid   = call.type === "video"  || call.type === "group-video";
   const isGroup = call.type === "group"  || call.type === "group-video";
 
@@ -319,6 +320,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
   const asR   = useRef(null); const vsR   = useRef(null);
   const tiR   = useRef(null); const nqR   = useRef(null); const mR    = useRef(true);
   const connectionTimeoutRef = useRef(null);
+  const relayUnavailable = useRef(false);
   const qualityCountersRef = useRef(null);
   const pIce  = useRef([]);   const secsR = useRef(0);
   const callIdRef = useRef(call.callId || call.id || `call_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
@@ -351,11 +353,14 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     const recipientIds = isGroup && Array.isArray(call.participants)
       ? call.participants.map((participant) => participant?.id)
       : [call.user?.id];
-    callService.finishCallInvitation({
+    return callService.finishCallInvitation({
       callId: callIdRef.current,
       recipientIds: recipientIds.filter(Boolean),
       status,
-    }).catch((error) => console.error("[Call] Could not finish call invitation:", error));
+    }).then(() => true).catch((error) => {
+      console.error("[Call] Could not finish call invitation:", error);
+      return false;
+    });
   }, [call, isGroup]);
 
   useEffect(() => {
@@ -413,6 +418,10 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     const rs = new MediaStream();
     pc.ontrack = evt => { evt.streams[0]?.getTracks().forEach(t => rs.addTrack(t)); if (mR.current) { setRS(rs); if (rvRef.current) rvRef.current.srcObject = rs; if (raRef.current) raRef.current.srcObject = rs; } };
     pc.onicecandidate = evt => { if (!evt.candidate || !sigR.current) return; sigR.current.send({ type: "broadcast", event: "ice_candidate", payload: { candidate: evt.candidate.toJSON() } }); };
+    pc.onicecandidateerror = evt => {
+      console.warn("[Call] ICE server error:", evt.errorCode, evt.errorText);
+      if (mR.current) setConnectionNotice("A call relay could not be reached; trying another route…");
+    };
     pc.onconnectionstatechange = () => {
       if (!mR.current) return;
       const s = pc.connectionState;
@@ -427,7 +436,9 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
         clearTimeout(connectionTimeoutRef.current);
         connectionTimeoutRef.current = setTimeout(() => {
           if (pcR.current !== pc || pc.connectionState === "connected") return;
-          setFailureDetail("The connection could not be restored. Check your network and try again.");
+          setFailureDetail(relayUnavailable.current
+            ? "Could not establish a direct connection. This network may require a TURN relay; check the relay service or try another network."
+            : "The connection could not be restored. Check your network and try again.");
           setEndR("failed");
           setStage("ended");
           finishInvitation();
@@ -549,6 +560,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     } catch (error) {
       console.error("[Call] Could not start call:", error);
       if (mR.current) {
+        setFailureDetail(error.message || "The call invitation could not be sent.");
         setEndR("failed");
         setStage("ended");
       }
@@ -569,8 +581,9 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
           try {
             iceServers = await getCallIceServers();
           } catch (error) {
+            relayUnavailable.current = true;
             console.error("[Call] TURN relay unavailable:", error);
-            setConnectionNotice("Trying another connection route…");
+            setConnectionNotice("Call relay unavailable; attempting a direct connection.");
           }
           if (!mR.current || callCancelled.current) return;
           buildPC(iceServers);
@@ -586,6 +599,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
       } catch (error) {
         console.error("[Call] signaling setup failed:", error);
         if (mR.current) {
+          setFailureDetail(error.message || "Call signaling could not be established.");
           setEndR("failed");
           setStage("ended");
         }
@@ -665,6 +679,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     const signalingIsReady = await signalingReady.current;
     if (!mR.current || callCancelled.current) return;
     if (!signalingIsReady) {
+      setFailureDetail("Call signaling could not be reached. Check your connection and try again.");
       callService.declineCall(callIdRef.current, call.user?.id)
         .catch((error) => console.error("[Call] Could not decline after signaling failure:", error));
       setEndR("failed");
@@ -675,8 +690,9 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     try {
       iceServers = await getCallIceServers();
     } catch (error) {
+      relayUnavailable.current = true;
       console.error("[Call] TURN relay unavailable:", error);
-      setConnectionNotice("Trying another connection route…");
+      setConnectionNotice("Call relay unavailable; attempting a direct connection.");
     }
     if (!mR.current || callCancelled.current) return;
     const s  = lsR.current || await getMedia();
@@ -737,6 +753,20 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
     setEndR("timeout"); setStage("ended");
   }, [destroyPC, finishInvitation]);
 
+  const handleCallback = useCallback(async (action) => {
+    if (action !== "retry" && action !== "callback") return;
+    if (callService.isInCall() && !await finishInvitation()) {
+      setFailureDetail("The previous call could not be closed. Close this screen and try again.");
+      return;
+    }
+    const retryCall = createCallRetry(call);
+    if (!retryCall || !onRetry) {
+      onEnd();
+      return;
+    }
+    onRetry(retryCall);
+  }, [call, finishInvitation, onEnd, onRetry]);
+
   const toggleMute = useCallback(() => { const n = !muted; setMuted(n); lsR.current?.getAudioTracks().forEach(t => { t.enabled = !n; }); sigR.current?.send({ type: "broadcast", event: "participant_state", payload: { userId: currentUser?.id, muted: n, camOff } }); }, [muted, camOff, currentUser?.id]);
   const toggleCam  = useCallback(() => { const n = !camOff; setCamOff(n); lsR.current?.getVideoTracks().forEach(t => { t.enabled = !n; }); sigR.current?.send({ type: "broadcast", event: "participant_state", payload: { userId: currentUser?.id, muted, camOff: n } }); }, [camOff, muted, currentUser?.id]);
   const flipCam    = useCallback(async () => { const cur = lsR.current?.getVideoTracks()[0]; if (!cur || !vsR.current) return; const face = cur.getSettings()?.facingMode === "user" ? "environment" : "user"; try { const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: face }, audio: false }); const nt = ns.getVideoTracks()[0]; await vsR.current.replaceTrack(nt); cur.stop(); const a = lsR.current?.getAudioTracks() || []; const m2 = new MediaStream([nt, ...a]); lsR.current = m2; setLS(m2); if (lvRef.current) lvRef.current.srcObject = m2; } catch (e) { console.warn("[Call] flip:", e); } }, []);
@@ -750,7 +780,7 @@ const ActiveCall = ({ call, onEnd, currentUser }) => {
   if (stage === "ended" && endR) {
     return (
       <div style={{ position: "absolute", inset: 0, zIndex: 200, fontFamily: "inherit" }}>
-        <EndScreen reason={endR} call={{ ...call, duration: callDur }} onClose={onEnd} onCallback={() => onEnd()} failureDetail={failureDetail}/>
+        <EndScreen reason={endR} call={{ ...call, duration: callDur }} onClose={onEnd} onCallback={handleCallback} failureDetail={failureDetail}/>
         <style>{CSS}</style>
       </div>
     );

@@ -813,8 +813,8 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
           onDelete={async () => {
             try {
               if (String(messageMenu.message.sender_id) !== String(currentUser.id)) return;
-              await dmMessageService.deleteMessage(messageMenu.message.id, currentUser.id);
-              setMessages((items) => items.filter((item) => item.id !== messageMenu.message.id));
+              await dmMessageService.deleteMessage(messageMenu.message.id, currentUser.id, convId);
+              setMessages((items) => items.filter((item) => String(item.id) !== String(messageMenu.message.id)));
             } catch (error) {
               console.error("Error deleting direct message:", error);
               alert(error.message || "Failed to delete direct message");
@@ -838,8 +838,10 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
         selectionMode={selectionMode}
         selectedMessages={selectedMessages}
         onCancelSelection={() => { setSelectionMode(false); setSelectedMessageIds([]); }}
-        onMessagesRemoved={(removedIds) => {
+        onMessagesRemoved={(removedIds, { deletedIds = [] } = {}) => {
           const removed = new Set(removedIds.map(String));
+          removed.forEach((messageId) => conversationState.deleteMessage(messageId));
+          if (deletedIds.length) dmMessageService.broadcastMessageDeletion(convId, deletedIds);
           setMessages((items) => items.filter((message) => !removed.has(String(message.id))));
         }}
       />

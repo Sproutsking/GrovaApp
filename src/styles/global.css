@@ -463,7 +463,7 @@ img, video {
 
 .main-content-mobile {
   position: fixed;
-  top: calc(47px + env(safe-area-inset-top, 0px));
+  top: calc(var(--mobile-header-row-height) + env(safe-area-inset-top, 0px));
   left: 0; right: 0;
   bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
@@ -499,7 +499,7 @@ img, video {
   }
 
   .main-content-mobile {
-    top: calc(47px + var(--app-safe-top));
+    top: calc(var(--mobile-header-row-height) + var(--app-safe-top));
   }
 
   .main-content-mobile--home {

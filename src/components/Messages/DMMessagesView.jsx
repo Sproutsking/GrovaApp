@@ -715,7 +715,13 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
           {/* Active call */}
           {view === "call" && activeCall && (
             <div className="dmh-screen dmh-chat-screen">
-              <ActiveCall call={activeCall} onEnd={endCall} currentUser={norm}/>
+              <ActiveCall
+                key={activeCall.callId || activeCall.id}
+                call={activeCall}
+                onEnd={endCall}
+                onRetry={handleStartCall}
+                currentUser={norm}
+              />
             </div>
           )}
 

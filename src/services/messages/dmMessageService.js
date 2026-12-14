@@ -251,6 +251,9 @@ class DMMessageService {
   // =========================================================================
 
   async loadMessages(conversationId) {
+    const messageIdsAtLoadStart = new Set(
+      conversationState.getMessages(conversationId).map((message) => String(message.id)),
+    );
     const { data, error } = await supabase
       .from("messages")
       .select("*, reply_to_id")
@@ -278,22 +281,43 @@ class DMMessageService {
         messages.forEach((message) => { message.reactions = byMessage.get(message.id) || {}; });
       }
     }
-    conversationState.initMessages(conversationId, messages);
-    const lastMessage = messages[messages.length - 1] || null;
+    const realtimeIdsReceivedDuringLoad = conversationState.getMessages(conversationId)
+      .filter((message) => message._realtime && !messageIdsAtLoadStart.has(String(message.id)))
+      .map((message) => String(message.id));
+    conversationState.initMessages(conversationId, messages, {
+      preserveRealtimeIds: realtimeIdsReceivedDuringLoad,
+    });
+    const reconciledMessages = conversationState.getMessages(conversationId);
+    const lastMessage = reconciledMessages[reconciledMessages.length - 1] || null;
     conversationState.updateConversation(conversationId, { lastMessage });
     return messages;
   }
 
-  async deleteMessage(messageId, userId) {
-    if (!messageId || !userId) {
-      throw new Error("Message and user are required to delete a message.");
+  async deleteMessage(messageId, userId, conversationId) {
+    if (!messageId || !userId || !conversationId) {
+      throw new Error("Message, user, and conversation are required to delete a message.");
     }
     const { data, error } = await supabase.rpc("delete_direct_message", {
       p_message_id: messageId,
     });
     if (error) throw error;
     if (data !== true) throw new Error("You can only delete your own direct messages.");
+    conversationState.deleteMessage(messageId);
+    this.broadcastMessageDeletion(conversationId, [messageId]);
     return true;
+  }
+
+  broadcastMessageDeletion(conversationId, messageIds) {
+    if (!conversationId || !Array.isArray(messageIds)) {
+      throw new Error("A conversation and message IDs are required.");
+    }
+    const ids = [...new Set(messageIds.filter(Boolean).map(String))];
+    if (!ids.length) return;
+    this._sendBroadcast(
+      this.conversationChannels.get(`conversation:${conversationId}`),
+      "message_deleted",
+      { conversation_id: conversationId, message_ids: ids },
+    );
   }
 
   async hideConversationForUser(conversationId, userId = this.userId) {
@@ -772,6 +796,11 @@ class DMMessageService {
       })
       .on("broadcast", { event: "message_failed" }, ({ payload }) => {
         if (payload?.tempId) conversationState.deleteMessage(payload.tempId);
+      })
+      .on("broadcast", { event: "message_deleted" }, ({ payload }) => {
+        if (String(payload?.conversation_id) !== String(conversationId)) return;
+        if (!Array.isArray(payload?.message_ids)) return;
+        payload.message_ids.forEach((messageId) => conversationState.deleteMessage(String(messageId)));
       })
       .on("broadcast", { event: "message_delivered" }, ({ payload }) => {
         if (payload.recipient_id === this.userId) return;

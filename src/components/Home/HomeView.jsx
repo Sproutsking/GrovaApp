@@ -30,7 +30,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import React, {
-  useState, useEffect, useRef, useCallback, useReducer,
+  useState, useEffect, useLayoutEffect, useRef, useCallback, useReducer,
   useMemo, startTransition,
 } from "react";
 import {
@@ -487,6 +487,12 @@ const HomeView = ({
   const resolvedUser = currentUser || currentUserProp;
 
   const stableNews = useMemo(() => newsPosts, [newsPosts]);
+
+  useLayoutEffect(() => {
+    if (currentTab !== "stories" && currentTab !== "culture") return;
+    const scrollContainer = document.querySelector(".main-content-mobile, .main-content-desktop");
+    if (scrollContainer) scrollContainer.scrollTop = 0;
+  }, [currentTab]);
 
   useEffect(() => {
     reportFeedItems([

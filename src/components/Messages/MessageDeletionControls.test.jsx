@@ -58,7 +58,10 @@ describe("MessageDeletionControls", () => {
         "everyone",
       );
     });
-    expect(onMessagesRemoved).toHaveBeenCalledWith(["message-1", "message-2"]);
+    expect(onMessagesRemoved).toHaveBeenCalledWith(
+      ["message-1", "message-2"],
+      { action: "everyone", deletedIds: ["message-1"] },
+    );
     expect(onCancelSelection).toHaveBeenCalled();
     expect(await screen.findByRole("status")).toHaveTextContent("already unavailable");
   });

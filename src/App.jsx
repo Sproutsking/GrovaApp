@@ -1669,8 +1669,13 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         <div style={{ position: "fixed", inset: 0, zIndex: 100001, background: "var(--overlay)" }}>
           <Suspense fallback={null}>
             <ActiveCall
+              key={acceptedCallData.callId || acceptedCallData.id}
               call={acceptedCallData}
               onEnd={() => { setShowActiveCall(false); setAcceptedCallData(null); }}
+              onRetry={(retryCall) => {
+                setAcceptedCallData(retryCall);
+                setShowActiveCall(true);
+              }}
               currentUser={currentUserNorm}
             />
           </Suspense>

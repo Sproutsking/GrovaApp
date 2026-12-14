@@ -308,6 +308,10 @@ const CultureTab = React.forwardRef(({
     return () => { requestId.current += 1; };
   }, [selectedCategory, loadCultureContent]);
 
+  useEffect(() => {
+    if (isActive && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [isActive]);
+
   const openCategory = useCallback((category) => {
     if (!CULTURE_CATEGORIES.some((item) => item.id === category)) return;
     setCategoryMenuOpen(false);
@@ -407,7 +411,7 @@ const CultureTab = React.forwardRef(({
         .culture-navigator{position:absolute;top:50%;right:max(12px,calc((100% - 820px)/2));transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:9px;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(4,5,4,.72);backdrop-filter:blur(12px);z-index:3}
         .culture-navigator button{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;color:#e8ede3}.culture-navigator button:hover:not(:disabled){background:rgba(185,245,79,.12);color:var(--culture-accent)}.culture-navigator button:disabled{opacity:.3;cursor:default}
         .culture-navigator span{font-family:ui-monospace,monospace;font-size:10px;color:#cbd2c8}.culture-navigator i{margin:0 3px;color:#646b63}
-        @media(max-width:699px){.culture-experience{padding:0 0 6px}.culture-experience-head{padding:0 10px 4px;gap:8px}.culture-title{gap:7px}.culture-title>span{width:30px;height:30px}.culture-title h2{font-size:16px}.culture-picker-button{height:32px;max-width:132px;padding:0 8px;gap:6px;font-size:11px}.culture-picker-button svg{width:13px;height:13px}.culture-picker-button{overflow:hidden}.culture-layout{min-height:0}.culture-scroll{height:calc(100dvh - 142px - env(safe-area-inset-bottom));min-height:420px;gap:0}.culture-loading,.culture-empty{border-radius:0;border-left:0;border-right:0}.culture-navigator{display:none}}
+        @media(max-width:699px){.culture-experience{padding:0 0 6px}.culture-experience-head{padding:0 10px 4px;gap:8px}.culture-title{gap:7px}.culture-title>span{width:30px;height:30px}.culture-title h2{font-size:16px}.culture-picker-button{height:32px;max-width:132px;padding:0 8px;gap:6px;font-size:11px}.culture-picker-button svg{width:13px;height:13px}.culture-picker-button{overflow:hidden}.culture-layout{min-height:0}.culture-scroll{height:calc(100dvh - var(--mobile-header-row-height) - var(--mobile-home-tabs-height) - 56px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 42px);min-height:0;gap:0}.culture-loading,.culture-empty{border-radius:0;border-left:0;border-right:0}.culture-navigator{display:none}}
       `}</style>
     </section>
   );

@@ -495,15 +495,15 @@ self.addEventListener("push", (event) => {
       }
       _markSeen(payload);
 
-      const focusedClient = clientList.find(
-        (c) => c.visibilityState === "visible",
+      const hasFocusedClient = clientList.some(
+        (client) => client.visibilityState === "visible" && client.focused === true,
       );
       if (type === "dm") {
-        if (!focusedClient) await _showOsNotificationSafe(payload);
+        if (!hasFocusedClient) await _showOsNotificationSafe(payload);
         return;
       }
 
-      if (!focusedClient) {
+      if (!hasFocusedClient) {
         await _showOsNotificationSafe(payload);
       }
     })(),

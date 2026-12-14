@@ -70,7 +70,7 @@ const MessageDeletionControls = ({
       const removedIds = action === "for_me"
         ? selectedMessages.map((message) => String(message.id))
         : [...result.deletedIds, ...result.staleIds];
-      onMessagesRemoved?.(removedIds);
+      onMessagesRemoved?.(removedIds, { action, deletedIds: result.deletedIds });
       if (result.staleIds.length) {
         setNotice(`${result.staleIds.length} selected ${result.staleIds.length === 1 ? "message was" : "messages were"} already unavailable. The remaining selection was processed.`);
       }
@@ -91,7 +91,10 @@ const MessageDeletionControls = ({
     try {
       const result = await messageDeletionService.respond(batchId, accept);
       setRequests((current) => current.filter((request) => request.batch_id !== batchId));
-      onMessagesRemoved?.([...result.deletedIds, ...result.staleIds]);
+      onMessagesRemoved?.([...result.deletedIds, ...result.staleIds], {
+        action: accept ? "everyone" : "request-response",
+        deletedIds: result.deletedIds,
+      });
       if (result.staleIds.length) {
         setNotice(`${result.staleIds.length} requested ${result.staleIds.length === 1 ? "message was" : "messages were"} already unavailable.`);
       }

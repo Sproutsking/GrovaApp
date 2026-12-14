@@ -2,6 +2,7 @@ import dmMessageService from "./dmMessageService";
 import conversationState from "./ConversationStateManager";
 import { supabase } from "../config/supabase";
 import pushService from "../notifications/pushService";
+import messageDeletionService from "./messageDeletionService";
 
 const mockUploadMessageAttachment = jest.fn();
 
@@ -22,6 +23,11 @@ jest.mock("../upload/uploadService", () => ({
 jest.mock("../notifications/pushService", () => ({
   __esModule: true,
   default: { sendPushToUser: jest.fn().mockResolvedValue(undefined) },
+}));
+
+jest.mock("./messageDeletionService", () => ({
+  __esModule: true,
+  default: { getHiddenMessageIds: jest.fn().mockResolvedValue([]) },
 }));
 
 const conversationId = "conversation-1";
@@ -82,6 +88,7 @@ describe("direct message attachment sending", () => {
     supabase.from.mockReturnValue(queryBuilder);
     mockUploadMessageAttachment.mockReset();
     pushService.sendPushToUser.mockReset().mockResolvedValue(undefined);
+    messageDeletionService.getHiddenMessageIds.mockReset().mockResolvedValue([]);
     supabase.rpc.mockReset();
   });
 
@@ -549,8 +556,31 @@ describe("direct message attachment sending", () => {
     unsubscribe();
   });
 
-  it("keeps a realtime message received during loading when the older fetch completes", () => {
-    const realtimeMessage = {
+  it("keeps only realtime messages received during the load, not stale cached messages", async () => {
+    const staleMessage = {
+      id: "deleted-message",
+      conversation_id: conversationId,
+      sender_id: recipientId,
+      content: "Deleted message",
+      created_at: new Date().toISOString(),
+      _realtime: true,
+    };
+    conversationState.addMessage(conversationId, staleMessage);
+
+    let resolveMessages;
+    const messageRows = new Promise((resolve) => {
+      resolveMessages = resolve;
+    });
+    const messagesQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      order: jest.fn(() => messageRows),
+    };
+    supabase.from.mockReturnValue(messagesQuery);
+
+    const loading = dmMessageService.loadMessages(conversationId);
+    await Promise.resolve();
+    const arrivingMessage = {
       id: "message-arrived-during-load",
       conversation_id: conversationId,
       sender_id: recipientId,
@@ -558,10 +588,73 @@ describe("direct message attachment sending", () => {
       created_at: new Date().toISOString(),
       _realtime: true,
     };
-    conversationState.addMessage(conversationId, realtimeMessage);
+    conversationState.addMessage(conversationId, arrivingMessage);
+    resolveMessages({ data: [], error: null });
+    await expect(loading).resolves.toEqual([]);
 
-    conversationState.initMessages(conversationId, []);
+    expect(conversationState.getMessages(conversationId)).toEqual([arrivingMessage]);
+  });
 
-    expect(conversationState.getMessages(conversationId)).toEqual([realtimeMessage]);
+  it("removes a deleted direct message from local state and broadcasts the deletion", async () => {
+    conversationState.addMessage(conversationId, {
+      id: "message-to-delete",
+      conversation_id: conversationId,
+      sender_id: senderId,
+      content: "Remove this",
+      created_at: new Date().toISOString(),
+    });
+    supabase.rpc.mockResolvedValue({ data: true, error: null });
+
+    await expect(
+      dmMessageService.deleteMessage("message-to-delete", senderId, conversationId),
+    ).resolves.toBe(true);
+
+    expect(conversationState.getMessages(conversationId)).toEqual([]);
+    expect(channel.send).toHaveBeenCalledWith({
+      type: "broadcast",
+      event: "message_deleted",
+      payload: {
+        conversation_id: conversationId,
+        message_ids: ["message-to-delete"],
+      },
+    });
+  });
+
+  it("removes a deleted message from the other participant's conversation state", () => {
+    const handlers = {};
+    const realtimeChannel = {
+      topic: `conversation:${conversationId}`,
+      send: jest.fn().mockResolvedValue("ok"),
+      on: jest.fn((type, options, callback) => {
+        handlers[`${type}:${options.event}`] = callback;
+        return realtimeChannel;
+      }),
+      subscribe: jest.fn((callback) => {
+        callback("SUBSCRIBED");
+        return realtimeChannel;
+      }),
+    };
+    supabase.channel.mockReturnValue(realtimeChannel);
+    dmMessageService.conversationChannels.clear();
+    dmMessageService.conversationCallbacks.clear();
+    conversationState.addMessage(conversationId, {
+      id: "message-deleted-remotely",
+      conversation_id: conversationId,
+      sender_id: senderId,
+      content: "Remove from both clients",
+      created_at: new Date().toISOString(),
+    });
+    jest.spyOn(console, "log").mockImplementation(() => {});
+
+    const unsubscribe = dmMessageService.subscribeToConversation(conversationId);
+    handlers["broadcast:message_deleted"]({
+      payload: {
+        conversation_id: conversationId,
+        message_ids: ["message-deleted-remotely"],
+      },
+    });
+
+    expect(conversationState.getMessages(conversationId)).toEqual([]);
+    unsubscribe();
   });
 });
