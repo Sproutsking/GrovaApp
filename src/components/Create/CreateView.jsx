@@ -35,6 +35,7 @@ import PlatformSelector   from "../Distribution/PlatformSelector";
 import DistributionStatus from "../Distribution/DistributionStatus";
 import useTrinitylens from "../../hooks/useTrinitylens";
 import { useToast } from "../../contexts/ToastContext";
+import { consumeIncomingShare } from "../../services/pwa/shareTarget";
 import {
   AGRICULTURE_CATEGORIES,
   CULTURE_AGRICULTURE_CATEGORIES,
@@ -138,6 +139,8 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const [publishNotice,       setPublishNotice]       = useState("");
 
   const autoSaveTimer = useRef(null);
+  const incomingShareRef = useRef(null);
+  const processedShareRef = useRef(null);
 
   const [showCustomColorPicker, setShowCustomColorPicker] = useState(false);
   const [customCardColor1,      setCustomCardColor1]      = useState("#84cc16");
@@ -156,6 +159,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const [postContent,  setPostContent]  = useState("");
   const [postCaption,  setPostCaption]  = useState("");
   const [postMedia,    setPostMedia]    = useState([]);
+  const [sharedFiles,  setSharedFiles]  = useState(null);
   const [postCategory, setPostCategory] = useState("General");
   const [postAudience, setPostAudience] = useState("public");
   const [mediaPickerOpen, setMediaPickerOpen] = useState({
@@ -206,6 +210,57 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
     setStoryCoverPreview(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [storyCover]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shareId = params.get("share_target");
+    if (!shareId || processedShareRef.current === shareId) return undefined;
+
+    let cancelled = false;
+    if (incomingShareRef.current?.id !== shareId) {
+      incomingShareRef.current = {
+        id: shareId,
+        promise: consumeIncomingShare(shareId),
+      };
+    }
+
+    incomingShareRef.current.promise
+      .then((share) => {
+        if (cancelled || processedShareRef.current === shareId) return;
+        if (!share) {
+          throw new Error("The shared content is no longer available.");
+        }
+
+        processedShareRef.current = shareId;
+        const sharedText = [share.title, share.text, share.url]
+          .filter(Boolean)
+          .filter((value, index, values) => values.indexOf(value) === index)
+          .join("\n\n");
+        setPostCaption(sharedText);
+        setSharedFiles(share.files || []);
+        setMediaPickerOpen((state) => ({ ...state, post: (share.files || []).length > 0 }));
+        setHasUnsavedChanges(Boolean(sharedText || share.files?.length));
+
+        params.delete("share_target");
+        const query = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+        );
+      })
+      .catch((error) => {
+        if (!cancelled && processedShareRef.current !== shareId) {
+          processedShareRef.current = shareId;
+          console.error("[CreateView] Could not load shared content:", error);
+          showToast("error", "Could not open shared content", error.message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showToast]);
 
   const cultureCategories = [
     { id: "afro-music", name: "Afro Music" },
@@ -1014,6 +1069,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                       maxItems={10}
                       allowMixed={true}
                       defaultType="mixed"
+                      incomingFiles={sharedFiles}
                     />
                   </MediaPickerPanel>
                 </div>

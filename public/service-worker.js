@@ -37,6 +37,9 @@ const SW_VERSION = "xeevia-1.0.23";
 const DB_NAME = "xeevia-sw-db";
 const DB_VERSION = 1;
 const STORE_NAME = "pending-payloads";
+const SHARE_DB_NAME = "xeevia-share-target-db";
+const SHARE_DB_VERSION = 1;
+const SHARE_STORE_NAME = "incoming-shares";
 const PUSH_ONLY = new URL(self.location.href).searchParams.has("push-only");
 
 const STATIC_ASSETS = [
@@ -63,6 +66,69 @@ function openDB() {
     req.onsuccess = (e) => resolve(e.target.result);
     req.onerror = (e) => reject(e.target.error);
   });
+}
+
+function openShareDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(SHARE_DB_NAME, SHARE_DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(SHARE_STORE_NAME)) {
+        db.createObjectStore(SHARE_STORE_NAME, { keyPath: "id" });
+      }
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function storeIncomingShare(share) {
+  const db = await openShareDB();
+  const id = `share_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHARE_STORE_NAME, "readwrite");
+      const store = tx.objectStore(SHARE_STORE_NAME);
+      store.put({ id, share, storedAt: Date.now() });
+      const records = store.getAll();
+      records.onsuccess = () => {
+        const cutoff = Date.now() - 86_400_000;
+        (records.result || [])
+          .filter((record) => record.storedAt < cutoff)
+          .forEach((record) => store.delete(record.id));
+      };
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("Share storage was aborted"));
+    });
+  } finally {
+    db.close();
+  }
+  return id;
+}
+
+async function receiveSharedContent(request) {
+  try {
+    const formData = await request.formData();
+    const files = formData.getAll("files").filter(
+      (file) => file instanceof File && file.size > 0,
+    );
+    const id = await storeIncomingShare({
+      title: formData.get("title") || "",
+      text: formData.get("text") || "",
+      url: formData.get("url") || "",
+      files,
+    });
+    const targetUrl = new URL("/", self.location.origin);
+    targetUrl.searchParams.set("share_target", id);
+    return Response.redirect(targetUrl.href, 303);
+  } catch (error) {
+    console.error("[SW] Could not receive shared content:", error);
+    return new Response("Xeevia could not open the shared content. Please try again.", {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
 }
 
 async function storePayload(payload) {
@@ -203,6 +269,16 @@ function isCloudinaryVideoRequest(request) {
 }
 
 self.addEventListener("fetch", (event) => {
+  const requestUrl = new URL(event.request.url);
+  if (
+    event.request.method === "POST"
+    && requestUrl.origin === self.location.origin
+    && requestUrl.pathname === "/share-target"
+  ) {
+    event.respondWith(receiveSharedContent(event.request));
+    return;
+  }
+
   if (PUSH_ONLY) return;
   if (event.request.method !== "GET") return;
 

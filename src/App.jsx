@@ -333,7 +333,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
   const [userBalance,        setUserBalance]        = useState({ tokens: 0, points: 0 });
   const [profileData,        setProfileData]        = useState(null);
-  const [activeTab,          setActiveTab]          = useState("home");
+  const [activeTab,          setActiveTab]          = useState(() => (
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("share_target")
+      ? "create"
+      : "home"
+  ));
   const [walletDestination,  setWalletDestination]  = useState(null);
   const [exploreSearchRequest, setExploreSearchRequest] = useState(null);
   const [hasRoomForTrending, setHasRoomForTrending] = useState(true);
@@ -353,7 +357,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [adsCentreInitialView, setAdsCentreInitialView] = useState("overview");
   const [isOnline,           setIsOnline]           = useState(navigator.onLine);
   const [showOfflineBanner,  setShowOfflineBanner]  = useState(false);
-  const [mountedTabs,        setMountedTabs]        = useState(() => new Set(["home"]));
+  const [mountedTabs,        setMountedTabs]        = useState(() => new Set(
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("share_target")
+      ? ["home", "create"]
+      : ["home"],
+  ));
   const [deepLinkTarget,     setDeepLinkTarget]     = useState(null);
   const [themeMode, setThemeMode] = useState("dark");
   const themeInitializedForUser = useRef(null);

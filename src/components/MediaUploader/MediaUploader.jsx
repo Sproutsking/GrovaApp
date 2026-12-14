@@ -26,6 +26,7 @@ const MediaUploader = ({
   allowMixed = true,
   defaultType = "image",
   acceptedTypes,
+  incomingFiles,
   maxDuration,
   showToast,
   layout = "slide",
@@ -43,6 +44,8 @@ const MediaUploader = ({
 
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
+  const incomingFilesRef = useRef(null);
+  const handleFileSelectRef = useRef(null);
   const previewVideoRef = useRef(null);
   const allowedTypes = acceptedTypes || (allowMixed ? ["image", "video"] : [defaultType]);
   const itemLimit = maxFiles ?? maxItems;
@@ -188,6 +191,14 @@ const MediaUploader = ({
     }
     if (readyItems.length) showToast?.("success", "Files added", `${readyItems.length} file(s) ready`);
   };
+
+  handleFileSelectRef.current = handleFileSelect;
+
+  useEffect(() => {
+    if (!incomingFiles?.length || incomingFilesRef.current === incomingFiles) return;
+    incomingFilesRef.current = incomingFiles;
+    handleFileSelectRef.current?.({ target: { files: incomingFiles, value: "" } });
+  }, [incomingFiles]);
 
   const removeItem = (itemId) => {
     setMediaItems((prev) => {
