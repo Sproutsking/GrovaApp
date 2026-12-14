@@ -68,12 +68,16 @@ const verificationService = {
       const { data, error } = panelResult;
       if (error) throw error;
       if (settingsResult.error) throw settingsResult.error;
-      if (!data?.configured) return { configured: false };
-
       const config = {
-        ...normalizeVerificationConfig(data.config),
-        _pictureChallengeReady: Boolean(data.picture_challenge_ready),
+        ...normalizeVerificationConfig(data?.config),
+        _pictureChallengeReady: Boolean(data?.picture_challenge_ready),
       };
+      const standaloneRulesConfigured = Boolean(
+        config.rulesPanelEnabled && config.rulesPanelChannelId,
+      );
+      const configured = Boolean(data?.configured || standaloneRulesConfigured);
+      if (!configured) return { configured: false };
+
       const roleIds = [...new Set([
         ...(config.roleGrant.enabled ? config.roleGrant.roleIds : []),
         ...METHOD_ORDER.map((method) => config.methods[method]?.roleId).filter(Boolean),
@@ -114,7 +118,7 @@ const verificationService = {
       const completions = Array.isArray(data.completions) ? data.completions : [];
       return normalizeVerificationData({
         ...panel,
-        configured: Boolean(data.configured),
+        configured,
         rulesPanelEnabled: Boolean(config.rulesPanelEnabled),
         rulesPanelChannelId: config.rulesPanelChannelId || "",
         channelIds: getVerificationChannelIds(config, settingsResult.data?.channel_id),

@@ -25,6 +25,7 @@ describe("verificationService panel cache", () => {
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
       maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+      limit: jest.fn().mockResolvedValue({ data: [], error: null }),
     }));
   });
 
@@ -51,5 +52,37 @@ describe("verificationService panel cache", () => {
     await verificationService.getPanel("member-state-community", { userId: "member-2" });
 
     expect(supabase.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads an enabled standalone rules panel when verification itself is disabled", async () => {
+    supabase.rpc.mockResolvedValue({
+      data: {
+        configured: false,
+        config: {
+          rulesPanelEnabled: true,
+          rulesPanelChannelId: "rules-channel",
+          rulesPanel: {
+            title: "Community rules",
+            items: [{ id: "rule-1", title: "Be respectful", body: "Treat members kindly." }],
+          },
+        },
+        completions: [],
+      },
+      error: null,
+    });
+
+    const panel = await verificationService.getPanel("standalone-rules-community", {
+      userId: "new-member",
+    });
+
+    expect(panel).toMatchObject({
+      configured: true,
+      rulesPanelEnabled: true,
+      rulesPanelChannelId: "rules-channel",
+      rulesPanel: {
+        title: "Community rules",
+        items: [{ id: "rule-1", title: "Be respectful", body: "Treat members kindly." }],
+      },
+    });
   });
 });

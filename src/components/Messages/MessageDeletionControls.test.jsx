@@ -82,4 +82,19 @@ describe("MessageDeletionControls", () => {
     expect(screen.getByRole("button", { name: "Delete for everyone" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Request to delete" })).toBeInTheDocument();
   });
+
+  it("does not load deletion requests before a conversation is selected", () => {
+    render(
+      <MessageDeletionControls
+        kind="community"
+        conversationId={null}
+        userId="member"
+        selectedMessages={[]}
+      />,
+    );
+
+    expect(messageDeletionService.getPendingRequests).not.toHaveBeenCalled();
+    expect(messageDeletionService.subscribeToRequests).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

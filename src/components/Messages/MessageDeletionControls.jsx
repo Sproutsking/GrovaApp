@@ -24,6 +24,12 @@ const MessageDeletionControls = ({
 
   React.useEffect(() => {
     active.current = true;
+    if (!kind || !conversationId || !userId) {
+      setRequests([]);
+      setLoadError("");
+      return undefined;
+    }
+
     const loadRequests = async () => {
       try {
         const pending = await messageDeletionService.getPendingRequests(kind, conversationId);

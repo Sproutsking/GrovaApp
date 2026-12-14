@@ -59,6 +59,7 @@ const ChatTab = ({
   const [channels, setChannels] = useState([]);
   const [verificationRouting, setVerificationRouting] = useState(null);
   const [channelUnreadCounts, setChannelUnreadCounts] = useState({});
+  const [channelsError, setChannelsError] = useState("");
   const [personalChannelNotificationModes, setPersonalChannelNotificationModes] = useState({});
   const [channelNotificationPreferencesLoading, setChannelNotificationPreferencesLoading] = useState(true);
   const [channelsReady, setChannelsReady] = useState(false);
@@ -406,6 +407,7 @@ const ChatTab = ({
     const requestId = ++channelsRequestRef.current;
     const communityId = community?.id;
     if (!communityId) return;
+    setChannelsError("");
     const storedLocations = JSON.parse(localStorage.getItem(`xeevia:last-community-location:${userId}`) || "{}");
     const savedLocation = storedLocations.locations?.[communityId] || (storedLocations.communityId === communityId ? storedLocations : null);
     const savedChannelId = savedLocation?.channelId || null;
@@ -453,7 +455,10 @@ const ChatTab = ({
       }
     } catch (error) {
       console.error("Error loading channels:", error);
-      setChannelsReady(true);
+      if (requestId === channelsRequestRef.current) {
+        setChannelsReady(true);
+        setChannelsError("Could not load channels. Check your connection and try again.");
+      }
     } finally {
       setChannelsRefreshing(false);
     }
@@ -1186,7 +1191,13 @@ const ChatTab = ({
             <button className="mobile-back-btn" onClick={onBack || (() => setSelectedChannel(null))} aria-label="Back">
               <ArrowLeft size={18} />
             </button>
-            <div className="mobile-chat-title">#{selectedChannel?.name || "channel"}</div>
+            <div className="mobile-chat-title">
+              {selectedChannel?.name
+                ? `#${selectedChannel.name}`
+                : channelsReady
+                  ? "No channel selected"
+                  : "Loading channels…"}
+            </div>
             <button className="mobile-menu-btn" onClick={() => setShowMenu(true)} aria-label="Open menu">
               <Menu size={18} />
             </button>
@@ -1194,7 +1205,13 @@ const ChatTab = ({
         )}
 
         <div className="chat-msgs" ref={containerRef} onScroll={handleScroll} style={communityBackgroundStyle}>
-          {selectedChannel?.integrations?.ticket
+          {!selectedChannel?.id
+            ? <div className="community-channel-empty-state" role="status">
+              {channelsRefreshing || !channelsReady
+                ? "Loading available channels…"
+                : channelsError || "No channel is selected. If this persists, refresh or contact a community manager."}
+            </div>
+            : selectedChannel?.integrations?.ticket
             ? <TicketToolPanel communityId={community.id} userId={userId} channelId={selectedChannel.id} isPrivateTicket onTicketDeleted={async (channelId) => { const remaining = channels.filter((channel) => channel.id !== channelId); setChannels(remaining); communityCache.setChannels(community.id, remaining); setSelectedChannel(remaining[0] || null); await loadChannels(); }} />
             : isOfficialLinksChannel
               ? <OfficialLinksPanel
@@ -1328,6 +1345,7 @@ const ChatTab = ({
         </div>
 
         {!selectedChannel?.integrations?.ticket
+          && selectedChannel?.id
           && !isOfficialLinksChannel
           && selectedChannel?.tool_type !== "social_updates"
           && <MessageDeletionControls
@@ -1352,7 +1370,7 @@ const ChatTab = ({
           </div>
         )}
 
-        {!isOfficialLinksChannel && !selectionMode && <div className="chat-input-area">
+        {selectedChannel?.id && !isOfficialLinksChannel && !selectionMode && <div className="chat-input-area">
           <BackgroundDropdown
             currentTheme={backgroundId}
             onThemeChange={handleBackgroundChange}
@@ -1754,6 +1772,7 @@ const ChatTab = ({
         @keyframes skelShimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
 
         .chat-msgs { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; position: relative; padding: 0 2px; box-sizing: border-box; background: #000; background-image: none; }
+        .community-channel-empty-state { display: grid; min-height: 100%; place-items: center; padding: 24px; box-sizing: border-box; color: #a7b0a7; text-align: center; font-size: 13px; line-height: 1.6; }
         .chat-msgs > section { box-sizing: border-box; width: 100%; }
         .chat-msgs > .vp,
         .chat-msgs > .community-ticket-tool,
