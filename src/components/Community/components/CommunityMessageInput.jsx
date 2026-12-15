@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from
 import ReactDOM from "react-dom";
 import { Send, Plus, X, Eye, Palette } from "lucide-react";
 import MediaPopup from "../../Messages/MediaPopup";
+import VoiceNoteControl from "../../Messages/VoiceNoteControl";
 import { validateMessageAttachments } from "../../../services/messages/attachmentPolicy";
 import { createCommunityMention } from "../communityMentions";
 
@@ -74,16 +75,17 @@ const CommunityMessageInput = ({
     textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
   }, [value]);
 
-  const handleSend = useCallback(async () => {
-    const trimmed = value.trim();
-    const hasContent = trimmed || selectedEmojis.length > 0 || selectedGif || selectedMeme || selectedFiles.length > 0;
+  const handleSend = useCallback(async (filesOverride = null, sendOptions = {}) => {
+    const trimmed = sendOptions.voiceOnly ? "" : value.trim();
+    const filesToSend = filesOverride || selectedFiles;
+    const hasContent = trimmed || selectedEmojis.length > 0 || selectedGif || selectedMeme || filesToSend.length > 0;
     const isAnnouncementLocked = channelType === "announcement" && !canManageAnnouncement && !replyTo;
 
-    if (!hasContent || disabled || sendingRef.current || isAnnouncementLocked || (selectedFiles.length > 0 && !canAttachFiles)) return false;
+    if (!hasContent || disabled || sendingRef.current || isAnnouncementLocked || (filesToSend.length > 0 && !canAttachFiles)) return false;
 
     sendingRef.current = true;
     setIsSending(true);
-    const sentFiles = [...selectedFiles];
+    const sentFiles = [...filesToSend];
     const sentFileIds = new Set(sentFiles.map((item) => item.id));
     const sentEmojiIds = new Set(selectedEmojis.map((item) => item.id));
     const sentGifId = selectedGif?.id;
@@ -95,15 +97,17 @@ const CommunityMessageInput = ({
         title: sentAnnouncementTitle,
         borderStyle: announcementBorderStyle,
         borderColor: announcementBorderColor,
-      } : undefined, sentFiles);
+      } : undefined, sentFiles, sendOptions);
       if (sent === false) return false;
 
       sentFiles.forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
-      setSelectedEmojis((items) => items.filter((item) => !sentEmojiIds.has(item.id)));
-      setSelectedGif((item) => item?.id === sentGifId ? null : item);
-      setSelectedMeme((item) => item?.id === sentMemeId ? null : item);
+      if (!sendOptions.voiceOnly) {
+        setSelectedEmojis((items) => items.filter((item) => !sentEmojiIds.has(item.id)));
+        setSelectedGif((item) => item?.id === sentGifId ? null : item);
+        setSelectedMeme((item) => item?.id === sentMemeId ? null : item);
+      }
       setSelectedFiles((items) => items.filter((item) => !sentFileIds.has(item.id)));
-      if (channelType === "announcement") {
+      if (channelType === "announcement" && !sendOptions.voiceOnly) {
         setAnnouncementTitle((title) => title === sentAnnouncementTitle ? "" : title);
       }
 
@@ -403,6 +407,10 @@ const CommunityMessageInput = ({
         >
           <Plus size={20} />
         </button>
+        <VoiceNoteControl
+          disabled={!canAttachFiles || disabled || isSending || isAnnouncementLocked || Boolean(editingMessage)}
+          onSend={(voiceNote) => handleSend([voiceNote], { voiceOnly: true })}
+        />
 
         <textarea
           ref={inputRef}

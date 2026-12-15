@@ -777,8 +777,8 @@ const ChatTab = ({
     };
   }, [messages, postNavigationTarget, selectedChannel?.id]);
 
-  const handleSendMessage = async (announcement = undefined, selectedFiles = []) => {
-    const content = messageInput.trim();
+  const handleSendMessage = async (announcement = undefined, selectedFiles = [], sendOptions = {}) => {
+    const content = sendOptions.voiceOnly ? "Attachment" : messageInput.trim();
     if ((!content && !selectedFiles?.length) || sending || !selectedChannel?.id) return false;
     if (selectedChannel?.is_locked && !userPermissions.administrator && community?.owner_id !== userId) {
       alert("This channel is locked. You can only read messages here.");
@@ -790,7 +790,7 @@ const ChatTab = ({
       try {
         await communityMessageService.editMessage(editingMessage.id, userId, content);
         setEditingMessage(null);
-        setMessageInput("");
+        if (!sendOptions.voiceOnly) setMessageInput("");
         await loadMessages();
         return true;
       } catch (error) {
@@ -836,7 +836,13 @@ const ChatTab = ({
         }))}]]\n${content}`
         : announcementContent;
       validateMessageAttachments(selectedFiles.map((item) => item.file || item), 10);
-      const attachments = await Promise.all(selectedFiles.map((item) => uploadService.uploadMessageAttachment(item.file || item, `grova/communities/${community.id}/${replyChannel.id}`)));
+      const attachments = await Promise.all(selectedFiles.map((item) => {
+        const file = item.file || item;
+        const folder = `grova/communities/${community.id}/${replyChannel.id}`;
+        return item.duration || item.waveform
+          ? uploadService.uploadMessageAttachment(file, folder, { duration: item.duration, waveform: item.waveform })
+          : uploadService.uploadMessageAttachment(file, folder);
+      }));
       await communityMessageService.sendMessage(
         replyChannel.id, userId, messageContent,
         {
@@ -862,15 +868,15 @@ const ChatTab = ({
           channel: replyChannel,
         }
       );
-      setMessageInput("");
+      if (!sendOptions.voiceOnly) setMessageInput("");
       setReplyTo(null);
       if (isCrossChannelPostReply) setSelectedChannel(replyChannel);
       setTimeout(scrollToBottom, 10);
       return true;
     } catch (error) {
       console.error("Error sending message:", error);
-      setMessageInput(content);
-      alert("Failed to send message. Please try again.");
+      if (!sendOptions.voiceOnly) setMessageInput(content);
+      if (!sendOptions.voiceOnly) alert("Failed to send message. Please try again.");
       return false;
     } finally {
       setSending(false);

@@ -306,12 +306,12 @@ class UploadService {
     }
   }
 
-  async uploadMessageAttachment(file, folder = 'grova/messages') {
+  async uploadMessageAttachment(file, folder = 'grova/messages', attachmentMetadata = {}) {
     const user = await this.checkAuth();
     this.checkRateLimit();
     const type = getMessageAttachmentType(file);
     const safeName = this.sanitizeFilename(file.name || "attachment");
-    const resourceType = type === "image" ? "image" : type === "video" ? "video" : "raw";
+    const resourceType = type === "image" ? "image" : type === "video" || type === "audio" ? "video" : "raw";
     const formData = new FormData();
     formData.append("file", file);
     formData.append("upload_preset", this.uploadPreset);
@@ -348,7 +348,15 @@ class UploadService {
     if (!result.secure_url || !result.public_id) {
       throw new Error("The media upload service did not return a usable attachment. Please try again.");
     }
-    await this.logUpload(user.id, result.public_id, type, result.bytes);
+    if (type !== "audio") {
+      await this.logUpload(user.id, result.public_id, type, result.bytes);
+    }
+    const waveform = type === "audio" && Array.isArray(attachmentMetadata.waveform)
+      ? attachmentMetadata.waveform.slice(0, 96).map((value) => Math.max(0, Math.min(255, Math.round(Number(value) || 0))))
+      : null;
+    const duration = type === "audio" && Number.isFinite(Number(attachmentMetadata.duration))
+      ? Math.max(0, Math.min(60, Number(attachmentMetadata.duration)))
+      : result.duration || null;
     return {
       id: result.public_id,
       url: result.secure_url,
@@ -358,7 +366,8 @@ class UploadService {
       bytes: result.bytes || file.size,
       width: result.width || null,
       height: result.height || null,
-      duration: result.duration || null,
+      duration,
+      ...(waveform ? { waveform } : {}),
     };
   }
 

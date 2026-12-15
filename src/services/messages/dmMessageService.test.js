@@ -199,6 +199,60 @@ describe("direct message attachment sending", () => {
     ]);
   });
 
+  it("persists voice-note duration and waveform metadata with the audio attachment", async () => {
+    const voiceFile = { name: "voice-note.webm", type: "audio/webm;codecs=opus", size: 1200 };
+    const waveform = Array.from({ length: 72 }, (_, index) => index);
+    const voiceAttachment = {
+      id: "voice-note",
+      url: "https://cdn.example/voice-note.webm",
+      name: voiceFile.name,
+      type: "audio",
+      mimeType: voiceFile.type,
+      bytes: voiceFile.size,
+      duration: 4.2,
+      waveform,
+    };
+    const message = {
+      id: "message-audio",
+      conversation_id: conversationId,
+      sender_id: senderId,
+      content: "Attachment",
+      media_url: null,
+      media_type: null,
+      attachments: [],
+      created_at: new Date().toISOString(),
+    };
+    mockUploadMessageAttachment.mockResolvedValue(voiceAttachment);
+    supabase.rpc
+      .mockResolvedValueOnce({ data: message, error: null })
+      .mockResolvedValueOnce({
+        data: {
+          ...message,
+          media_url: voiceAttachment.url,
+          media_type: "audio",
+          attachments: [voiceAttachment],
+        },
+        error: null,
+      });
+
+    await expect(dmMessageService.sendMessage(
+      conversationId,
+      "",
+      senderId,
+      null,
+      [{ file: voiceFile, voiceNote: true, duration: 4.2, waveform }],
+    )).resolves.toMatchObject({ id: "message-audio" });
+
+    expect(mockUploadMessageAttachment).toHaveBeenCalledWith(voiceFile, "grova/messages", {
+      duration: 4.2,
+      waveform,
+    });
+    expect(supabase.rpc).toHaveBeenLastCalledWith("complete_direct_message_attachments", expect.objectContaining({
+      p_media_type: "audio",
+      p_attachments: [voiceAttachment],
+    }));
+  });
+
   it("marks the immediate message failed and releases its preview when upload fails", async () => {
     const uploadError = new Error("Upload failed");
     mockUploadMessageAttachment.mockRejectedValue(uploadError);

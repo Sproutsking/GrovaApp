@@ -517,8 +517,17 @@ class GroupDMService {
   // ==========================================================================
   async sendMessage(groupId, content, currentUser, replyToId = null, files = []) {
     if ((!content?.trim() && !files.length) || !this._userId || !groupId) return null;
-    const selected = validateMessageAttachments(files, 10);
-    const attachments = await Promise.all(selected.map(({ file }) => uploadService.uploadMessageAttachment(file, `grova/groups/${groupId}`)));
+    const attachmentDrafts = files
+      .map((item) => ({ file: item?.file || item, duration: item?.duration, waveform: item?.waveform }))
+      .filter((item) => item.file);
+    const selected = validateMessageAttachments(attachmentDrafts.map((item) => item.file), 10)
+      .map((attachment, index) => ({ ...attachment, draft: attachmentDrafts[index] }));
+    const attachments = await Promise.all(selected.map(({ file, draft }) => draft.duration || draft.waveform
+      ? uploadService.uploadMessageAttachment(file, `grova/groups/${groupId}`, {
+        duration: draft.duration,
+        waveform: draft.waveform,
+      })
+      : uploadService.uploadMessageAttachment(file, `grova/groups/${groupId}`)));
 
     const tempId     = `tmp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const optimistic = {

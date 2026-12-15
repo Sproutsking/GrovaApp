@@ -352,8 +352,11 @@ class DMMessageService {
 
   async sendMessage(conversationId, content, senderId, replyToId = null, files = []) {
     if ((!content?.trim() && !files.length) || !conversationId || !senderId) return null;
-    const rawFiles = files.map((item) => item?.file || item).filter(Boolean);
-    const selected = validateMessageAttachments(rawFiles, 10);
+    const attachmentDrafts = files
+      .map((item) => ({ file: item?.file || item, duration: item?.duration, waveform: item?.waveform }))
+      .filter((item) => item.file);
+    const selected = validateMessageAttachments(attachmentDrafts.map((item) => item.file), 10)
+      .map((attachment, index) => ({ ...attachment, draft: attachmentDrafts[index] }));
     const messageContent = content?.trim() || "Attachment";
     const stagesText = selected.length > 0;
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -366,14 +369,18 @@ class DMMessageService {
       name: file.name || "Attachment",
       mimeType: file.type || null,
       bytes: file.size,
+      ...(selected[index].draft.waveform ? { waveform: selected[index].draft.waveform } : {}),
+      ...(selected[index].draft.duration ? { duration: selected[index].draft.duration } : {}),
     }));
     const previewUrls = previewAttachments.map(({ url }) => url).filter(Boolean);
-    const pendingRecipientAttachments = previewAttachments.map(({ id, type, name, mimeType, bytes }) => ({
+    const pendingRecipientAttachments = previewAttachments.map(({ id, type, name, mimeType, bytes, waveform, duration }) => ({
       id,
       type,
       name,
       mimeType,
       bytes,
+      ...(waveform ? { waveform } : {}),
+      ...(duration ? { duration } : {}),
       pending: true,
     }));
     let previewsRevoked = false;
@@ -494,7 +501,12 @@ class DMMessageService {
 
       if (selected.length) {
         attachments = await Promise.all(
-          selected.map(({ file }) => uploadService.uploadMessageAttachment(file)),
+          selected.map(({ file, draft }) => draft.duration || draft.waveform
+            ? uploadService.uploadMessageAttachment(file, "grova/messages", {
+              duration: draft.duration,
+              waveform: draft.waveform,
+            })
+            : uploadService.uploadMessageAttachment(file)),
         );
       }
       const primary = attachments[0] || null;

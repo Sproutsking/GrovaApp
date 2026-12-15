@@ -3,6 +3,23 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import CommunityMessageInput from "./CommunityMessageInput";
 
+jest.mock("../../Messages/VoiceNoteControl", () => {
+  const ReactModule = require("react");
+  return {
+    __esModule: true,
+    default: ({ disabled, onSend }) => ReactModule.createElement("button", {
+      type: "button",
+      "aria-label": "Record voice note",
+      disabled,
+      onClick: () => onSend({
+        id: "voice-note",
+        file: { name: "voice-note.webm", type: "audio/webm", size: 1200 },
+        voiceNote: true,
+      }),
+    }),
+  };
+});
+
 const originalMatchMedia = window.matchMedia;
 
 const mockMobileViewport = (matches) => {
@@ -53,6 +70,34 @@ describe("CommunityMessageInput keyboard submission", () => {
     render(<CommunityMessageInput value="" onChange={jest.fn()} onSend={jest.fn()} />);
 
     expect(screen.getByPlaceholderText("Type a message...")).toHaveFocus();
+  });
+
+  it("shows a permission-gated microphone control in the shared chat composer", () => {
+    render(
+      <CommunityMessageInput
+        value=""
+        onChange={jest.fn()}
+        onSend={jest.fn()}
+        canAttachFiles={false}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Record voice note" })).toBeDisabled();
+  });
+
+  it("sends a voice note as its own message while preserving the text draft", async () => {
+    const onSend = jest.fn().mockResolvedValue(true);
+    render(<CommunityMessageInput value="Draft text" onChange={jest.fn()} onSend={onSend} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+
+    expect(onSend).toHaveBeenCalledWith(
+      undefined,
+      [expect.objectContaining({ voiceNote: true })],
+      { voiceOnly: true },
+    );
+    expect(screen.getByPlaceholderText("Type a message...")).toHaveValue("Draft text");
   });
 
   it("sends on Enter and preserves Shift+Enter for a newline", async () => {

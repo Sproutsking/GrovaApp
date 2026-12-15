@@ -10,6 +10,7 @@ import { MessageReactionArea } from "./ReactionSystem";
 import WelcomeMemberCard, { getWelcomeMemberId } from "../verification/WelcomeMemberCard";
 import { COMMUNITY_MENTION_PATTERN, resolveCommunityMention } from "../communityMentions";
 import MessageStatusIcon from "../../Messages/MessageStatusIcon";
+import { AudioMessagePlayer } from "../../Messages/VoiceNotePlayer";
 
 const ANNOUNCEMENT_BORDER_STYLES = new Set(["solid", "double", "dashed", "glow"]);
 const ANNOUNCEMENT_COLORS = new Set(["#9cff00", "#38bdf8", "#f59e0b", "#f472b6", "#a78bfa"]);
@@ -127,6 +128,9 @@ const MessageAttachments = ({ message, onImageClick }) => {
             return <div key={`${item.id || item.name}-${index}`} className="msg-attachment-pending" role="status">Uploading {item.name || "attachment"}…</div>;
           }
           return null;
+        }
+        if (item.type === "audio") {
+          return <AudioMessagePlayer key={`${url}-${index}`} src={url} duration={item.duration} waveform={item.waveform} />;
         }
         if (item.type === "video") return <video key={`${url}-${index}`} src={url} controls preload="metadata" style={{ display: "block", width: "100%", maxHeight: 360, borderRadius: 10 }} />;
         return <a key={`${url}-${index}`} href={url} target="_blank" rel="noopener noreferrer" style={{ display: "inline-flex", maxWidth: "100%", color: "#bef264", overflowWrap: "anywhere" }}>{item.name || "Download attachment"}</a>;
@@ -381,7 +385,7 @@ const MessageList = ({
             || originalReplyAttachments.find((item) => item?.url);
           const originalReplyContent = String(originalReply?.content || "").trim();
           const originalReplyPreview = !originalReplyContent || originalReplyContent.toLowerCase() === "attachment"
-            ? originalReplyMedia?.type === "image" ? "Photo" : originalReplyMedia?.type === "video" ? "Video" : "Attachment"
+            ? originalReplyMedia?.type === "image" ? "Photo" : originalReplyMedia?.type === "video" ? "Video" : originalReplyMedia?.type === "audio" ? "Voice note" : "Attachment"
             : originalReplyContent;
           const originalReplyAnnouncementMatch = originalReply ? String(originalReply.content || "").match(/^\[\[announcement:(.*?)\]\]\n([\s\S]*)$/) : null;
           const originalReplyAnnouncementMeta = originalReplyAnnouncementMatch ? parseAnnouncementMetadata(originalReplyAnnouncementMatch[1]) : null;

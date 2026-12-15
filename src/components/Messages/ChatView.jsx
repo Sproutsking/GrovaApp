@@ -612,7 +612,7 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
     clearTimeout(tyTO.current); tyTO.current=setTimeout(()=>dmMessageService.sendTyping(convId,false),2500);
   };
 
-  const handleSend=async(text,replyToId=null,files=[])=>{
+  const handleSend=async(text,replyToId=null,files=[],sendOptions={})=>{
     if((!text?.trim() && !files.length) || blocked)return false;
     clearTimeout(tyTO.current); dmMessageService.sendTyping(convId,false); setReplyTo(null);
     try {
@@ -623,7 +623,7 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
       setTimeout(scrollToBottom,10);
       return true;
     }
-    catch(e){console.error("send:",e);alert(e.message||"Message could not be sent.");return e.messageSent === true;}
+    catch(e){console.error("send:",e);if(!sendOptions.voiceOnly)alert(e.message||"Message could not be sent.");return e.messageSent === true;}
   };
 
   const handleBlock=async()=>{
@@ -848,11 +848,11 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
       {!selectionMode && <CommunityMessageInput
         value={messageInput}
         onChange={(value) => { setMessageInput(value); handleTypingLocal(); }}
-        onSend={(_, files) => {
-          const draft = messageInput;
-          setMessageInput("");
-          return handleSend(draft, replyTo?.id || null, files || []).then((sent) => {
-            if (sent === false) setMessageInput((current) => current || draft);
+        onSend={(_, files, sendOptions = {}) => {
+          const draft = sendOptions.voiceOnly ? "" : messageInput;
+          if (!sendOptions.voiceOnly) setMessageInput("");
+          return handleSend(draft, replyTo?.id || null, files || [], sendOptions).then((sent) => {
+            if (sent === false && !sendOptions.voiceOnly) setMessageInput((current) => current || draft);
             return sent;
           });
         }}

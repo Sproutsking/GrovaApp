@@ -512,6 +512,7 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
   const [showSettings, setShowSettings] = useState(false);
   const [typing,       setTyping]       = useState([]);
   const [sending,      setSending]      = useState(false);
+  const [sendError,    setSendError]    = useState("");
   const [showJump,     setShowJump]     = useState(false);
   const [newMessageId,setNewMessageId]=useState(null);
   const [messageContextMenu, setMessageContextMenu] = useState(null);
@@ -669,23 +670,35 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
   };
 
   // Send — optimistic first, then confirmed
-  const send=async(text=input.trim(), files=[])=>{
-    if ((!text && !files.length)||sending||!group?.id) return;
+  const send=async(text=input.trim(), files=[], sendOptions={})=>{
+    if ((!text && !files.length)||sending||!group?.id) return false;
+    setSendError("");
+    const originalText=input;
     const replyRef=replyTo;
-    setInput(""); setReplyTo(null); setSending(true);
+    if (!sendOptions.voiceOnly) setInput("");
+    setReplyTo(null); setSending(true);
     const previewUrls=[];
     const attachments=files.map((item)=>{
       const file=item?.file||item;
       const url=typeof URL.createObjectURL==="function"?URL.createObjectURL(file):null;
       if(url){previewUrls.push(url);previewUrlsRef.current.add(url);}
-      return {url,name:file.name,type:getMessageAttachmentType(file),mimeType:file.type||null,bytes:file.size,_local:true};
+      return {
+        url,
+        name:file.name,
+        type:getMessageAttachmentType(file),
+        mimeType:file.type||null,
+        bytes:file.size,
+        duration:item.duration,
+        waveform:item.waveform,
+        _local:true,
+      };
     });
     // Create optimistic with BOTH user_id and sender_id set to uid
     const tempId=`tmp_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
     const optimistic={
       id:tempId,_tempId:tempId,_optimistic:true,
       user_id:uid,sender_id:uid,          // ← both fields → isSentByMe will match
-      content:text,
+      content:text||"Attachment",
       attachments,
       media_url:attachments[0]?.url||null,
       media_type:attachments[0]?.type||null,
@@ -698,7 +711,8 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
 
     try {
       const norm={id:uid,full_name:currentUser?.fullName||currentUser?.full_name||"You",avatar_id:currentUser?.avatarId||currentUser?.avatar_id};
-      const msg=await groupDMService.sendMessage(group.id,text,norm,replyRef?.id||null,files.map((item) => item.file || item));
+      const msg=await groupDMService.sendMessage(group.id,text,norm,replyRef?.id||null,files);
+      if (!msg) throw new Error("The group message could not be saved.");
       if (msg) {
         setMessages(prev=>{
           // Replace optimistic with confirmed
@@ -712,9 +726,18 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
           });
         },1000);
       }
+      return true;
     } catch(e){
-      setMessages(prev=>prev.map(m=>m._tempId===tempId?{...m,_failed:true}:m));
+      setMessages(prev=>prev.filter(m=>m._tempId!==tempId));
+      previewUrls.forEach((url)=>{
+        URL.revokeObjectURL(url);
+        previewUrlsRef.current.delete(url);
+      });
+      if (!sendOptions.voiceOnly) setInput(originalText);
+      setReplyTo(replyRef);
       console.warn("[GroupChat] send:",e.message);
+      if (!sendOptions.voiceOnly) setSendError(e?.message || "Message failed to send. Your draft is still here; try again.");
+      return false;
     } finally {setSending(false);}
   };
 
@@ -907,10 +930,11 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
       )}
 
       {/* ── INPUT ── */}
+      {sendError && <div role="alert" style={{ padding: "6px 14px", color: "#fda4af", background: "#1a1113", fontSize: 12 }}>{sendError}</div>}
       {!selectionMode && <CommunityMessageInput
         value={input}
-        onChange={(value) => { setInput(value); handleTyping(); }}
-        onSend={(_, files) => send(input.trim(), files || [])}
+        onChange={(value) => { setInput(value); setSendError(""); handleTyping(); }}
+        onSend={(_, files, sendOptions = {}) => send(sendOptions.voiceOnly ? "" : input.trim(), files || [], sendOptions)}
         disabled={sending}
         placeholder="Message the group…"
         replyTo={replyTo}

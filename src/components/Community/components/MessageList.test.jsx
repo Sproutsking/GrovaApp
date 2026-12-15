@@ -150,6 +150,22 @@ describe("MessageList presentation", () => {
     expect(styles).toContain("--message-tail-fill: #144d37;");
   });
 
+  it("renders audio attachments with an accessible waveform player", () => {
+    renderList([
+      makeMessage({
+        attachments: [{
+          type: "audio",
+          url: "https://media.example.test/voice-note.m4a",
+          duration: 12,
+          waveform: [24, 80, 140],
+        }],
+      }),
+    ]);
+
+    expect(screen.getByRole("button", { name: "Play voice note" })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Voice note playback position" }).getAttribute("aria-valuetext")).toBe("0:00 of 0:12");
+  });
+
   it("passes the welcome message author's profile directly to the welcome card", () => {
     const { getByTestId } = renderList([
       makeMessage({
