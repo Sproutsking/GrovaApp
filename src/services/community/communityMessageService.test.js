@@ -2,6 +2,7 @@ import { supabase } from "../config/supabase";
 import communityState from "./CommunityStateManager";
 import communityMessageService from "./communityMessageService";
 import pushService from "../notifications/pushService";
+import roleService from "./roleService";
 
 jest.mock("../config/supabase", () => ({
   supabase: {
@@ -13,6 +14,11 @@ jest.mock("../config/supabase", () => ({
 jest.mock("../notifications/pushService", () => ({
   __esModule: true,
   default: { sendPushToUser: jest.fn() },
+}));
+
+jest.mock("./roleService", () => ({
+  __esModule: true,
+  default: { getChannelPermissions: jest.fn() },
 }));
 
 jest.mock("../messages/messageDeletionService", () => ({
@@ -47,6 +53,7 @@ describe("communityMessageService message pagination", () => {
     communityState.reset();
     supabase.from.mockReset();
     supabase.rpc.mockReset().mockResolvedValue({ data: [], error: null });
+    roleService.getChannelPermissions.mockReset();
     pushService.sendPushToUser.mockReset().mockResolvedValue({ sent: 1 });
   });
 
@@ -166,5 +173,27 @@ describe("communityMessageService message pagination", () => {
       type: "community_message",
       entityId: "message-2",
     }));
+  });
+
+  it("requires voice-note permission even when general file uploads are allowed", async () => {
+    roleService.getChannelPermissions.mockResolvedValue({
+      attachFiles: true,
+      sendVoiceNotes: false,
+      manageChannels: false,
+    });
+
+    await expect(communityMessageService.sendMessage(
+      "channel-1",
+      "sender-1",
+      "Attachment",
+      {
+        user: { id: "sender-1", username: "sender" },
+        attachments: [{ type: "audio", voiceNote: true }],
+        communityId: "community-1",
+        channel: { id: "channel-1" },
+      },
+    )).rejects.toThrow("You do not have permission to send voice notes in this channel");
+
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });

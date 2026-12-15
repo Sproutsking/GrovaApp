@@ -29,6 +29,7 @@ export const ROLE_PERMISSION_GROUPS = [
     perms: [
       { key: "sendMessages", label: "Send Messages", desc: "Post in text channels" },
       { key: "attachFiles", label: "Attach Files", desc: "Upload images & files" },
+      { key: "sendVoiceNotes", label: "Send Voice Notes", desc: "Record and send voice notes" },
       { key: "embedLinks", label: "Embed Links", desc: "Show link previews" },
       { key: "addReactions", label: "Add Reactions", desc: "React to messages" },
       { key: "useExternalEmojis", label: "External Emojis", desc: "Use emojis from other communities" },

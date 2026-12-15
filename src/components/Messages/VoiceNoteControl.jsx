@@ -27,7 +27,7 @@ const getRecordingMimeType = () => {
   return candidates.find((mimeType) => MediaRecorder.isTypeSupported?.(mimeType)) || "";
 };
 
-const VoiceNoteControl = ({ disabled = false, onSend, maxDuration = MAX_DURATION_SECONDS }) => {
+const VoiceNoteControl = ({ disabled = false, permissionDenied = false, onSend, maxDuration = MAX_DURATION_SECONDS }) => {
   const [state, setState] = useState("idle");
   const [elapsed, setElapsed] = useState(0);
   const [livePeaks, setLivePeaks] = useState([]);
@@ -265,7 +265,7 @@ const VoiceNoteControl = ({ disabled = false, onSend, maxDuration = MAX_DURATION
           onClick={startRecording}
           disabled={disabled}
           aria-label="Record voice note"
-          title="Record voice note"
+          title={permissionDenied ? "Your community role cannot send voice notes in this channel." : "Record voice note"}
         >
           <Mic size={19} />
         </button>

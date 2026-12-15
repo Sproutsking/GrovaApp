@@ -136,16 +136,20 @@ class CommunityMessageService {
       throw new Error("User data is required");
     }
     if (options.attachments?.length) {
+      const hasVoiceNotes = options.attachments.some((attachment) => attachment?.voiceNote === true);
+      const hasRegularAttachments = options.attachments.some((attachment) => attachment?.voiceNote !== true);
       const channelPermissions = options.communityId && options.channel
         ? await roleService.getChannelPermissions(
           options.communityId,
           userId,
           options.channel,
-          ["attachFiles", "manageChannels"],
+          ["attachFiles", "sendVoiceNotes", "manageChannels"],
         )
         : {};
-      const canAttach = channelPermissions.attachFiles || channelPermissions.manageChannels;
-      if (!canAttach) {
+      if (hasVoiceNotes && !channelPermissions.sendVoiceNotes && !channelPermissions.manageChannels) {
+        throw new Error("You do not have permission to send voice notes in this channel");
+      }
+      if (hasRegularAttachments && !channelPermissions.attachFiles && !channelPermissions.manageChannels) {
         throw new Error("You do not have permission to upload files in this channel");
       }
     }

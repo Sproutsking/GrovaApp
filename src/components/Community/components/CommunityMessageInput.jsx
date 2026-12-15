@@ -33,6 +33,7 @@ const CommunityMessageInput = ({
   channelType = "text",
   canManageAnnouncement = true,
   canAttachFiles = true,
+  canSendVoiceNotes = true,
   focusOnMount = false,
 }) => {
   const [showMediaPopup, setShowMediaPopup] = useState(false);
@@ -81,7 +82,9 @@ const CommunityMessageInput = ({
     const hasContent = trimmed || selectedEmojis.length > 0 || selectedGif || selectedMeme || filesToSend.length > 0;
     const isAnnouncementLocked = channelType === "announcement" && !canManageAnnouncement && !replyTo;
 
-    if (!hasContent || disabled || sendingRef.current || isAnnouncementLocked || (filesToSend.length > 0 && !canAttachFiles)) return false;
+    if (!hasContent || disabled || sendingRef.current || isAnnouncementLocked
+      || (filesToSend.length > 0 && !canAttachFiles && !sendOptions.voiceOnly)
+      || (sendOptions.voiceOnly && !canSendVoiceNotes)) return false;
 
     sendingRef.current = true;
     setIsSending(true);
@@ -117,7 +120,7 @@ const CommunityMessageInput = ({
       sendingRef.current = false;
       setIsSending(false);
     }
-  }, [value, selectedEmojis, selectedGif, selectedMeme, selectedFiles, announcementTitle, announcementBorderStyle, announcementBorderColor, channelType, disabled, canManageAnnouncement, canAttachFiles, replyTo, onSend]);
+  }, [value, selectedEmojis, selectedGif, selectedMeme, selectedFiles, announcementTitle, announcementBorderStyle, announcementBorderColor, channelType, disabled, canManageAnnouncement, canAttachFiles, canSendVoiceNotes, replyTo, onSend]);
 
   const handleKeyDown = useCallback((e) => {
     if (mentionQuery && mentionOptionsRef.current.length) {
@@ -408,7 +411,8 @@ const CommunityMessageInput = ({
           <Plus size={20} />
         </button>
         <VoiceNoteControl
-          disabled={!canAttachFiles || disabled || isSending || isAnnouncementLocked || Boolean(editingMessage)}
+          disabled={!canSendVoiceNotes || disabled || isSending || isAnnouncementLocked || Boolean(editingMessage)}
+          permissionDenied={!canSendVoiceNotes}
           onSend={(voiceNote) => handleSend([voiceNote], { voiceOnly: true })}
         />
 

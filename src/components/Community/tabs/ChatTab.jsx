@@ -377,7 +377,7 @@ const ChatTab = ({
       community.id,
       userId,
       selectedChannel,
-      ["sendMessages", "addReactions", "attachFiles", "mentionEveryone", "manageMessages"],
+      ["sendMessages", "addReactions", "attachFiles", "sendVoiceNotes", "mentionEveryone", "manageMessages"],
     )
       .then((permissions) => { if (active) setChannelPermissions(permissions); })
       .catch(() => { if (active) setChannelPermissions({}); });
@@ -780,6 +780,10 @@ const ChatTab = ({
   const handleSendMessage = async (announcement = undefined, selectedFiles = [], sendOptions = {}) => {
     const content = sendOptions.voiceOnly ? "Attachment" : messageInput.trim();
     if ((!content && !selectedFiles?.length) || sending || !selectedChannel?.id) return false;
+    if ((sendOptions.voiceOnly || selectedFiles.some((item) => item.voiceNote)) && !canSendVoiceNotes) {
+      alert("Your role cannot send voice notes in this channel.");
+      return false;
+    }
     if (selectedChannel?.is_locked && !userPermissions.administrator && community?.owner_id !== userId) {
       alert("This channel is locked. You can only read messages here.");
       return false;
@@ -814,6 +818,18 @@ const ChatTab = ({
         ? channels.find((channel) => channel.name?.toLowerCase() === "general" && channel.type === "text")
         : selectedChannel;
       if (!replyChannel?.id) throw new Error("A general channel is required to reply to this post.");
+      if (sendOptions.voiceOnly || selectedFiles.some((item) => item.voiceNote)) {
+        const targetPermissions = await roleService.getChannelPermissions(
+          community.id,
+          userId,
+          replyChannel,
+          ["sendVoiceNotes", "manageChannels"],
+        );
+        if (!targetPermissions.sendVoiceNotes && !targetPermissions.manageChannels) {
+          alert("Your role cannot send voice notes in this channel.");
+          return false;
+        }
+      }
       let avatarId = currentUser?.avatar_id;
       if (!avatarId && currentUser?.avatar?.includes("/")) {
         const parts = currentUser.avatar.split("/");
@@ -839,8 +855,12 @@ const ChatTab = ({
       const attachments = await Promise.all(selectedFiles.map((item) => {
         const file = item.file || item;
         const folder = `grova/communities/${community.id}/${replyChannel.id}`;
-        return item.duration || item.waveform
-          ? uploadService.uploadMessageAttachment(file, folder, { duration: item.duration, waveform: item.waveform })
+        return item.duration || item.waveform || item.voiceNote
+          ? uploadService.uploadMessageAttachment(file, folder, {
+            duration: item.duration,
+            waveform: item.waveform,
+            voiceNote: item.voiceNote,
+          })
           : uploadService.uploadMessageAttachment(file, folder);
       }));
       await communityMessageService.sendMessage(
@@ -953,6 +973,11 @@ const ChatTab = ({
     Object.prototype.hasOwnProperty.call(channelPermissions, "attachFiles")
       ? channelPermissions.attachFiles === true
       : userPermissions.attachFiles === true
+  );
+  const canSendVoiceNotes = isOwner || hasAdminOverride || userPermissions.manageChannels === true || (
+    Object.prototype.hasOwnProperty.call(channelPermissions, "sendVoiceNotes")
+      ? channelPermissions.sendVoiceNotes === true
+      : userPermissions.sendVoiceNotes === true
   );
   const canAddReactions = isOwner || (
     Object.prototype.hasOwnProperty.call(channelPermissions, "addReactions")
@@ -1403,6 +1428,7 @@ const ChatTab = ({
             channelType={selectedChannel?.type}
             canManageAnnouncement={canManageChannels}
             canAttachFiles={canAttachFiles}
+            canSendVoiceNotes={canSendVoiceNotes}
           />
         </div>}
       </div>

@@ -28,6 +28,7 @@ class RoleModel {
       // Messaging permissions
       sendMessages: true,
       attachFiles: true,
+      sendVoiceNotes: true,
       embedLinks: true,
       addReactions: true,
       useExternalEmojis: false,
@@ -222,6 +223,7 @@ class RoleModel {
       permissions: {
         sendMessages: true,
         attachFiles: true,
+        sendVoiceNotes: true,
         embedLinks: true,
         addReactions: true,
         useExternalEmojis: true,
@@ -272,6 +274,7 @@ class RoleModel {
       permissions: {
         sendMessages: true,
         attachFiles: true,
+        sendVoiceNotes: true,
         embedLinks: true,
         addReactions: true,
         useSlashCommands: true,

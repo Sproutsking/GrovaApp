@@ -32,6 +32,7 @@ describe("message attachment uploads", () => {
     const result = await uploadService.uploadMessageAttachment(audio, "grova/messages", {
       duration: 12,
       waveform: [20, 40, 60],
+      voiceNote: true,
     });
 
     expect(global.fetch).toHaveBeenCalledWith(
@@ -44,6 +45,7 @@ describe("message attachment uploads", () => {
       bytes: 1200,
       duration: 12,
       waveform: [20, 40, 60],
+      voiceNote: true,
       url: "https://res.cloudinary.com/example/video/upload/voice.webm",
     }));
   });

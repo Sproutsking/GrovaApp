@@ -1,7 +1,7 @@
 // components/Community/modals/ChannelPermissionsModal.jsx
 // Per-channel permission overrides: which roles can view / send / react, etc.
 import React, { useState, useEffect } from "react";
-import { X, Lock, MessageSquare, Eye, Smile, Paperclip, AtSign, Shield, Search, Check, RotateCcw } from "lucide-react";
+import { X, Lock, MessageSquare, Eye, Smile, Paperclip, AtSign, Shield, Search, Check, RotateCcw, Mic } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
 import { groupVerificationRoles } from "../verification/verificationConfig";
 import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
@@ -11,13 +11,14 @@ const PERMISSIONS = [
   { key: "sendMessages",     icon: MessageSquare, label: "Send Messages",      desc: "Post messages in this channel" },
   { key: "addReactions",     icon: Smile,         label: "Add Reactions",      desc: "React to messages with emoji" },
   { key: "attachFiles",      icon: Paperclip,     label: "Attach Files",       desc: "Upload images and files" },
+  { key: "sendVoiceNotes",   icon: Mic,           label: "Send Voice Notes",   desc: "Record and send voice notes" },
   { key: "mentionEveryone",  icon: AtSign,        label: "@everyone / @here",  desc: "Ping all members or online members" },
   { key: "manageMessages",   icon: Shield,        label: "Manage Messages",    desc: "Delete or pin any message" },
 ];
 
 const PERMISSION_GROUPS = [
   { label: "Channel access", permissions: ["viewChannel"] },
-  { label: "Messages", permissions: ["sendMessages", "addReactions", "attachFiles", "mentionEveryone"] },
+  { label: "Messages", permissions: ["sendMessages", "addReactions", "attachFiles", "sendVoiceNotes", "mentionEveryone"] },
   { label: "Moderation", permissions: ["manageMessages"] },
 ];
 const STATES = ["inherit", "allow", "deny"];

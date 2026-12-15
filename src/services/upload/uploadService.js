@@ -368,6 +368,7 @@ class UploadService {
       height: result.height || null,
       duration,
       ...(waveform ? { waveform } : {}),
+      ...(type === "audio" && attachmentMetadata.voiceNote === true ? { voiceNote: true } : {}),
     };
   }
 

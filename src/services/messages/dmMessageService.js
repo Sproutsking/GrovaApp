@@ -353,7 +353,7 @@ class DMMessageService {
   async sendMessage(conversationId, content, senderId, replyToId = null, files = []) {
     if ((!content?.trim() && !files.length) || !conversationId || !senderId) return null;
     const attachmentDrafts = files
-      .map((item) => ({ file: item?.file || item, duration: item?.duration, waveform: item?.waveform }))
+      .map((item) => ({ file: item?.file || item, duration: item?.duration, waveform: item?.waveform, voiceNote: item?.voiceNote }))
       .filter((item) => item.file);
     const selected = validateMessageAttachments(attachmentDrafts.map((item) => item.file), 10)
       .map((attachment, index) => ({ ...attachment, draft: attachmentDrafts[index] }));
@@ -371,9 +371,10 @@ class DMMessageService {
       bytes: file.size,
       ...(selected[index].draft.waveform ? { waveform: selected[index].draft.waveform } : {}),
       ...(selected[index].draft.duration ? { duration: selected[index].draft.duration } : {}),
+      ...(selected[index].draft.voiceNote ? { voiceNote: true } : {}),
     }));
     const previewUrls = previewAttachments.map(({ url }) => url).filter(Boolean);
-    const pendingRecipientAttachments = previewAttachments.map(({ id, type, name, mimeType, bytes, waveform, duration }) => ({
+    const pendingRecipientAttachments = previewAttachments.map(({ id, type, name, mimeType, bytes, waveform, duration, voiceNote }) => ({
       id,
       type,
       name,
@@ -381,6 +382,7 @@ class DMMessageService {
       bytes,
       ...(waveform ? { waveform } : {}),
       ...(duration ? { duration } : {}),
+      ...(voiceNote ? { voiceNote: true } : {}),
       pending: true,
     }));
     let previewsRevoked = false;
@@ -501,10 +503,11 @@ class DMMessageService {
 
       if (selected.length) {
         attachments = await Promise.all(
-          selected.map(({ file, draft }) => draft.duration || draft.waveform
+          selected.map(({ file, draft }) => draft.duration || draft.waveform || draft.voiceNote
             ? uploadService.uploadMessageAttachment(file, "grova/messages", {
               duration: draft.duration,
               waveform: draft.waveform,
+              voiceNote: draft.voiceNote,
             })
             : uploadService.uploadMessageAttachment(file)),
         );

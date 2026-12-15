@@ -126,6 +126,7 @@ class RoleService {
     return {
       sendMessages: false,
       attachFiles: false,
+      sendVoiceNotes: false,
       embedLinks: false,
       addReactions: true,
       useExternalEmojis: false,

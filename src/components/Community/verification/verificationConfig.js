@@ -6,7 +6,7 @@ export const METHOD_META = {
   reaction: { label: "Reaction check", blurb: "Members choose the correct labeled answer." },
 };
 export const DANGEROUS_PERMS = ["administrator", "manageRoles", "assignRoles", "manageCommunity", "manageChannels", "kickMembers", "banMembers", "manageMessages", "timeoutMembers"];
-export const SAFE_MEMBER_PERMS = { viewChannels: true, sendMessages: true, attachFiles: true, embedLinks: true, addReactions: true, readMessageHistory: true, viewMembers: true, changeOwnNickname: true, useSlashCommands: true };
+export const SAFE_MEMBER_PERMS = { viewChannels: true, sendMessages: true, attachFiles: true, sendVoiceNotes: true, embedLinks: true, addReactions: true, readMessageHistory: true, viewMembers: true, changeOwnNickname: true, useSlashCommands: true };
 
 export const newId = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
 

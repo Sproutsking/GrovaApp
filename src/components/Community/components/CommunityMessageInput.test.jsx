@@ -72,17 +72,37 @@ describe("CommunityMessageInput keyboard submission", () => {
     expect(screen.getByPlaceholderText("Type a message...")).toHaveFocus();
   });
 
-  it("shows a permission-gated microphone control in the shared chat composer", () => {
+  it("disables the microphone when the voice-note permission is denied", () => {
     render(
       <CommunityMessageInput
         value=""
         onChange={jest.fn()}
         onSend={jest.fn()}
-        canAttachFiles={false}
+        canSendVoiceNotes={false}
       />,
     );
 
     expect(screen.getByRole("button", { name: "Record voice note" })).toBeDisabled();
+  });
+
+  it("allows voice notes when file uploads are disabled but voice notes are allowed", async () => {
+    const onSend = jest.fn().mockResolvedValue(true);
+    render(
+      <CommunityMessageInput
+        value=""
+        onChange={jest.fn()}
+        onSend={onSend}
+        canAttachFiles={false}
+        canSendVoiceNotes
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(
+      undefined,
+      [expect.objectContaining({ voiceNote: true })],
+      { voiceOnly: true },
+    ));
   });
 
   it("sends a voice note as its own message while preserving the text draft", async () => {

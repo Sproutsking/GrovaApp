@@ -209,6 +209,7 @@ describe("direct message attachment sending", () => {
       type: "audio",
       mimeType: voiceFile.type,
       bytes: voiceFile.size,
+      voiceNote: true,
       duration: 4.2,
       waveform,
     };
@@ -246,10 +247,11 @@ describe("direct message attachment sending", () => {
     expect(mockUploadMessageAttachment).toHaveBeenCalledWith(voiceFile, "grova/messages", {
       duration: 4.2,
       waveform,
+      voiceNote: true,
     });
     expect(supabase.rpc).toHaveBeenLastCalledWith("complete_direct_message_attachments", expect.objectContaining({
       p_media_type: "audio",
-      p_attachments: [voiceAttachment],
+      p_attachments: [expect.objectContaining({ voiceNote: true })],
     }));
   });
 

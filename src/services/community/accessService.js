@@ -22,7 +22,7 @@ export function getEffectiveRole(roles) {
 export function accessRuleAllowsPermission(access, permission) {
   if (!access?.restricted) return true;
   if (!access.canView) return false;
-  return !["sendMessages", "attachFiles", "mentionEveryone"].includes(permission) || access.canSend;
+  return !["sendMessages", "attachFiles", "sendVoiceNotes", "mentionEveryone"].includes(permission) || access.canSend;
 }
 
 export function resolveChannelPermission({ access, permission, channelOverride, categoryOverride, roleDefault }) {

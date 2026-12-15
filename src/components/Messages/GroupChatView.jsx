@@ -690,6 +690,7 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         bytes:file.size,
         duration:item.duration,
         waveform:item.waveform,
+        voiceNote:item.voiceNote,
         _local:true,
       };
     });

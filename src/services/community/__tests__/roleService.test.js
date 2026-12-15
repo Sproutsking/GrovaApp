@@ -82,6 +82,7 @@ describe("RoleService.reorderRoles", () => {
         sendMessages: true,
         addReactions: true,
         attachFiles: true,
+        sendVoiceNotes: true,
         mentionEveryone: false,
         manageMessages: false,
       },
@@ -100,18 +101,23 @@ describe("RoleService.reorderRoles", () => {
     supabase.from.mockImplementation((table) => queryFor(
       table === "channel_permission_overrides"
         ? [{ permission: "sendMessages", state: "deny" }]
-        : [{ permission: "attachFiles", state: "deny" }, { permission: "mentionEveryone", state: "allow" }],
+        : [
+          { permission: "attachFiles", state: "deny" },
+          { permission: "sendVoiceNotes", state: "deny" },
+          { permission: "mentionEveryone", state: "allow" },
+        ],
     ));
 
     await expect(roleService.getChannelPermissions(
       "community-1",
       "user-1",
       { id: "channel-1", category_id: "category-1", is_private: false },
-      ["sendMessages", "addReactions", "attachFiles", "mentionEveryone", "manageMessages"],
+      ["sendMessages", "addReactions", "attachFiles", "sendVoiceNotes", "mentionEveryone", "manageMessages"],
     )).resolves.toEqual({
       sendMessages: false,
       addReactions: true,
       attachFiles: false,
+      sendVoiceNotes: false,
       mentionEveryone: true,
       manageMessages: false,
     });
