@@ -263,16 +263,20 @@ provider API calls stay on the server. Apply
 `supabase/migrations/091_distribution_publish_support.sql` and deploy the
 function before using this flow.
 
-The publisher currently supports text-only posts on X and LinkedIn, text or a
-single image on Facebook Pages, and one image on an Instagram Professional
-account. It intentionally rejects unsupported media formats rather than
-silently omitting media. Facebook and Instagram require exactly one authorized
+The publisher supports text, up to four images or one MP4 video on X; text,
+one image, or one video on Facebook Pages; one image or video (published as a
+Reel) on Instagram Professional accounts; and text, one image, or one MP4 video
+on LinkedIn. Unsupported combinations fail explicitly rather than silently
+dropping media. Facebook and Instagram require exactly one authorized
 publishing target; ambiguous account/page selection is reported as an error.
-Provider scopes, approvals, and deployment configuration are still required.
+X image publishing requires the `media` scope. Provider scopes, approvals, and
+deployment configuration are still required.
+
 The X budget and EP billing controls additionally require migration
 `supabase/migrations/161_x_api_budget_and_publish_ep.sql` and the matching
 `sync-x-evidence`, `inbound-sync`, and `publish-social-post` Edge Function
-versions to be deployed together.
+versions to be deployed together. Secure social publishing credentials also
+require migration `supabase/migrations/165_secure_social_publishing_tokens.sql`.
 
 ### X refresh and EP billing
 

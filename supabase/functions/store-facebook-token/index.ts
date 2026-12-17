@@ -50,10 +50,29 @@ serve(async (req) => {
       return json({ error: "A valid Facebook access token and selected Page are required." }, 400);
     }
 
+    const appId = Deno.env.get("META_APP_ID") || "";
+    const appSecret = Deno.env.get("META_APP_SECRET") || "";
+    if (!appId || !appSecret) {
+      return json({ error: "Facebook long-lived token exchange is not configured. Set META_APP_ID and META_APP_SECRET on the server." }, 500);
+    }
+    const exchangeUrl = new URL("https://graph.facebook.com/v27.0/oauth/access_token");
+    exchangeUrl.search = new URLSearchParams({
+      grant_type: "fb_exchange_token",
+      client_id: appId,
+      client_secret: appSecret,
+      fb_exchange_token: accessToken,
+    }).toString();
+    const exchanged = await providerJson(await fetch(exchangeUrl));
+    const longLivedToken = typeof exchanged.access_token === "string" ? exchanged.access_token : "";
+    const expiresIn = Number(exchanged.expires_in);
+    if (!longLivedToken || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+      throw new Error("Facebook did not return a usable long-lived account credential.");
+    }
+
     const pageUrl = new URL("https://graph.facebook.com/v27.0/me/accounts");
     pageUrl.search = new URLSearchParams({
       fields: "id,name,instagram_business_account{id}",
-      access_token: accessToken,
+      access_token: longLivedToken,
     }).toString();
     const pageResult = await providerJson(await fetch(pageUrl));
     const page = Array.isArray(pageResult.data)
@@ -71,13 +90,14 @@ serve(async (req) => {
     }, { onConflict: "user_id,provider" }).select("id").single();
     if (connectionError) throw new Error(`Facebook authorized, but Xeevia could not save the account connection: ${connectionError.message}`);
 
-    const encryptedToken = await encryptSocialToken(accessToken);
+    const encryptedToken = await encryptSocialToken(longLivedToken);
     const { error: tokenError } = await admin.from("tokens").upsert({
       connection_id: connection.id,
       encrypted_token: encryptedToken,
       refresh_token: null,
-      expires_at: null,
+      expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
       revoked: false,
+      refresh_locked_until: null,
     }, { onConflict: "connection_id" });
     if (tokenError) throw new Error(`Facebook authorized, but Xeevia could not securely save the account credential: ${tokenError.message}`);
 

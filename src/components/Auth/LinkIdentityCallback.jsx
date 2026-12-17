@@ -62,6 +62,7 @@ export default function LinkIdentityCallback() {
           || latestIdentity.id;
         const providerToken = data.session.provider_token || exchanged.session.provider_token;
         const providerRefreshToken = data.session.provider_refresh_token || exchanged.session.provider_refresh_token || null;
+        let publishingAccessStored = false;
         const { data: connection, error: connectionError } = await supabase.from("connections").upsert({
           user_id: userData.user.id,
           provider: pending.platform,
@@ -72,20 +73,35 @@ export default function LinkIdentityCallback() {
         if (connectionError) throw new Error(`Identity verified, but connection tracking failed: ${connectionError.message}`);
 
         if (providerToken && connection?.id) {
-          const { error: tokenError } = await supabase.from("tokens").upsert({
-            connection_id: connection.id,
-            encrypted_token: providerToken,
-            refresh_token: providerRefreshToken,
-            expires_at: null,
-            revoked: false,
-          }, { onConflict: "connection_id" });
-          if (tokenError) throw new Error(`Identity connected, but permission storage failed: ${tokenError.message}`);
+          if (["x", "linkedin"].includes(pending.platform)) {
+            const { data: stored, error: tokenError } = await supabase.functions.invoke("store-social-token", {
+              body: {
+                platform: pending.platform,
+                accessToken: providerToken,
+                refreshToken: providerRefreshToken,
+              },
+            });
+            if (tokenError || !stored?.connectionId) {
+              throw new Error(`Identity connected, but secure permission storage failed: ${tokenError?.message || "No connection was returned."}`);
+            }
+            publishingAccessStored = true;
+          } else if (pending.platform !== "facebook" && pending.platform !== "instagram") {
+            const { error: tokenError } = await supabase.from("tokens").upsert({
+              connection_id: connection.id,
+              encrypted_token: providerToken,
+              refresh_token: providerRefreshToken,
+              expires_at: null,
+              revoked: false,
+            }, { onConflict: "connection_id" });
+            if (tokenError) throw new Error(`Identity connected, but permission storage failed: ${tokenError.message}`);
+            publishingAccessStored = true;
+          }
         }
         sessionStorage.removeItem(PENDING_LINK_KEY);
 
         if (!mounted) return;
         setStatus("success");
-        setMessage(providerToken
+        setMessage(publishingAccessStored
           ? `${pending.platform} is now connected to this Xeevia account.`
           : `${pending.platform} is linked. Posting access was not granted, so reconnect with publishing permissions to publish.`);
         window.history.replaceState({}, "", "/");

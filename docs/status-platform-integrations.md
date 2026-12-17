@@ -31,13 +31,21 @@ INSTAGRAM_APP_ID
 INSTAGRAM_APP_SECRET
 INSTAGRAM_REDIRECT_URI
 SOCIAL_TOKEN_ENCRYPTION_KEY
+META_APP_ID
+META_APP_SECRET
+X_CLIENT_ID
+X_CLIENT_SECRET
+LINKEDIN_CLIENT_ID
+LINKEDIN_CLIENT_SECRET
 ```
 
 The Account → Identity Instagram button uses Instagram Business Login directly; Facebook Login is a separate Facebook connection used for Page publishing and eligible Story imports. If the Instagram button opens Facebook authorization, the deployed frontend is stale or the frontend build is missing `REACT_APP_INSTAGRAM_APP_ID`. Rebuild and deploy the frontend with the Meta-provided Instagram App ID, and register the exact `/auth-social-callback.html` URL in both the Instagram app and the server-side `INSTAGRAM_REDIRECT_URI`.
 
-Generate `SOCIAL_TOKEN_ENCRYPTION_KEY` as a random 32-byte value encoded in Base64 (for example, `openssl rand -base64 32`). Xeevia uses it only inside Edge Functions to encrypt Facebook and Instagram access tokens at rest; losing or rotating it without re-encrypting stored tokens requires users to reconnect both accounts.
+Generate `SOCIAL_TOKEN_ENCRYPTION_KEY` as a random 32-byte value encoded in Base64 (for example, `openssl rand -base64 32`). Xeevia uses it only inside Edge Functions to encrypt X, Facebook, Instagram, and LinkedIn access and refresh tokens at rest. Losing or rotating it without re-encrypting stored tokens requires affected users to reconnect.
 
-Facebook and Instagram tokens are stored encrypted and are no longer readable through the browser's account-owned token-table policy. Existing Facebook or Instagram connections must be reconnected once after deploying this change so their credentials are migrated to server-side encryption. Until then, the affected platform will ask to reconnect.
+Publishing credentials are stored through authenticated Edge Functions, encrypted at rest, and excluded from browser token-table access. Migration `165_secure_social_publishing_tokens.sql` revokes legacy plaintext X and LinkedIn credentials; users with those older links must authorize publishing once after deployment. Their account links remain in Xeevia and show that publishing access needs reconnection.
+
+Facebook credentials are exchanged server-side for a long-lived token before storage. Facebook does not provide a general refresh-token flow, so eventual provider expiry or revocation can still require authorization again. X and LinkedIn refresh automatically when their OAuth app configuration returns a provider refresh token and the corresponding refresh credentials are configured. Provider approval and product eligibility determine whether refresh tokens are issued; if a provider refuses refresh, Xeevia keeps the account link and marks publishing as requiring reconnection.
 
 For Story imports, the Facebook Login app must also request `instagram_basic`, `pages_show_list`, and `pages_read_engagement`. Xeevia's Facebook account connection requests those scopes; the user must authorize the Facebook account that manages the Page linked to the Instagram Professional account. The Instagram publishing link itself continues to open Instagram Business Login, not Facebook Login.
 
@@ -50,14 +58,18 @@ See Meta's [Business Login guide](https://developers.facebook.com/docs/instagram
 Deploy the changed functions after configuring the secrets:
 
 ```sh
+supabase functions deploy store-social-token
+supabase functions deploy unlink-social-connection
 supabase functions deploy instagram-oauth-exchange
 supabase functions deploy store-facebook-token
 supabase functions deploy publish-instagram-story
 supabase functions deploy import-instagram-stories
+supabase functions deploy sync-x-evidence
 supabase functions deploy publish-social-post
+supabase functions deploy inbound-sync
 ```
 
-The Meta app must be in the appropriate live mode and have the required access/review for the accounts that will connect. Xeevia refreshes Instagram Login tokens shortly before expiry; reconnect when a token has already expired or Meta revokes access.
+Apply migration `165_secure_social_publishing_tokens.sql` before deploying the client and Edge Functions. Configure the secrets above first. The Meta app must be in the appropriate live mode and have the required access/review for the accounts that will connect. Xeevia refreshes Instagram Login tokens shortly before expiry and refreshes X/LinkedIn when provider credentials permit it. X requires the `offline.access` scope; LinkedIn programmatic refresh requires an approved Marketing Developer Platform partner application. Reconnect if the provider has revoked access or no longer accepts refresh.
 
 ## Telegram and WhatsApp personal accounts
 

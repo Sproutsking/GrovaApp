@@ -101,14 +101,18 @@ serve(async (req) => {
     }, { onConflict: "user_id,provider" }).select("id").single();
     if (connectionError) throw new Error(`Instagram authorized, but Xeevia could not save the account connection: ${connectionError.message}`);
 
-    const expiresIn = Number(longToken.expires_in) || 0;
+    const expiresIn = Number(longToken.expires_in);
+    if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+      throw new Error("Instagram did not return a usable credential expiry. Reconnect and try again.");
+    }
     const encryptedToken = await encryptSocialToken(longToken.access_token);
     const { error: tokenError } = await admin.from("tokens").upsert({
       connection_id: connection.id,
       encrypted_token: encryptedToken,
       refresh_token: null,
-      expires_at: expiresIn > 0 ? new Date(Date.now() + expiresIn * 1000).toISOString() : null,
+      expires_at: new Date(Date.now() + expiresIn * 1000).toISOString(),
       revoked: false,
+      refresh_locked_until: null,
     }, { onConflict: "connection_id" });
     if (tokenError) throw new Error(`Instagram authorized, but Xeevia could not securely save the account credential: ${tokenError.message}`);
 

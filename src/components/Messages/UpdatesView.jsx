@@ -43,6 +43,9 @@ export const registerUpdatesBadgeSetter = (fn) => { _badgeSetter = fn; };
 const TIER_LIMITS   = { free: 5, silver: 10, gold: 18, diamond: 30 };
 const STORY_MS      = 5500;
 const CHAR_MAX      = 280;
+// External status integrations are intentionally commented out: platform APIs
+// don't expose the friends' private status feeds users see in those apps.
+const EXTERNAL_STATUS_INTEGRATIONS_ENABLED = false;
 
 async function getFunctionErrorMessage(error, fallback) {
   try {
@@ -1044,15 +1047,19 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
               ))}
               <input ref={fileRef} type="file" accept="image/*,video/*" style={{display:"none"}} onChange={(e)=>handleFile(e.target.files?.[0])} onClick={(e)=>{e.target.value="";}}/>
             </div>
-            <div style={{padding:"0 18px"}}>
-              <button type="button" className="as-pick-card" disabled={atLimit || saving} onClick={importInstagramStories} style={{width:"100%",opacity:atLimit || saving ? 0.55 : 1}}>
-                <div className="as-pick-icon as-pp"><Ic.Camera/></div>
-                <div className="as-pick-info"><span className="as-pick-label">{saving ? "Importing…" : "Import my Instagram Stories"}</span><span className="as-pick-desc">Your own active Stories from a connected Professional account</span></div>
-                <span className="as-pick-arrow">→</span>
-              </button>
-              <p className="as-share-hint">Imports your own active Stories only. Reading requires the linked Instagram Professional account plus its connected Facebook Page authorization; Stories from accounts you follow are not accessible.</p>
-            </div>
-            {instagramImportMessage && <div className="as-share-hint" role="status" style={{padding:"0 18px"}}>{instagramImportMessage}</div>}
+            {EXTERNAL_STATUS_INTEGRATIONS_ENABLED && (
+              <>
+                <div style={{padding:"0 18px"}}>
+                  <button type="button" className="as-pick-card" disabled={atLimit || saving} onClick={importInstagramStories} style={{width:"100%",opacity:atLimit || saving ? 0.55 : 1}}>
+                    <div className="as-pick-icon as-pp"><Ic.Camera/></div>
+                    <div className="as-pick-info"><span className="as-pick-label">{saving ? "Importing…" : "Import my Instagram Stories"}</span><span className="as-pick-desc">Your own active Stories from a connected Professional account</span></div>
+                    <span className="as-pick-arrow">→</span>
+                  </button>
+                  <p className="as-share-hint">Imports your own active Stories only. Reading requires the linked Instagram Professional account plus its connected Facebook Page authorization; Stories from accounts you follow are not accessible.</p>
+                </div>
+                {instagramImportMessage && <div className="as-share-hint" role="status" style={{padding:"0 18px"}}>{instagramImportMessage}</div>}
+              </>
+            )}
             <SoundRow/>
             {saving && (
               <div className="as-prog-wrap">
@@ -1168,29 +1175,31 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
               <Ic.Clock/>
               <span>Expires {expAt.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}, {expAt.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})}</span>
             </div>
-            <div className="as-share-destinations">
-              <p className="as-section-lbl">Also distribute to</p>
-              <p className="as-share-hint">Choose destinations now. Instagram uses its connected Professional account; other apps use your device share sheet.</p>
-              <div className="as-share-platforms">
-                {EXTERNAL_STATUS_PLATFORMS.map(({ id, label, Icon, color }) => {
-                  const selected = shareTargets.includes(id);
-                  return (
-                    <button
-                      type="button"
-                      key={id}
-                      className={`as-share-platform${selected ? " is-selected" : ""}`}
-                      aria-pressed={selected}
-                      onClick={() => setShareTargets((targets) => selected ? targets.filter((target) => target !== id) : [...targets, id])}
-                    >
-                      <span className="as-share-platform-icon" style={{ color }}><Icon size={16} /></span>
-                      <span>{label}</span>
-                      <span className="as-share-platform-check">{selected ? <Ic.Check /> : ""}</span>
-                    </button>
-                  );
-                })}
+            {EXTERNAL_STATUS_INTEGRATIONS_ENABLED && (
+              <div className="as-share-destinations">
+                <p className="as-section-lbl">Also distribute to</p>
+                <p className="as-share-hint">Choose destinations now. Instagram uses its connected Professional account; other apps use your device share sheet.</p>
+                <div className="as-share-platforms">
+                  {EXTERNAL_STATUS_PLATFORMS.map(({ id, label, Icon, color }) => {
+                    const selected = shareTargets.includes(id);
+                    return (
+                      <button
+                        type="button"
+                        key={id}
+                        className={`as-share-platform${selected ? " is-selected" : ""}`}
+                        aria-pressed={selected}
+                        onClick={() => setShareTargets((targets) => selected ? targets.filter((target) => target !== id) : [...targets, id])}
+                      >
+                        <span className="as-share-platform-icon" style={{ color }}><Icon size={16} /></span>
+                        <span>{label}</span>
+                        <span className="as-share-platform-check">{selected ? <Ic.Check /> : ""}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="as-share-hint">Instagram publishes the saved photo/video to your linked Professional account. Other apps use your device’s share sheet. Text overlays, music, and expiry may not transfer; Telegram personal accounts require manual handoff.</p>
               </div>
-              <p className="as-share-hint">Instagram publishes the saved photo/video to your linked Professional account. Other apps use your device’s share sheet. Text overlays, music, and expiry may not transfer; Telegram personal accounts require manual handoff.</p>
-            </div>
+            )}
             {err && <div className="as-err">{err}</div>}
             <button className={`as-share-btn${saving?" as-saving":""}`} onClick={handleShare} disabled={saving||!canNext} style={{marginBottom:"max(env(safe-area-inset-bottom,0px),16px)"}}>
               {saving ? <span className="as-spinner"/> : <><Ic.Send/><span>Share Status</span></>}
@@ -1198,7 +1207,7 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
           </>
         )}
 
-        {step === "distribution" && (
+        {EXTERNAL_STATUS_INTEGRATIONS_ENABLED && step === "distribution" && (
           <>
             <div className="as-hdr">
               <span className="as-title">Status saved to Xeevia</span>
@@ -1247,6 +1256,7 @@ const AddStatusModalInner = memo(({ currentUser, onClose, onAdded, tierLimit, cu
             <button type="button" className="as-share-btn" onClick={onClose}>Done</button>
           </>
         )}
+
       </div>
       <style>{MODAL_CSS}</style>
     </div>
@@ -1586,7 +1596,7 @@ const UpdatesView = ({ currentUser, userId, onOpenDM, initialStatusId, openCreat
             <div key={i} className="upd-status-skeleton" style={{ animationDelay: `${i * 0.15}s` }} />
           ))}
         </section>
-        {EXTERNAL_STATUS_PLATFORMS.map(({ id, label, url, Icon, color }) => (
+        {EXTERNAL_STATUS_INTEGRATIONS_ENABLED && EXTERNAL_STATUS_PLATFORMS.map(({ id, label, url, Icon, color }) => (
           <section className="upd-tray upd-external-tray" key={id} aria-label={`${label} statuses`}>
             <a
               className="upd-platform-shortcut"

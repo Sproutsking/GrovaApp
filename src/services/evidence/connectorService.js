@@ -95,7 +95,7 @@ export async function syncUserConnectorEvidence(userId, provider) {
 
   if (connErr) throw connErr;
   if (!connection) throw new Error(`No active connection found for ${provider}`);
-  if (provider === "facebook" || provider === "instagram") {
+  if (["facebook", "instagram", "linkedin"].includes(provider)) {
     return saveConnectionProof(connection, userId);
   }
 

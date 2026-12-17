@@ -1,6 +1,10 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import {
+  decryptSocialToken,
+  refreshInstagramTokenIfNeeded,
+  refreshSocialOAuthTokenIfNeeded,
+} from "../_shared/instagram.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -248,18 +252,46 @@ serve(async (req) => {
           if (accountError) throw accountError;
           if (account) {
             const { data: token, error: tokenError } = await supabase.from("tokens")
-              .select("encrypted_token, expires_at")
+              .select("encrypted_token, refresh_token, expires_at")
               .eq("connection_id", account.id)
               .eq("revoked", false)
               .maybeSingle();
             if (tokenError) throw tokenError;
-            if (token && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) {
-              const providerToken = connection.provider === "facebook" || connection.provider === "instagram"
+            if (token) {
+              let providerToken = ["facebook", "instagram", "x", "linkedin"].includes(String(connection.provider))
                 ? await decryptSocialToken(token.encrypted_token)
                 : decodeStoredToken(token.encrypted_token);
-              connection.__access_token = connection.provider === "instagram"
-                ? await refreshInstagramTokenIfNeeded(supabase, account.id, providerToken, token.expires_at || null)
-                : providerToken;
+              if (connection.provider === "x" || connection.provider === "linkedin") {
+                const refreshToken = token.refresh_token ? await decryptSocialToken(token.refresh_token) : null;
+                try {
+                  const refreshed = await refreshSocialOAuthTokenIfNeeded(
+                    supabase,
+                    account.id,
+                    connection.provider,
+                    providerToken,
+                    refreshToken,
+                    token.expires_at || null,
+                  );
+                  providerToken = refreshed.accessToken;
+                } catch (refreshError) {
+                  if (refreshError instanceof Error && /authorization (?:was )?revoked or expired|cannot be refreshed|invalid expiry|without returning a credential expiry/i.test(refreshError.message)) {
+                    const { error: revokeError } = await supabase.from("tokens")
+                      .update({ revoked: true })
+                      .eq("connection_id", account.id);
+                    if (revokeError) throw new Error(`Social authorization failed and its credential state could not be updated: ${revokeError.message}`);
+                    const { error: connectionUpdateError } = await supabase.from("connections")
+                      .update({ auth_status: "expired" })
+                      .eq("id", account.id);
+                    if (connectionUpdateError) throw new Error(`Social authorization failed and its connection state could not be updated: ${connectionUpdateError.message}`);
+                  }
+                  throw refreshError;
+                }
+              } else if (token.expires_at && new Date(token.expires_at).getTime() <= Date.now()) {
+                throw new Error(`The ${connection.provider} credential is expired. Reconnect the platform to continue syncing.`);
+              } else if (connection.provider === "instagram") {
+                providerToken = await refreshInstagramTokenIfNeeded(supabase, account.id, providerToken, token.expires_at || null);
+              }
+              connection.__access_token = providerToken;
               if (connection.provider === "x") xApiConnectionId = account.id;
             }
           }

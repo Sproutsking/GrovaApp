@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { decryptSocialToken, refreshSocialOAuthTokenIfNeeded } from "../_shared/instagram.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -15,14 +16,6 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   status,
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
-
-function decodeStoredToken(value: unknown) {
-  if (typeof value !== "string" || !value) return "";
-  const bytea = value.match(/^\\x([0-9a-f]+)$/i);
-  if (!bytea) return value;
-  const bytes = new Uint8Array(bytea[1].match(/.{2}/g)?.map((part) => parseInt(part, 16)) || []);
-  return new TextDecoder().decode(bytes);
-}
 
 async function readXResponse(response: Response) {
   const text = await response.text();
@@ -47,7 +40,7 @@ async function readXResponse(response: Response) {
   return payload;
 }
 
-async function releaseRefresh(admin: ReturnType<typeof createClient>, connectionId: string) {
+async function releaseRefresh(admin: SupabaseClient<any>, connectionId: string) {
   const { error } = await admin.rpc("finish_x_api_sync", {
     p_connection_id: connectionId,
     p_succeeded: false,
@@ -103,16 +96,39 @@ serve(async (req) => {
     try {
       const { data: tokenRow, error: tokenError } = await admin
         .from("tokens")
-        .select("encrypted_token,expires_at,revoked")
+        .select("encrypted_token,refresh_token,expires_at,revoked")
         .eq("connection_id", connection.id)
         .eq("revoked", false)
         .maybeSingle();
       if (tokenError) throw tokenError;
-      const token = decodeStoredToken(tokenRow?.encrypted_token);
-      const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
-      if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
+      let token = tokenRow?.encrypted_token ? await decryptSocialToken(tokenRow.encrypted_token) : "";
+      const refreshToken = tokenRow?.refresh_token ? await decryptSocialToken(tokenRow.refresh_token) : null;
+      if (!token || tokenRow?.revoked) {
         await releaseRefresh(admin, connection.id);
         return json({ error: "The X credential is missing or expired. Reconnect X and try again." }, 409);
+      }
+      try {
+        const refreshed = await refreshSocialOAuthTokenIfNeeded(
+          admin,
+          connection.id,
+          "x",
+          token,
+          refreshToken,
+          tokenRow?.expires_at || null,
+        );
+        token = refreshed.accessToken;
+      } catch (refreshError) {
+        if (refreshError instanceof Error && /authorization (?:was )?revoked or expired|cannot be refreshed|invalid expiry|without returning a credential expiry/i.test(refreshError.message)) {
+          const { error: revokeError } = await admin.from("tokens")
+            .update({ revoked: true })
+            .eq("connection_id", connection.id);
+          if (revokeError) throw new Error(`X authorization failed and its credential state could not be updated: ${revokeError.message}`);
+          const { error: connectionUpdateError } = await admin.from("connections")
+            .update({ auth_status: "expired" })
+            .eq("id", connection.id);
+          if (connectionUpdateError) throw new Error(`X authorization failed and its connection state could not be updated: ${connectionUpdateError.message}`);
+        }
+        throw refreshError;
       }
 
       const profile = await readXResponse(await fetch(

@@ -467,6 +467,14 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+[functions.store-social-token]
+enabled = true
+verify_jwt = true
+
+[functions.unlink-social-connection]
+enabled = true
+verify_jwt = true
+
 [functions.publish-instagram-story]
 enabled = true
 verify_jwt = true

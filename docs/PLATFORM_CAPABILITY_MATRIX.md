@@ -37,7 +37,7 @@ Never place provider secrets in React environment variables or browser code. Sto
 
 - Create an app in the [X Developer Portal](https://developer.x.com/en/portal/dashboard).
 - Configure OAuth 2.0 with PKCE.
-- Request `tweet.read`, `tweet.write`, `users.read`, `offline.access`, and media scopes only when required.
+- Request `tweet.read`, `tweet.write`, `media`, `users.read`, and `offline.access` for publishing. X's `media` scope replaces the deprecated `media.write` alias. Existing X connections must reconnect and grant `media` before image/video publishing.
 - Provider/app credentials belong in Supabase Auth/provider configuration.
 - Creator access and refresh tokens belong in `tokens`.
 - No separate API key is needed by the frontend.
@@ -49,8 +49,9 @@ Never place provider secrets in React environment variables or browser code. Sto
 - Create a Meta app in [Meta for Developers](https://developers.facebook.com/apps/).
 - Configure Facebook Login and the required Graph API products.
 - App ID and App Secret belong in Supabase Auth/provider configuration or Edge Function secrets.
-- Facebook requires Page authorization and a Page access token for Page publishing/reading.
+- Facebook requires Page authorization and a Page access token for Page publishing/reading. Reel and video publishing also depends on eligible Page access and public, provider-fetchable media.
 - Instagram publishing and reading require a Professional Instagram account connected to a Facebook Page and the approved Graph scopes.
+- `publish-social-post` defaults `META_GRAPH_VERSION` to `v27.0`; keep overrides on a supported version with Page video/Reels publishing enabled.
 - Typical scopes include `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, and `instagram_content_publish`; request only what the approved use case needs.
 - Do not treat a Facebook user token as an Instagram publishing token without resolving the connected professional account.
 
@@ -101,6 +102,8 @@ Never place provider secrets in React environment variables or browser code. Sto
 - Create an app in the [LinkedIn Developer Portal](https://www.linkedin.com/developers/apps).
 - Configure OAuth 2.0 and request `openid`, `profile`, `email`, and `w_member_social` as applicable.
 - Client ID and secret belong in provider configuration; creator tokens belong in `tokens`.
+- The publisher sends a `LinkedIn-Version` header. Keep `LINKEDIN_VERSION` on a supported monthly API version; the function default is the latest version verified for this release.
+- Organic image/video publishing uses LinkedIn's Images and Videos APIs; video assets must be MP4. Member publishing requires the existing `w_member_social` grant.
 - Organization/page publishing requires separate organization permissions and administrator authorization.
 
 ### Discord
@@ -139,7 +142,7 @@ TWITCH_CLIENT_ID
 TWITCH_CLIENT_SECRET   # required for refresh/token exchange when OAuth is enabled
 ```
 
-For outbound adapters and future inbound adapters, add provider secrets only when their corresponding server-side adapter is implemented:
+For outbound adapters and future inbound adapters, configure the secrets required by the deployed server-side adapters:
 
 ```text
 X_CLIENT_ID
@@ -156,3 +159,7 @@ KICK_CLIENT_SECRET
 ```
 
 These names are the Xeevia deployment contract. The actual provider OAuth client values come from each provider's developer console; they must not be committed to the repository.
+
+`SOCIAL_TOKEN_ENCRYPTION_KEY` is required for server-side encryption of X, Meta, and LinkedIn publishing credentials. X uses `offline.access` for refresh tokens; LinkedIn automatic refresh requires an approved Marketing Developer Platform partner application and a returned refresh token. Meta Facebook credentials are exchanged for long-lived tokens but still require reconnection if Meta revokes or expires them.
+
+The `publish-social-post` function accepts media only from the configured Supabase project host, `res.cloudinary.com`, or exact hostnames listed in the optional comma-separated `MEDIA_ALLOWED_HOSTS` secret. Its current direct-upload limit is 10 MB per image and 100 MB per video. X and LinkedIn upload media server-side; Meta fetches media from its public URL, so configured media must be publicly reachable by Meta.

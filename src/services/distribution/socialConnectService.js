@@ -124,7 +124,7 @@ export function resolveProviderLinkState({ platform, identities = [], connection
 const PLATFORM_CONFIGS = {
   x: {
     provider: "x",
-    scopes:   "tweet.read tweet.write users.read users.email offline.access",
+    scopes:   "tweet.read tweet.write media users.read users.email offline.access",
     label:    "X (Twitter)",
   },
   google: {
@@ -322,6 +322,7 @@ class SocialConnectService {
 
         const sessionProvider = session?.user?.app_metadata?.provider;
         const providerToken = sessionProvider === identity.provider ? session?.provider_token : null;
+        const providerRefreshToken = sessionProvider === identity.provider ? session?.provider_refresh_token : null;
         const platformUserId = identity.identity_data?.user_name
             || identity.identity_data?.preferred_username
             || identity.identity_data?.sub
@@ -348,14 +349,18 @@ class SocialConnectService {
               || existing.connected_via !== conn.connected_via;
             if (connectionChanged) await recordPlatformEvent(userId, "platform_connected", platformKey, conn);
             if (providerToken) {
-              const { error: tokenError } = await supabase.from("tokens").upsert({
-                connection_id: conn.id,
-                encrypted_token: providerToken,
-                refresh_token: session.provider_refresh_token || null,
-                expires_at: null,
-                revoked: false,
-              }, { onConflict: "connection_id" });
-              if (tokenError) throw tokenError;
+              if (["x", "linkedin"].includes(platformKey)) {
+                await this._storeSecureProviderToken(platformKey, providerToken, providerRefreshToken);
+              } else {
+                const { error: tokenError } = await supabase.from("tokens").upsert({
+                  connection_id: conn.id,
+                  encrypted_token: providerToken,
+                  refresh_token: providerRefreshToken || null,
+                  expires_at: null,
+                  revoked: false,
+                }, { onConflict: "connection_id" });
+                if (tokenError) throw tokenError;
+              }
               imported[platformKey] = true;
             }
             if (providerToken) try {
@@ -369,14 +374,18 @@ class SocialConnectService {
           }
         } else if (existing.auth_status === "active") {
           if (providerToken && existing.id) {
-            const { error: tokenError } = await supabase.from("tokens").upsert({
-              connection_id: existing.id,
-              encrypted_token: providerToken,
-              refresh_token: session.provider_refresh_token || null,
-              expires_at: null,
-              revoked: false,
-            }, { onConflict: "connection_id" });
-            if (tokenError) throw tokenError;
+            if (["x", "linkedin"].includes(platformKey)) {
+              await this._storeSecureProviderToken(platformKey, providerToken, providerRefreshToken);
+            } else {
+              const { error: tokenError } = await supabase.from("tokens").upsert({
+                connection_id: existing.id,
+                encrypted_token: providerToken,
+                refresh_token: providerRefreshToken || null,
+                expires_at: null,
+                revoked: false,
+              }, { onConflict: "connection_id" });
+              if (tokenError) throw tokenError;
+            }
           }
           imported[platformKey] = true;
         }
@@ -650,6 +659,15 @@ class SocialConnectService {
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || user?.id !== userId) throw new Error("Your session changed while linking this platform. Please try again.");
 
+    if (platform === "x" || platform === "linkedin") {
+      const result = await this._storeSecureProviderToken(platform, accessToken, refreshToken);
+      await recordPlatformEvent(userId, "platform_connected", platform, {
+        id: result.connectionId,
+        provider: platform,
+      });
+      return { id: result.connectionId, platform_user_id: result.platformUserId };
+    }
+
     // Upsert connection record
     const { data: conn, error: connErr } = await supabase
       .from("connections")
@@ -695,6 +713,17 @@ class SocialConnectService {
     return conn;
   }
 
+  async _storeSecureProviderToken(platform, accessToken, refreshToken = null) {
+    const { data, error } = await supabase.functions.invoke("store-social-token", {
+      body: { platform, accessToken, refreshToken },
+    });
+    if (error) throw new Error(error.message || `The ${platform} credential could not be securely saved.`);
+    if (!data?.connectionId || !data?.platformUserId) {
+      throw new Error(`The ${platform} credential was not confirmed by the secure storage service.`);
+    }
+    return data;
+  }
+
   // ── Disconnect a platform ─────────────────────────────────────────────────
   async unlinkPlatform(userId, platform) {
     const { data: conn, error: lookupError } = await supabase
@@ -706,21 +735,29 @@ class SocialConnectService {
     if (lookupError) throw new Error(`Failed to load connection before unlinking: ${lookupError.message}`);
 
     if (conn?.id) {
-      // Revoke tokens
-      await supabase
-        .from("tokens")
-        .update({ revoked: true })
-        .eq("connection_id", conn.id);
+      if (["x", "facebook", "instagram", "linkedin"].includes(platform)) {
+        const { error: revokeError } = await supabase.functions.invoke("unlink-social-connection", {
+          body: { platform },
+        });
+        if (revokeError) throw new Error(`Failed to revoke ${platform} credentials: ${revokeError.message}`);
+      } else {
+        const { error: revokeError } = await supabase
+          .from("tokens")
+          .update({ revoked: true })
+          .eq("connection_id", conn.id);
+        if (revokeError) throw new Error(`Failed to revoke ${platform} credentials: ${revokeError.message}`);
+      }
     }
 
     // Mark connection as revoked
-    const { error } = await supabase
-      .from("connections")
-      .update({ auth_status: "revoked" })
-      .eq("user_id", userId)
-      .eq("provider", platform);
-
-    if (error) throw new Error(`Failed to unlink: ${error.message}`);
+    if (!conn?.id || !["x", "facebook", "instagram", "linkedin"].includes(platform)) {
+      const { error } = await supabase
+        .from("connections")
+        .update({ auth_status: "revoked" })
+        .eq("user_id", userId)
+        .eq("provider", platform);
+      if (error) throw new Error(`Failed to unlink: ${error.message}`);
+    }
     if (conn?.connected_via === "profile_link") {
       await this._syncPublicProfileLink(userId, platform, null, conn.platform_user_id);
     }
