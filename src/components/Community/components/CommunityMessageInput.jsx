@@ -48,6 +48,9 @@ const CommunityMessageInput = ({
   const [showAnnouncementPreview, setShowAnnouncementPreview] = useState(false);
   const sendingRef = useRef(false);
   const [isSending, setIsSending] = useState(false);
+  const [isVoiceModeActive, setIsVoiceModeActive] = useState(false);
+  const hasTypedText = value.length > 0;
+  const isTypingMode = hasTypedText && !isVoiceModeActive;
   
   const inputRef = useRef(null);
   const plusBtnRef = useRef(null);
@@ -386,7 +389,7 @@ const CommunityMessageInput = ({
         </div>
       )}
 
-      <div className={`comm-msg-input-bar${channelType === "announcement" ? " announcement-input" : ""}`}>
+      <div className={`comm-msg-input-bar${channelType === "announcement" ? " announcement-input" : ""}${isTypingMode ? " is-typing" : ""}${isVoiceModeActive ? " voice-mode-active" : ""}`}>
         {channelType === "announcement" && canManageAnnouncement && <>
           <div className="comm-announcement-tools">
             <div className="comm-announcement-tool-group">
@@ -411,9 +414,11 @@ const CommunityMessageInput = ({
           <Plus size={20} />
         </button>
         <VoiceNoteControl
-          disabled={!canSendVoiceNotes || disabled || isSending || isAnnouncementLocked || Boolean(editingMessage)}
+          disabled={!canSendVoiceNotes || disabled || isSending || isAnnouncementLocked || Boolean(editingMessage) || isTypingMode}
           permissionDenied={!canSendVoiceNotes}
+          onModeChange={setIsVoiceModeActive}
           onSend={(voiceNote) => handleSend([voiceNote], { voiceOnly: true })}
+          ariaHidden={isTypingMode}
         />
 
         <textarea
@@ -640,6 +645,30 @@ const CommunityMessageInput = ({
           z-index: 3;
           touch-action: manipulation;
         }
+        .comm-msg-input-bar.is-typing .voice-note-control {
+          flex: 0 0 0;
+          width: 0;
+          min-width: 0;
+          margin-right: -8px;
+          overflow: hidden;
+          opacity: 0;
+          transition: flex-basis 0.22s ease, width 0.22s ease, margin-right 0.22s ease, opacity 0.16s ease;
+        }
+        .comm-msg-input-bar.voice-mode-active {
+          min-height: 38px;
+        }
+        .comm-msg-input-bar.voice-mode-active .comm-plus-btn,
+        .comm-msg-input-bar.voice-mode-active .comm-textarea,
+        .comm-msg-input-bar.voice-mode-active .comm-send-btn,
+        .comm-msg-input-bar.voice-mode-active .comm-announcement-tools,
+        .comm-msg-input-bar.voice-mode-active .comm-announcement-title {
+          display: none;
+        }
+        .comm-msg-input-bar.voice-mode-active .voice-note-control {
+          flex: 1 1 auto;
+          min-width: 0;
+          min-height: 38px;
+        }
         .comm-msg-input-bar.announcement-input{align-items:flex-end;flex-wrap:wrap}
         .comm-announcement-tools{order:-2;flex:1 0 100%;display:flex;align-items:center;gap:10px;min-width:0;padding:2px 0 1px}.comm-announcement-tool-group{display:flex;align-items:center;gap:7px;min-width:0}.comm-announcement-tool-label{display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);font-size:calc((10px) + 1px);font-weight:800;text-transform:uppercase;letter-spacing:.06em}.comm-announcement-style-list{display:flex;gap:4px}.comm-announcement-style,.comm-announcement-preview-btn{border:1px solid var(--surface-border);border-radius:7px;background:var(--surface);color:var(--text-secondary);font-size:calc((10px) + 1px);font-weight:700;padding:6px 8px;cursor:pointer;white-space:nowrap}.comm-announcement-style:hover,.comm-announcement-style.selected,.comm-announcement-preview-btn:hover{color:var(--accent);border-color:var(--accent-border);background:var(--accent-bg-soft)}.comm-announcement-colors{display:flex;align-items:center;gap:5px;margin-left:auto}.comm-announcement-color{width:17px;height:17px;padding:0;border:2px solid transparent;border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.16)}.comm-announcement-color.selected{box-shadow:0 0 0 2px var(--panel),0 0 0 4px currentColor}.comm-announcement-preview-btn{display:inline-flex;align-items:center;gap:5px;color:var(--accent)}
         .comm-announcement-title{order:-1;flex:1 0 calc(100% - 48px);min-width:0;padding:9px 12px;border:1px solid rgba(156,255,0,.24);border-radius:10px;background:rgba(0,0,0,.2);color:var(--text);font:700 13px inherit;outline:none}
@@ -713,6 +742,7 @@ const CommunityMessageInput = ({
 
         @media (prefers-reduced-motion: reduce) {
           .comm-textarea { animation: none; }
+          .comm-msg-input-bar.is-typing .voice-note-control { transition: none; }
         }
 
         .comm-send-btn {

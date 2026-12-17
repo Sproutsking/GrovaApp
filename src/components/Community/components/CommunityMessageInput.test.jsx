@@ -5,19 +5,37 @@ import CommunityMessageInput from "./CommunityMessageInput";
 
 jest.mock("../../Messages/VoiceNoteControl", () => {
   const ReactModule = require("react");
-  return {
-    __esModule: true,
-    default: ({ disabled, onSend }) => ReactModule.createElement("button", {
-      type: "button",
-      "aria-label": "Record voice note",
-      disabled,
-      onClick: () => onSend({
-        id: "voice-note",
-        file: { name: "voice-note.webm", type: "audio/webm", size: 1200 },
-        voiceNote: true,
-      }),
-    }),
+  const MockVoiceNoteControl = ({ disabled, onSend, onModeChange, ariaHidden }) => {
+    const [active, setActive] = ReactModule.useState(false);
+    const voiceNote = {
+      id: "voice-note",
+      file: { name: "voice-note.webm", type: "audio/webm", size: 1200 },
+      voiceNote: true,
+    };
+    const cancel = () => {
+      setActive(false);
+      onModeChange?.(false);
+    };
+    const send = async () => {
+      if (await onSend(voiceNote) !== false) cancel();
+    };
+
+    return ReactModule.createElement("div", { "aria-hidden": ariaHidden }, active
+      ? ReactModule.createElement(ReactModule.Fragment, null,
+        ReactModule.createElement("span", { role: "status" }, "Voice mode"),
+        ReactModule.createElement("button", { type: "button", "aria-label": "Cancel recording", onClick: cancel }, "Cancel"),
+        ReactModule.createElement("button", { type: "button", "aria-label": "Send voice note", onClick: send }, "Send"))
+      : ReactModule.createElement("button", {
+        type: "button",
+        "aria-label": "Record voice note",
+        disabled,
+        onClick: () => {
+          setActive(true);
+          onModeChange?.(true);
+        },
+      }));
   };
+  return { __esModule: true, default: MockVoiceNoteControl };
 });
 
 const originalMatchMedia = window.matchMedia;
@@ -98,6 +116,7 @@ describe("CommunityMessageInput keyboard submission", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
     await waitFor(() => expect(onSend).toHaveBeenCalledWith(
       undefined,
       [expect.objectContaining({ voiceNote: true })],
@@ -105,19 +124,36 @@ describe("CommunityMessageInput keyboard submission", () => {
     ));
   });
 
-  it("sends a voice note as its own message while preserving the text draft", async () => {
+  it("switches exclusively between typing and voice-note modes", async () => {
     const onSend = jest.fn().mockResolvedValue(true);
-    render(<CommunityMessageInput value="Draft text" onChange={jest.fn()} onSend={onSend} />);
+    const onChange = jest.fn();
+    const { rerender } = render(<CommunityMessageInput value="x" onChange={onChange} onSend={onSend} />);
 
+    expect(screen.queryByRole("button", { name: "Record voice note" })).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Type a message...")).toBeVisible();
+
+    rerender(<CommunityMessageInput value="" onChange={onChange} onSend={onSend} />);
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
-    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
 
-    expect(onSend).toHaveBeenCalledWith(
+    expect(screen.queryByPlaceholderText("Type a message...")).not.toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Voice mode");
+    fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(
       undefined,
       [expect.objectContaining({ voiceNote: true })],
       { voiceOnly: true },
-    );
-    expect(screen.getByPlaceholderText("Type a message...")).toHaveValue("Draft text");
+    ));
+    expect(screen.getByPlaceholderText("Type a message...")).toBeVisible();
+  });
+
+  it("returns to typing mode when voice recording is canceled", () => {
+    render(<CommunityMessageInput value="" onChange={jest.fn()} onSend={jest.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel recording" }));
+
+    expect(screen.getByPlaceholderText("Type a message...")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Record voice note" })).toBeVisible();
   });
 
   it("sends on Enter and preserves Shift+Enter for a newline", async () => {

@@ -27,7 +27,14 @@ const getRecordingMimeType = () => {
   return candidates.find((mimeType) => MediaRecorder.isTypeSupported?.(mimeType)) || "";
 };
 
-const VoiceNoteControl = ({ disabled = false, permissionDenied = false, onSend, maxDuration = MAX_DURATION_SECONDS }) => {
+const VoiceNoteControl = ({
+  disabled = false,
+  permissionDenied = false,
+  ariaHidden = false,
+  onModeChange,
+  onSend,
+  maxDuration = MAX_DURATION_SECONDS,
+}) => {
   const [state, setState] = useState("idle");
   const [elapsed, setElapsed] = useState(0);
   const [livePeaks, setLivePeaks] = useState([]);
@@ -46,6 +53,10 @@ const VoiceNoteControl = ({ disabled = false, permissionDenied = false, onSend, 
   const startedAtRef = useRef(0);
   const cancelledRef = useRef(false);
   const disposedRef = useRef(false);
+
+  useEffect(() => {
+    onModeChange?.(state !== "idle");
+  }, [onModeChange, state]);
 
   const releaseCapture = useCallback(() => {
     window.clearInterval(timerRef.current);
@@ -257,7 +268,7 @@ const VoiceNoteControl = ({ disabled = false, permissionDenied = false, onSend, 
   }, [disabled, elapsed, onSend, recordedFile, waveform]);
 
   return (
-    <div className="voice-note-control">
+    <div className="voice-note-control" aria-hidden={ariaHidden}>
       {state === "idle" && (
         <button
           type="button"

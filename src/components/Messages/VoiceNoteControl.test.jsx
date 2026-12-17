@@ -74,7 +74,8 @@ describe("VoiceNoteControl", () => {
     Object.defineProperty(global, "MediaRecorder", { configurable: true, value: MockMediaRecorder });
 
     const onSend = jest.fn().mockResolvedValue(true);
-    render(<VoiceNoteControl onSend={onSend} />);
+    const onModeChange = jest.fn();
+    render(<VoiceNoteControl onSend={onSend} onModeChange={onModeChange} />);
     fireEvent.click(screen.getByRole("button", { name: "Record voice note" }));
     await screen.findByRole("status", { name: /Recording voice note/ });
     expect(getUserMedia).toHaveBeenCalledWith({
@@ -95,6 +96,8 @@ describe("VoiceNoteControl", () => {
     }));
     expect(onSend.mock.calls[0][0].waveform).toHaveLength(48);
     expect(recorderOptions[0].audioBitsPerSecond).toBe(32000);
+    expect(onModeChange).toHaveBeenCalledWith(true);
+    expect(onModeChange).toHaveBeenLastCalledWith(false);
   });
 
   it("rejects recordings above the voice-note upload budget", async () => {
