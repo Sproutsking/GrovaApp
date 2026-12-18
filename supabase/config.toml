@@ -427,6 +427,10 @@ entrypoint = "./functions/wallet-identity/index.ts"
 enabled = true
 verify_jwt = true
 
+[functions.marketplace-create-checkout]
+enabled = true
+verify_jwt = true
+
 [functions.paystack-webhook]
 enabled = true
 verify_jwt = false

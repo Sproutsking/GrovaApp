@@ -4,14 +4,21 @@ const STORE_FIELDS = "id,owner_id,name,slug,description,category,logo_url,banner
 const PRODUCT_FIELDS = "id,store_id,name,description,category,image_urls,price_minor,stock_quantity,status,created_at";
 
 const throwIfError = (error) => {
-  if (error) throw error;
+  if (!error) return;
+  if (error.code === "PGRST205") {
+    const table = error.message?.match(/public\.(marketplace_[a-z_]+)/)?.[1];
+    if (table) {
+      throw new Error(`Marketplace setup is incomplete: ${table} is not available. Apply Supabase migration 163_marketplace.sql, then reload the API schema.`);
+    }
+  }
+  throw error;
 };
 
 const marketplaceService = {
   async getFeaturedStores(limit = 16) {
     const { data: stores, error: storeError } = await supabase
       .from("marketplace_stores")
-      .select(STORE_FIELDS)
+      .select(`${STORE_FIELDS},marketplace_products(count)`)
       .eq("status", "active")
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -34,9 +41,10 @@ const marketplaceService = {
     return stores
       .filter((store) => productByStore.has(store.id))
       .map((store) => ({
-      ...store,
-      products: [productByStore.get(store.id)],
-    }));
+        ...store,
+        product_count: Number(store.marketplace_products?.[0]?.count || 0),
+        products: [productByStore.get(store.id)],
+      }));
   },
 
   async getStore(storeId) {

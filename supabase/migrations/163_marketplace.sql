@@ -532,3 +532,5 @@ grant execute on function public.set_marketplace_checkout(uuid, uuid, text, text
 grant execute on function public.cancel_marketplace_order(uuid) to service_role;
 grant execute on function public.settle_marketplace_order(uuid, uuid, text, bigint, text) to service_role;
 grant execute on function public.set_marketplace_item_fulfillment(uuid, text) to authenticated;
+
+notify pgrst, 'reload schema';

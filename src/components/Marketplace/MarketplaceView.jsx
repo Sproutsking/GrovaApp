@@ -76,7 +76,7 @@ const StoreCard = ({ store, onVisit }) => {
           {store.logo_url
             ? <img src={store.logo_url} alt="" />
             : <span>{store.name.slice(0, 1).toUpperCase()}</span>}
-          <div><strong>{store.name}</strong><small>{store.products?.length || 0} items</small></div>
+          <div><strong>{store.name}</strong><small>{store.product_count ?? store.products?.length ?? 0} items</small></div>
         </div>
         <p>{firstProduct?.name || store.description || "Visit this Xeevia shop"}</p>
         <div className="mkt-store-card-footer">
@@ -129,20 +129,39 @@ const MarketplaceView = ({ currentUser, initialStoreId, onClose }) => {
 
   const refreshPrivateData = useCallback(async () => {
     if (!userId) return;
-    const [store, savedProducts, buyerOrders, sellerOrders, ledger] = await Promise.all([
+    setMyStore(null);
+    setStoreProducts([]);
+    setWishlist([]);
+    setOrders([]);
+    setSellerItems([]);
+    setSellerLedger([]);
+    const results = await Promise.allSettled([
       marketplaceService.getMyStore(userId),
       marketplaceService.getWishlist(userId),
       marketplaceService.getBuyerOrders(userId),
       marketplaceService.getSellerOrderItems(userId),
       marketplaceService.getSellerLedger(userId),
     ]);
-    setMyStore(store);
-    setWishlist(savedProducts);
-    setOrders(buyerOrders);
-    setSellerItems(sellerOrders);
-    setSellerLedger(ledger);
+    const errors = [];
+    const [storeResult, wishlistResult, ordersResult, sellerItemsResult, ledgerResult] = results;
+    if (storeResult.status === "fulfilled") setMyStore(storeResult.value);
+    else errors.push(storeResult.reason);
+    if (wishlistResult.status === "fulfilled") setWishlist(wishlistResult.value);
+    else errors.push(wishlistResult.reason);
+    if (ordersResult.status === "fulfilled") setOrders(ordersResult.value);
+    else errors.push(ordersResult.reason);
+    if (sellerItemsResult.status === "fulfilled") setSellerItems(sellerItemsResult.value);
+    else errors.push(sellerItemsResult.reason);
+    if (ledgerResult.status === "fulfilled") setSellerLedger(ledgerResult.value);
+    else errors.push(ledgerResult.reason);
+
+    const store = storeResult.status === "fulfilled" ? storeResult.value : null;
     if (store) {
-      setStoreProducts(await marketplaceService.getStoreProducts(store.id, { includeArchived: true }));
+      try {
+        setStoreProducts(await marketplaceService.getStoreProducts(store.id, { includeArchived: true }));
+      } catch (productsError) {
+        errors.push(productsError);
+      }
       setStoreForm({
         name: store.name,
         slug: store.slug,
@@ -153,6 +172,7 @@ const MarketplaceView = ({ currentUser, initialStoreId, onClose }) => {
         shipping_fee: String(Number(store.shipping_fee_minor || 0) / 100),
       });
     }
+    if (errors.length) throw errors[0];
   }, [userId]);
 
   const loadStore = useCallback(async (store) => {
@@ -225,6 +245,7 @@ const MarketplaceView = ({ currentUser, initialStoreId, onClose }) => {
         const order = await marketplaceService.getOrder(returnOrderId);
         if (cancelled) return;
         if (order && ["paid", "payment_review", "expired", "cancelled"].includes(order.status)) {
+          idempotencyKey.current = null;
           setNotice(order.status === "paid"
             ? "Payment confirmed. Your order is with the seller."
             : order.status === "payment_review"
@@ -273,6 +294,14 @@ const MarketplaceView = ({ currentUser, initialStoreId, onClose }) => {
       return total + Number(item.shipping_minor || 0);
     }, 0);
   }, [cart]);
+  const cartItemCount = useMemo(
+    () => cart.reduce((total, item) => total + item.quantity, 0),
+    [cart],
+  );
+  const marketplaceCategories = useMemo(
+    () => [...new Set(stores.map((store) => store.category).filter(Boolean))].slice(0, 5),
+    [stores],
+  );
 
   const handleAddToCart = (product, store) => {
     setError("");
@@ -466,8 +495,9 @@ const MarketplaceView = ({ currentUser, initialStoreId, onClose }) => {
       </header>
 
       <div className="mkt-content">
-        {error && <div className="mkt-alert error" role="alert">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
-        {notice && <div className="mkt-alert success" role="status"><CheckCircle size={16} />{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
+        <div className="mkt-main-content">
+          {error && <div className="mkt-alert error" role="alert">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
+          {notice && <div className="mkt-alert success" role="status"><CheckCircle size={16} />{notice}<button onClick={() => setNotice("")}>Dismiss</button></div>}
 
         {(section === "shop" || section === "store") && (
           section === "store" && selectedStore ? (
@@ -620,6 +650,51 @@ const MarketplaceView = ({ currentUser, initialStoreId, onClose }) => {
             </>}
           </section>
         )}
+        </div>
+
+        <aside className="mkt-rail" aria-label="Marketplace overview">
+          <section className="mkt-rail-card mkt-rail-cart">
+            <div className="mkt-rail-card-heading"><ShoppingCart size={17} /><span>Your basket</span></div>
+            <strong>{cartItemCount} {cartItemCount === 1 ? "item" : "items"}</strong>
+            <div className="mkt-rail-total"><span>Items</span><b>{money(cartTotal)}</b></div>
+            <div className="mkt-rail-total"><span>Delivery estimate</span><b>{money(cartShipping)}</b></div>
+            <button type="button" onClick={() => openSection(cart.length ? "cart" : "shop")}>
+              {cart.length ? "Review basket" : "Explore shops"}
+            </button>
+          </section>
+          <section className="mkt-rail-card">
+            <div className="mkt-rail-card-heading"><Store size={17} /><span>Explore categories</span></div>
+            {marketplaceCategories.length
+              ? marketplaceCategories.map((category) => (
+                <button
+                  type="button"
+                  className="mkt-rail-link"
+                  key={category}
+                  onClick={() => {
+                    setSearch(category);
+                    openSection("shop");
+                  }}
+                >
+                  {category}<span>Browse</span>
+                </button>
+              ))
+              : <p className="mkt-rail-copy">Shop categories will appear as sellers list products.</p>}
+          </section>
+          <section className="mkt-rail-card mkt-rail-guide">
+            <div className="mkt-rail-card-heading"><CheckCircle size={17} /><span>How Market works</span></div>
+            <p>Browse independent Xeevia shops and add products to your basket.</p>
+            <p>Prices and available stock are checked again at secure Paystack checkout.</p>
+            <p>Track payment and seller fulfillment updates in Orders.</p>
+          </section>
+          <section className="mkt-rail-seller">
+            <span>SELL ON XEEVIA</span>
+            <h3>{myStore ? "Your shop is ready to grow." : "Bring your shop to the community."}</h3>
+            <p>{myStore ? "Manage listings, orders, and recorded earnings." : "Create a shop and list your first product in the seller centre."}</p>
+            <button type="button" onClick={() => openSection("seller")}>
+              {myStore ? "Manage shop" : "Open a shop"}
+            </button>
+          </section>
+        </aside>
       </div>
     </main>
   );
@@ -631,7 +706,7 @@ const MARKETPLACE_CSS = `
 .mkt-back{width:36px;height:36px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(255,255,255,.04);color:#e8f4dc;display:grid;place-items:center;cursor:pointer}
 .mkt-brand{display:flex;align-items:center;gap:10px;min-width:170px}.mkt-brand>span{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#142007;background:#a3e635}.mkt-brand strong,.mkt-brand small{display:block}.mkt-brand strong{font-size:14px}.mkt-brand small{margin-top:2px;color:#8f9989;font-size:10px}
 .mkt-nav{display:flex;align-items:center;gap:4px;margin-left:auto}.mkt-nav button{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#9ca59a;font:700 12px inherit;cursor:pointer}.mkt-nav button:hover,.mkt-nav button.active{background:rgba(163,230,53,.1);color:#c8f89b}.mkt-nav i{font-style:normal;min-width:17px;padding:1px 5px;border-radius:9px;background:rgba(163,230,53,.18);color:#c8f89b;text-align:center;font-size:10px}
-.mkt-content{width:min(1120px,100%);margin:0 auto;padding:24px clamp(14px,4vw,34px)}
+.mkt-content{width:min(1480px,100%);margin:0 auto;padding:24px clamp(14px,4vw,34px);display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:22px;align-items:start;box-sizing:border-box}.mkt-main-content{min-width:0}.mkt-rail{position:sticky;top:88px;display:grid;gap:12px;padding-top:1px}.mkt-rail-card,.mkt-rail-seller{padding:16px;border:1px solid rgba(255,255,255,.08);border-radius:15px;background:linear-gradient(145deg,#111710,#0d110c)}.mkt-rail-card-heading{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:#c9f49e;font-size:12px;font-weight:800}.mkt-rail-card-heading svg{color:#a3e635}.mkt-rail-cart>strong{display:block;margin:0 0 12px;color:#f1f7e9;font-size:24px;letter-spacing:-.04em}.mkt-rail-total{display:flex;justify-content:space-between;gap:8px;margin-top:8px;color:#899384;font-size:11px}.mkt-rail-total b{color:#d8e6cb;font-weight:700}.mkt-rail-cart>button,.mkt-rail-seller>button{width:100%;min-height:38px;margin-top:14px;border:1px solid rgba(163,230,53,.28);border-radius:9px;background:rgba(163,230,53,.1);color:#d9f99d;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}.mkt-rail-link{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 0;border:0;border-top:1px solid rgba(255,255,255,.06);background:transparent;color:#dce6d5;text-align:left;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}.mkt-rail-link span{color:#a3e635;font-size:10px}.mkt-rail-copy,.mkt-rail-guide p,.mkt-rail-seller p{margin:0;color:#8f9a88;font-size:11px;line-height:1.55}.mkt-rail-guide p+p{margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.06)}.mkt-rail-seller{border-color:rgba(163,230,53,.16);background:radial-gradient(ellipse at 85% 0,rgba(132,204,22,.12),transparent 54%),#10150d}.mkt-rail-seller>span{color:#a3e635;font-size:9px;font-weight:900;letter-spacing:.13em}.mkt-rail-seller h3{margin:8px 0;color:#edf5e6;font-size:15px;line-height:1.3}.mkt-rail-seller>button{background:linear-gradient(135deg,#d9f99d,#84cc16);color:#18250d}
 .mkt-alert{display:flex;align-items:center;gap:8px;margin:0 0 16px;padding:12px 14px;border:1px solid;border-radius:12px;font-size:13px}.mkt-alert button{margin-left:auto;border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer}.mkt-alert.error{color:#fecaca;background:rgba(127,29,29,.22);border-color:rgba(248,113,113,.24)}.mkt-alert.success{color:#d9f99d;background:rgba(63,98,18,.2);border-color:rgba(163,230,53,.23)}
 .mkt-shop-hero{position:relative;display:flex;justify-content:space-between;align-items:center;min-height:246px;padding:clamp(24px,5vw,48px);border:1px solid rgba(163,230,53,.16);border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 82% 52%,rgba(101,163,13,.24),transparent 40%),linear-gradient(120deg,#121a0c,#0d130b 70%)}.mkt-shop-hero>div:first-child{position:relative;z-index:1;max-width:620px}.mkt-shop-hero span,.mkt-section-heading>div>p{margin:0;color:#a3e635;font-size:10px;font-weight:900;letter-spacing:.16em}.mkt-shop-hero h1{margin:12px 0;font-size:clamp(32px,5.5vw,58px);line-height:1.04;letter-spacing:-.05em}.mkt-shop-hero h1 em{color:#a3e635;font-style:normal}.mkt-shop-hero p{max-width:450px;margin:0;color:#a4ada0;font-size:14px;line-height:1.65}.mkt-hero-mark{position:absolute;right:9%;top:50%;transform:translateY(-50%) rotate(-12deg);width:150px;height:150px;border:1px solid rgba(163,230,53,.16);border-radius:38px;display:grid;place-items:center;color:rgba(190,242,100,.32);background:rgba(163,230,53,.035);box-shadow:0 22px 65px rgba(0,0,0,.3)}
 .mkt-search{display:flex;align-items:center;gap:10px;height:48px;margin:22px 0 30px;padding:0 14px;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(255,255,255,.035);color:#879083}.mkt-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f4f7f1;font:inherit;font-size:13px}.mkt-search kbd{color:#717a6b}
@@ -643,6 +718,7 @@ const MARKETPLACE_CSS = `
 .mkt-page{max-width:1000px;margin:0 auto}.mkt-page>.mkt-section-heading{margin-top:5px}.mkt-cart-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(290px,.85fr);gap:20px;align-items:start}.mkt-cart-items{display:flex;flex-direction:column;gap:10px}.mkt-cart-item{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:#10140f}.mkt-cart-item>img,.mkt-cart-placeholder{width:66px;height:66px;flex-shrink:0;border-radius:10px;object-fit:cover;background:#1c2618;color:#a3e635;display:grid;place-items:center}.mkt-cart-details{flex:1;min-width:90px}.mkt-cart-details strong,.mkt-cart-details small,.mkt-cart-details b{display:block}.mkt-cart-details strong{font-size:13px}.mkt-cart-details small{margin:3px 0;color:#899184;font-size:10px}.mkt-cart-details b{color:#d5f9a4;font-size:12px}.mkt-quantity{display:flex;align-items:center;gap:7px;padding:5px;border:1px solid rgba(255,255,255,.09);border-radius:9px}.mkt-quantity button,.mkt-remove{border:0;background:transparent;color:#aeb8a7;cursor:pointer}.mkt-remove{padding:7px}.mkt-checkout,.mkt-form-card{display:flex;flex-direction:column;gap:13px;padding:18px;border:1px solid rgba(255,255,255,.09);border-radius:15px;background:#10140f}.mkt-checkout>div:first-child p{margin:0;color:#a3e635;font-size:10px;font-weight:900;letter-spacing:.15em}.mkt-checkout h2,.mkt-form-card h2{margin:4px 0 0;font-size:18px}.mkt-checkout label,.mkt-form-card label{display:flex;flex:1;flex-direction:column;gap:6px;color:#aeb7a7;font-size:11px;font-weight:700}.mkt-checkout input,.mkt-form-card input,.mkt-form-card textarea{width:100%;box-sizing:border-box;min-height:39px;padding:9px 10px;border:1px solid rgba(255,255,255,.1);border-radius:9px;outline:0;background:#090d08;color:#f3f5f0;font:inherit;font-size:12px}.mkt-form-card textarea{min-height:76px;resize:vertical}.mkt-checkout input:focus,.mkt-form-card input:focus,.mkt-form-card textarea:focus{border-color:rgba(163,230,53,.5)}.mkt-form-row{display:flex;gap:10px}.mkt-summary-line{display:flex;justify-content:space-between;gap:12px;color:#a8b1a2;font-size:12px}.mkt-summary-line strong{color:#e4eedb}.mkt-checkout-note{display:flex;gap:7px;margin:0;color:#9ca695;font-size:11px;line-height:1.5}.mkt-primary{display:flex;align-items:center;justify-content:center;gap:7px;min-height:43px;padding:0 14px;border:1px solid rgba(236,252,203,.45);border-radius:10px;background:linear-gradient(135deg,#d9f99d,#84cc16);color:#18250d;font:800 12px inherit;cursor:pointer}.mkt-primary:disabled{opacity:.6;cursor:wait}.mkt-checkout>small{color:#737e6c;font-size:10px;line-height:1.5}
 .mkt-orders{display:flex;flex-direction:column;gap:12px}.mkt-order{padding:15px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:#10140f}.mkt-order-head,.mkt-order-total{display:flex;justify-content:space-between;align-items:center;gap:12px}.mkt-order-head>div>*{display:block}.mkt-order-head small,.mkt-order-item small{color:#879082;font-size:10px}.mkt-order-head strong{margin-top:3px;font-size:12px}.mkt-status{display:inline-flex;padding:5px 8px;border-radius:20px;background:rgba(255,255,255,.07);color:#d4decf;font-size:10px;font-weight:800;text-transform:capitalize}.mkt-status.paid,.mkt-status.payable,.mkt-status.completed{color:#c9f49e;background:rgba(132,204,22,.12)}.mkt-status.payment_review,.mkt-status.held{color:#fde68a;background:rgba(217,119,6,.12)}.mkt-order-item{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px}.mkt-order-item small{text-transform:capitalize}.mkt-order-total{padding-top:12px;color:#a6afa0;font-size:12px}.mkt-order-total strong{color:#dcf7c5}
 .mkt-seller-page{max-width:900px}.mkt-seller-note{display:flex;gap:12px;padding:14px;border:1px solid rgba(34,211,238,.18);border-radius:13px;background:rgba(34,211,238,.045);color:#67e8f9}.mkt-seller-note p{margin:4px 0 0;color:#a6b4b1;font-size:12px;line-height:1.55}.mkt-form-card{margin:16px 0}.mkt-form-card .mkt-primary{align-self:flex-start;min-width:150px}.mkt-seller-product,.mkt-seller-order{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:8px 0;padding:13px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#10140f}.mkt-seller-product>div strong,.mkt-seller-product>div small,.mkt-seller-order>div strong,.mkt-seller-order>div small{display:block}.mkt-seller-product>div strong,.mkt-seller-order>div strong{font-size:12px}.mkt-seller-product>div small,.mkt-seller-order>div small{margin-top:4px;color:#85907e;font-size:10px}.mkt-seller-order{align-items:flex-start;flex-wrap:wrap}.mkt-seller-order>p{margin:0;color:#a5aea0;font-size:11px;line-height:1.55}.mkt-seller-order-actions{display:flex;align-items:center;gap:8px;margin-left:auto}.mkt-loading{display:flex;justify-content:center;align-items:center;gap:10px;min-height:170px;color:#a6b09e;font-size:13px}.mkt-spin{animation:mktSpin .9s linear infinite}@keyframes mktSpin{to{transform:rotate(360deg)}}
+@media(max-width:1100px){.mkt-content{grid-template-columns:minmax(0,1fr)}.mkt-rail{display:none}}
 @media(max-width:720px){.mkt-header{flex-wrap:wrap;gap:8px;padding:9px 12px}.mkt-back{width:32px;height:32px}.mkt-brand{min-width:0;flex:1}.mkt-nav{width:100%;justify-content:space-between;overflow:auto;margin:0}.mkt-nav button{flex:0 0 auto;padding:0 8px;font-size:10px}.mkt-nav button svg{width:14px}.mkt-content{padding:16px 12px}.mkt-shop-hero{min-height:220px;padding:23px}.mkt-hero-mark{right:-20px;width:105px;height:105px;opacity:.65}.mkt-hero-mark svg{width:38px}.mkt-shop-hero p{max-width:290px;font-size:12px}.mkt-store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mkt-store-image{height:125px}.mkt-store-card-body{padding:9px}.mkt-store-card-heading>img,.mkt-store-card-heading>span{width:27px;height:27px}.mkt-store-card-heading strong{max-width:110px;font-size:11px}.mkt-store-card-heading small{font-size:9px}.mkt-store-card-body>p{font-size:10px}.mkt-store-card-footer strong,.mkt-store-card-footer span{font-size:10px}.mkt-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mkt-product-image{height:140px}.mkt-product-info{padding:10px}.mkt-product-info h3{font-size:12px}.mkt-product-row>button{padding:6px 7px;font-size:10px}.mkt-product-row>strong{font-size:11px}.mkt-cart-layout{grid-template-columns:1fr}.mkt-cart-item{gap:7px;padding:9px}.mkt-cart-item>img,.mkt-cart-placeholder{width:52px;height:52px}.mkt-cart-details strong{font-size:11px}.mkt-quantity{gap:4px;padding:4px}.mkt-remove{padding:4px}.mkt-form-row{flex-direction:column}.mkt-section-heading h1,.mkt-section-heading h2{font-size:22px}.mkt-store-hero{height:185px}.mkt-store-identity h1{font-size:21px}.mkt-order-item{grid-template-columns:1fr auto}.mkt-order-item small{grid-column:1/-1}.mkt-seller-order-actions{margin-left:0}.mkt-seller-product,.mkt-seller-order{align-items:flex-start}}
 .mkt-nav button{font-family:inherit;font-size:12px;font-weight:700}
 .mkt-refresh{margin-left:8px;padding:5px 8px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(255,255,255,.04);color:#c3d1bb;font:inherit;font-size:10px;cursor:pointer}
