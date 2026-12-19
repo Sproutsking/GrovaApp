@@ -18,4 +18,17 @@ describe("ServicesModal merchandise entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "Services" }));
     expect(screen.getByRole("button", { name: "Merchandise" })).toBeInTheDocument();
   });
+
+  it("opens the ambassador section from Services", () => {
+    const setActiveTab = jest.fn();
+    render(
+      <ServicesModal
+        onClose={jest.fn()}
+        setActiveTab={setActiveTab}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ambassador Program" }));
+    expect(setActiveTab).toHaveBeenCalledWith("ambassador");
+  });
 });

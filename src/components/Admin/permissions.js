@@ -50,6 +50,7 @@ export const ALL_SECTIONS = [
   "founder",
   "models",
   "premium",
+  "boosts",
   "foundersCards",
 ];
 
@@ -328,7 +329,7 @@ export function getVisibleSections(adminData) {
     adminData.permissions.includes("all") &&
     role !== "support"
   ) {
-    return ALL_SECTIONS.filter((section) => !["premium", "foundersCards"].includes(section));
+    return ALL_SECTIONS.filter((section) => !["premium", "boosts", "foundersCards"].includes(section));
   }
 
   // Role-based sections, fallback to support-level for unknown roles

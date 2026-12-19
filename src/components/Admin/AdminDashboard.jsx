@@ -21,7 +21,7 @@ import {
   Globe, Globe2, Shield, Bell, Settings, Users2, Crown,
   Menu, X, ChevronRight, Headphones, RefreshCw, Zap,
   TrendingUp, TrendingDown, Star, Droplets, Activity,
-  DollarSign,
+  DollarSign, Sparkles,
   BookOpen,
 } from "lucide-react";
 import { C, Btn, AdminOnlinePanel, LivePulse, Modal } from "./AdminUI.jsx";
@@ -44,12 +44,12 @@ import { FreezeSection, SystemSection } from "./sections/SystemSection.jsx";
 import TeamSection, { CEOPanel } from "./sections/TeamSection.jsx";
 import AmbassadorSection from "./sections/AmbassadorSection.jsx";
 import LiquiditySection  from "./sections/LiquiditySection.jsx";
-import ComingSoonModal from "../Shared/ComingSoonModal";
 import FounderBriefingSection from "./sections/FounderBriefingSection.jsx";
 import SecurityCenterSection from "./sections/SecurityCenterSection.jsx";
 import PlatformModelsSection from "./sections/PlatformModelsSection.jsx";
 import CommunityPremiumSection from "./sections/CommunityPremiumSection.jsx";
 import FoundersCardsSection from "./sections/FoundersCardsSection.jsx";
+import AdminBoostsSection from "./sections/AdminBoostsSection.jsx";
 import DashboardMetricGroup from "./DashboardMetricGroup.jsx";
 import { DashboardMetricChart, DashboardViewToggle } from "./DashboardMetricGroup.jsx";
 
@@ -72,6 +72,7 @@ const NAV_ITEMS = [
   { id: "founder",     label: "Founder Briefing", icon: BookOpen },
   { id: "models",      label: "Platform Models",  icon: Activity },
   { id: "premium",     label: "Community Premium", icon: Crown },
+  { id: "boosts",      label: "Premium Boosts",    icon: Sparkles },
   { id: "foundersCards", label: "Founders Cards", icon: Crown },
 ];
 
@@ -94,6 +95,7 @@ const NAV_GROUPS = {
   founder:       "Founder",
   models:        "Founder",
   premium:       "Platform",
+  boosts:        "Founder",
   foundersCards: "Founder",
 };
 
@@ -294,6 +296,7 @@ function DashboardOverview({
   const firstName = (adminData?.full_name || "Admin").split(" ")[0];
   const phraseA   = `${getGreeting()}, ${firstName}.`;
   const phraseB   = "Welcome to the Command Center.";
+  const visibleSections = getVisibleSections(adminData);
   const { displayed } = useTypewriter(phraseA, phraseB);
   const [quickStatsView, setQuickStatsView] = useState("numbers");
   const [economyView, setEconomyView] = useState("numbers");
@@ -374,7 +377,7 @@ function DashboardOverview({
           </div>
           <div style={{ fontSize: 12, color: C.muted, marginBottom: 14 }}>Jump to any section instantly</div>
           <div style={{ display: "grid", gridTemplateColumns: quickActionCols, gap: 10 }}>
-            {QUICK_ACTIONS.map((qa) => (
+            {QUICK_ACTIONS.filter((qa) => qa.nav !== "ambassador" || visibleSections.includes("ambassador")).map((qa) => (
               <button key={qa.nav} onClick={() => onNavigate(qa.nav)}
                 style={{ padding: "14px 10px", background: `${qa.color}08`, border: `1px solid ${qa.color}20`, borderRadius: 12, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, transition: "all .15s", fontFamily: "inherit" }}
                 onMouseOver={(e) => { e.currentTarget.style.background = `${qa.color}16`; e.currentTarget.style.borderColor = `${qa.color}40`; }}
@@ -450,7 +453,7 @@ function DashboardOverview({
       </div>
 
       {/* Ambassador Banner — Lucide Globe2, no emoji */}
-      <div onClick={() => onNavigate("ambassador")}
+      {visibleSections.includes("ambassador") && <div onClick={() => onNavigate("ambassador")}
         style={{ background: "linear-gradient(135deg, rgba(245,158,11,0.07) 0%, rgba(251,191,36,0.03) 100%)", border: "1px solid rgba(245,158,11,0.2)", borderRadius: 16, padding: "16px 20px", display: "flex", alignItems: "center", gap: 14, cursor: "pointer", transition: "border-color .2s, background .2s" }}
         onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(245,158,11,0.4)"; e.currentTarget.style.background = "linear-gradient(135deg, rgba(245,158,11,0.1) 0%, rgba(251,191,36,0.05) 100%)"; }}
         onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(245,158,11,0.2)"; e.currentTarget.style.background = "linear-gradient(135deg, rgba(245,158,11,0.07) 0%, rgba(251,191,36,0.03) 100%)"; }}>
@@ -464,7 +467,7 @@ function DashboardOverview({
         <div style={{ display: "flex", alignItems: "center", gap: 5, color: "#f59e0b", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
           Manage <ChevronRight size={14} />
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -571,7 +574,6 @@ export default function AdminDashboard({ adminData, onClose }) {
   const [activeSection,    setActiveSection]    = useState("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileAdmin,    setIsMobileAdmin]    = useState(false);
-  const [showAmbassadorComingSoon, setShowAmbassadorComingSoon] = useState(false);
   const [securityAlertModal, setSecurityAlertModal] = useState(null);
   const lastSecurityAlertId = useRef(null);
   const { warning: warnToast } = useToast();
@@ -597,15 +599,11 @@ export default function AdminDashboard({ adminData, onClose }) {
   const casesHook         = useSupportCases();
 
   const navigate = useCallback((section) => {
-    if (["founder", "models"].includes(section) && adminData?.role !== "ceo_owner") return;
-    if (section === "premium" && adminData?.role !== "ceo_owner") return;
-    if (section === "ambassador" && !["ceo_owner", "super_admin"].includes(adminData?.role)) {
-      setShowAmbassadorComingSoon(true);
-      return;
-    }
+    if (["ceo", "founder", "models", "premium", "boosts", "foundersCards"].includes(section) && adminData?.role !== "ceo_owner") return;
+    if (!getVisibleSections(adminData).includes(section)) return;
     setActiveSection(section);
     window.scrollTo(0, 0);
-  }, [adminData?.role]);
+  }, [adminData]);
 
   const openSecurityAlerts = (securityCenterHook.alerts || []).filter(
     (alert) => alert.status !== "resolved",
@@ -751,6 +749,9 @@ export default function AdminDashboard({ adminData, onClose }) {
       case "premium":
         return adminData?.role === "ceo_owner" ? <CommunityPremiumSection /> : null;
 
+      case "boosts":
+        return adminData?.role === "ceo_owner" ? <AdminBoostsSection adminData={adminData} /> : null;
+
       case "foundersCards":
         return adminData?.role === "ceo_owner" ? <FoundersCardsSection /> : null;
 
@@ -761,7 +762,6 @@ export default function AdminDashboard({ adminData, onClose }) {
 
   return (
     <div style={{ display: "flex", height: "100vh", width: "100vw", background: C.bg, fontFamily: "'DM Sans', 'Inter', system-ui, sans-serif", color: C.text, overflow: "hidden", position: "fixed", top: 0, left: 0, zIndex: 10000 }}>
-      {showAmbassadorComingSoon && <ComingSoonModal title="Ambassador Management" onClose={() => setShowAmbassadorComingSoon(false)} />}
       {securityAlertModal && (
         <Modal
           open={!!securityAlertModal}

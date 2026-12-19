@@ -17,4 +17,10 @@ describe("Community Premium admin access", () => {
     expect(getVisibleSections({ role: "super_admin", permissions: ["all"] })).not.toContain("premium");
     expect(getVisibleSections({ role: "admin", permissions: ["manage_settings"] })).not.toContain("premium");
   });
+
+  test("limits premium boost management to the CEO", () => {
+    expect(getVisibleSections({ role: "ceo_owner" })).toContain("boosts");
+    expect(getVisibleSections({ role: "super_admin", permissions: ["all"] })).not.toContain("boosts");
+    expect(getVisibleSections({ role: "admin", permissions: ["manage_settings"] })).not.toContain("boosts");
+  });
 });

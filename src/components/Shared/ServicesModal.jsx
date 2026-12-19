@@ -17,7 +17,7 @@ import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   X, Zap, Home, Search, Users, Wallet, TrendingUp, Hash,
   Gift, BarChart2, BookMarked, UserCog, HelpCircle, Settings,
-  Radio, CreditCard, Sparkles, ChevronRight, Newspaper, Trophy, Megaphone, WalletCards, ShoppingBag,
+  Radio, CreditCard, Sparkles, ChevronRight, Newspaper, Trophy, Megaphone, WalletCards, ShoppingBag, Star,
 } from "lucide-react";
 import ComingSoonModal from "./ComingSoonModal";
 import MerchandiseShop from "./MerchandiseShop";
@@ -29,6 +29,7 @@ const ALL_SERVICES = [
   { id:"search",    Icon:Search,     label:"Explore",    color:"#60a5fa", bg:"rgba(96,165,250,0.12)",  section:"Navigate", desc:"Discover content"  },
   { id:"community", Icon:Users,      label:"Community",  color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Your communities"  },
   { id:"wallet",    Icon:Wallet,     label:"Wallet",     color:"#fbbf24", bg:"rgba(251,191,36,0.12)",  section:"Navigate", desc:"GT & EP balance"   },
+  { id:"ambassador", Icon:Star,      label:"Ambassador Program", color:"#f59e0b", bg:"rgba(245,158,11,0.12)", section:"Navigate", desc:"Manage referrals and rewards" },
   { id:"collections", Icon:WalletCards, label:"Collections", color:"#d5ff60", bg:"rgba(213,255,96,0.12)", section:"Discover", desc:"Digital collectibles" },
   { id:"marketplace", Icon:ShoppingBag, label:"Market", color:"#a3e635", bg:"rgba(163,230,53,0.12)", section:"Discover", desc:"Shop independent Xeevia sellers" },
   { id:"merchandise", Icon:ShoppingBag, label:"Merchandise", color:"#e9b97a", bg:"rgba(233,185,122,0.13)", section:"Discover", desc:"Xeevia goods, made for what’s next" },
@@ -54,6 +55,7 @@ const SECTIONS = ["Navigate", "Discover", "Account", "More"];
 const LENS_SERVICES = {
   gaming: [
     ["wallet", "Item Markets", "Trade game assets with escrow"],
+    ["ambassador", "Ambassador Program", "Manage referrals and rewards"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
@@ -63,6 +65,7 @@ const LENS_SERVICES = {
     ["rewards", "Tournaments", "Track rewards and competitions"],
   ],
   web3: [
+    ["ambassador", "Ambassador Program", "Manage referrals and rewards"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
@@ -73,6 +76,7 @@ const LENS_SERVICES = {
     ["oracle", "XRC Oracle", "On-chain data and protocol feeds"],
   ],
   streaming: [
+    ["ambassador", "Ambassador Program", "Manage referrals and rewards"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
