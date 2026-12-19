@@ -102,7 +102,7 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
   const tierMeta = {
     silver:  { color:"#c0c0c0", label:"Silver Design" },
     gold:    { color:"#fbbf24", label:"Gold Design" },
-    diamond: { color:"#a78bfa", label:"Diamond Design" },
+    diamond: { color:"#bfe4ff", label:"Diamond Design · 8 finishes" },
   }[tier] ?? { color:"#fff", label:"Design" };
 
   return (
@@ -111,7 +111,7 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
 
       <div>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, marginBottom:10 }}>
-          <div style={{ fontSize:12, fontWeight:700, color:"#525252", textTransform:"uppercase",
+          <div style={{ fontSize:12, fontWeight:800, color:"#c2c8c0", textTransform:"uppercase",
             letterSpacing:"0.08em", display:"flex", alignItems:"center", gap:6,
           }}>
             <Sparkles size={11} color={tierMeta.color} />
@@ -127,7 +127,7 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
               onClick={() => setExpanded((v) => !v)}
               style={{
                 border: `1px solid ${tierMeta.color}40`,
-                background: `${tierMeta.color}12`,
+                background: "#111410",
                 color: tierMeta.color,
                 borderRadius: 999,
                 padding: "7px 12px",
@@ -154,7 +154,7 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
           </BoostProfileCard>
         </div>
 
-        <div style={{ maxHeight: showToggle ? (expanded ? 980 : 0) : "none", overflow: showToggle ? "hidden" : "visible", opacity: showToggle ? (expanded ? 1 : 0) : 1, transition: "max-height 0.28s ease, opacity 0.24s ease" }}>
+        <div style={{ maxHeight: showToggle ? (expanded ? 2200 : 0) : "none", overflow: showToggle ? "hidden" : "visible", opacity: showToggle ? (expanded ? 1 : 0) : 1, transition: "max-height 0.28s ease, opacity 0.24s ease" }}>
           <div style={{ display:"flex", flexDirection:"column", gap:8, paddingTop: expanded ? 4 : 0 }}>
             {themes.map(theme => {
               const isActive = selected === theme.id || (!selected && themes[0]?.id === theme.id);
@@ -166,9 +166,7 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
                   style={{
                     display:"flex", alignItems:"center", gap:14,
                     padding:"14px 16px", borderRadius:16, border:"none",
-                    background: isActive
-                      ? `${tierMeta.color}12`
-                      : "rgba(255,255,255,0.03)",
+                    background: isActive ? "#111410" : "#0b0d0b",
                     outline: isActive
                       ? `2px solid ${tierMeta.color}45`
                       : "1px solid rgba(255,255,255,0.07)",
@@ -181,11 +179,11 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
                 >
                   <div style={{
                     width:54, height:54, borderRadius:14, flexShrink:0,
-                    background: theme.preview,
-                    border: isActive ? `2px solid ${tierMeta.color}60` : "1px solid rgba(255,255,255,0.1)",
+                    backgroundColor: theme.preview,
+                    border: isActive ? `2px solid ${tierMeta.color}` : "1px solid #343934",
                     display:"flex", alignItems:"center", justifyContent:"center",
                     fontSize:25,
-                    boxShadow: isActive ? `0 0 16px ${tierMeta.color}40` : "none",
+                    boxShadow: "none",
                     transition:"box-shadow 0.3s, border-color 0.3s",
                   }}>
                     {theme.emoji}
@@ -199,7 +197,7 @@ const BoostThemePicker = ({ tier, activeId, activeFontId, activeColorId, activeB
                     }}>
                       {theme.name}
                     </div>
-                    <div style={{ fontSize:12, color:"#525252", fontWeight:500 }}>
+                    <div style={{ fontSize:12, color:"#9ba198", fontWeight:500 }}>
                       {theme.tagline}
                     </div>
                   </div>

@@ -466,19 +466,41 @@ export const DIAMOND_THEMES = [
 // ── Showcase design catalog ──────────────────────────────────────────────
 // This is the complete 16-design lineup. The renderer consumes material,
 // texture, scene, and accent separately so each selection has a distinct look.
+const DIAMOND_MATERIALS = {
+  "diamond-brilliant": { surface: "#07121d", accent: "#bfe4ff" },
+  "diamond-nebula": { surface: "#100b21", accent: "#c4b5fd" },
+  "diamond-shard": { surface: "#07151e", accent: "#78dcff" },
+  "diamond-prism": { surface: "#11131a", accent: "#e0e7ff" },
+  "diamond-void": { surface: "#050607", accent: "#e5e7eb" },
+  "diamond-quantum": { surface: "#061319", accent: "#67e8f9" },
+  "diamond-bloom": { surface: "#140b1b", accent: "#f0abfc" },
+  "diamond-rift": { surface: "#080b17", accent: "#a5b4fc" },
+};
+
 const showcaseTheme = (config) => ({
   ...config,
-  preview: config.card.background,
-  gemColor: config.accent,
+  ...(DIAMOND_MATERIALS[config.id] && {
+    accent: DIAMOND_MATERIALS[config.id].accent,
+    card: { ...config.card, background: DIAMOND_MATERIALS[config.id].surface },
+  }),
+  preview: DIAMOND_MATERIALS[config.id]?.surface ?? config.card.background,
+  gemColor: DIAMOND_MATERIALS[config.id]?.accent ?? config.accent,
   avatar: {
-    border: `2.5px solid ${config.accent}`,
-    boxShadow: `0 0 0 3px ${config.accent}33, 0 0 30px ${config.accent}aa, 0 0 64px ${config.accent}44`,
+    border: `2.5px solid ${DIAMOND_MATERIALS[config.id]?.accent ?? config.accent}`,
+    boxShadow: config.tier === "diamond"
+      ? `0 0 0 3px ${(DIAMOND_MATERIALS[config.id]?.accent ?? config.accent)}33, 0 0 24px ${(DIAMOND_MATERIALS[config.id]?.accent ?? config.accent)}55`
+      : `0 0 0 3px ${config.accent}33, 0 0 30px ${config.accent}aa, 0 0 64px ${config.accent}44`,
     animation: config.tier === "silver" ? "silverPulse 3s ease-in-out infinite" : config.tier === "gold" ? "goldFire 3s ease-in-out infinite" : "diamondViolet 3s ease-in-out infinite",
   },
-  frame: {
-    border: `1.5px solid ${config.accent}88`,
-    boxShadow: `0 0 0 1px ${config.accent}22, inset 0 0 52px ${config.accent}1f, 0 12px 72px rgba(0,0,0,.85), 0 0 84px ${config.accent}33`,
-  },
+  frame: config.tier === "diamond"
+    ? {
+      border: `1px solid ${(DIAMOND_MATERIALS[config.id]?.accent ?? config.accent)}88`,
+      boxShadow: "0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.025), 0 18px 36px rgba(0,0,0,.48)",
+    }
+    : {
+      border: `1.5px solid ${config.accent}88`,
+      boxShadow: `0 0 0 1px ${config.accent}22, inset 0 0 52px ${config.accent}1f, 0 12px 72px rgba(0,0,0,.85), 0 0 84px ${config.accent}33`,
+    },
 });
 
 const SHOWCASE_THEMES = [

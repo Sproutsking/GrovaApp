@@ -14,7 +14,7 @@
  */
 
 import React, { useState } from "react";
-import { ChevronRight, Check, Zap, AlertCircle } from "lucide-react";
+import { Check, Zap, AlertCircle } from "lucide-react";
 import { useBoost } from "../../hooks/useBoost";
 import BoostTierSelector from "./BoostTierSelector";
 
@@ -24,21 +24,18 @@ const TIER_INFO = {
     symbol: "◈",
     color: "#c7ced4",
     description: "Polished Chrome Profile Design",
-    bgGradient: "from-gray-900 via-slate-800 to-gray-900",
   },
   gold: {
     name: "Gold Profile",
     symbol: "♛",
     color: "#fbbf24",
     description: "Elite Professional Design",
-    bgGradient: "from-amber-950 via-yellow-900 to-amber-950",
   },
   diamond: {
     name: "Diamond Profile",
     symbol: "✦",
     color: "#bfe4ff",
     description: "Apex Cosmic Design",
-    bgGradient: "from-blue-950 via-indigo-900 to-blue-950",
   },
 };
 
@@ -77,18 +74,20 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
 
   return (
     <div
+      className="boost-showcase-root"
       style={{
         width: "100%",
         minHeight: "100vh",
-        background: "linear-gradient(135deg, #0a0a0f 0%, #15151f 50%, #0a0a0f 100%)",
-        padding: 40,
+        background: "#050605",
+        padding: "clamp(16px, 4vw, 40px)",
         fontFamily: "'Inter', sans-serif",
       }}
     >
       {/* Header */}
       <div
+        className="boost-showcase-header"
         style={{
-          marginBottom: 60,
+          marginBottom: 36,
           textAlign: "center",
           animation: "fadeInDown 0.8s ease-out",
         }}
@@ -99,9 +98,9 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
             alignItems: "center",
             gap: 8,
             padding: "8px 16px",
-            background: "rgba(191, 228, 255, 0.08)",
-            borderRadius: 12,
-            border: "1px solid rgba(191, 228, 255, 0.2)",
+            background: "#10140d",
+            borderRadius: 8,
+            border: "1px solid #39452f",
             marginBottom: 20,
           }}
         >
@@ -113,7 +112,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
 
         <h1
           style={{
-            fontSize: 45,
+            fontSize: "clamp(28px, 4vw, 45px)",
             fontWeight: 900,
             color: "rgba(255,255,255,0.95)",
             margin: 0,
@@ -143,7 +142,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
             maxWidth: 1200,
             margin: "0 auto 40px",
             padding: "16px 20px",
-            background: "rgba(239, 68, 68, 0.1)",
+            background: "#140b0b",
             borderRadius: 12,
             border: "1px solid rgba(239, 68, 68, 0.3)",
             display: "flex",
@@ -179,10 +178,11 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
 
       {/* Main content grid */}
       <div
+        className="boost-showcase-grid"
         style={{
           display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 40,
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
+          gap: 24,
           maxWidth: 1200,
           margin: "0 auto",
           alignItems: "start",
@@ -202,7 +202,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
             style={{
               marginTop: 24,
               padding: "16px 20px",
-              background: "rgba(255,255,255,0.03)",
+              background: "#0b0d0b",
               borderRadius: 12,
               border: "1px solid rgba(255,255,255,0.06)",
             }}
@@ -219,12 +219,8 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
                   style={{
                     flex: 1,
                     padding: "10px 16px",
-                    background: billingPeriod === period 
-                      ? "rgba(191, 228, 255, 0.15)"
-                      : "rgba(255,255,255,0.03)",
-                    border: `1px solid ${billingPeriod === period 
-                      ? "rgba(191, 228, 255, 0.4)"
-                      : "rgba(255,255,255,0.06)"}`,
+                    background: billingPeriod === period ? "#151b11" : "#101210",
+                    border: `1px solid ${billingPeriod === period ? "#b6e574" : "#292d28"}`,
                     borderRadius: 8,
                     color: billingPeriod === period 
                       ? "#bfe4ff"
@@ -234,16 +230,6 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
                     cursor: working ? "not-allowed" : "pointer",
                     opacity: working ? 0.5 : 1,
                     transition: "all 0.2s",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!working) e.target.style.background = "rgba(255,255,255,0.06)";
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!working) {
-                      e.target.style.background = billingPeriod === period 
-                        ? "rgba(191, 228, 255, 0.15)"
-                        : "rgba(255,255,255,0.03)";
-                    }
                   }}
                 >
                   {period === "monthly" ? "Monthly" : "Annual"}
@@ -267,7 +253,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
             <div
               style={{
                 padding: 40,
-                background: "rgba(255,255,255,0.03)",
+                background: "#0b0d0b",
                 borderRadius: 16,
                 border: "1px solid rgba(255,255,255,0.06)",
                 textAlign: "center",
@@ -285,7 +271,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
               <div
                 style={{
                   padding: 20,
-                  background: "rgba(255,255,255,0.03)",
+                  background: "#0b0d0b",
                   borderRadius: 16,
                   border: "1px solid rgba(255,255,255,0.06)",
                   opacity: working ? 0.6 : 1,
@@ -327,17 +313,14 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
                   aspectRatio: "1",
                   borderRadius: 20,
                   overflow: "hidden",
-                  background: `linear-gradient(135deg, 
-                    ${tierData.color}08 0%,
-                    transparent 50%,
-                    ${tierData.color}04 100%)`,
-                  border: `2px solid ${tierData.color}30`,
+                  background: "#080a08",
+                  border: `1px solid ${tierData.color}55`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   minHeight: 360,
                   transition: "all 0.6s cubic-bezier(0.2, 0.6, 0.3, 1)",
-                  boxShadow: `0 0 40px ${tierData.color}30, inset 0 0 40px ${tierData.color}10`,
+                  boxShadow: "inset 0 0 0 1px rgba(255,255,255,.025)",
                   opacity: working ? 0.7 : 1,
                   transform: working ? "scale(0.98)" : "scale(1)",
                 }}
@@ -355,8 +338,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
                     style={{
                       fontSize: 65,
                       marginBottom: 20,
-                      filter: `drop-shadow(0 0 16px ${tierData.color})`,
-                      animation: "float 3s ease-in-out infinite",
+                      animation: "none",
                     }}
                   >
                     {tierData.symbol}
@@ -392,8 +374,8 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
                       alignItems: "center",
                       gap: 8,
                       padding: "8px 16px",
-                      background: `${tierData.color}15`,
-                      borderRadius: 12,
+                      background: "#111410",
+                      borderRadius: 6,
                       border: `1px solid ${tierData.color}40`,
                       fontSize: 12,
                       fontWeight: 700,
@@ -405,15 +387,14 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
                   </div>
                 </div>
 
-                {/* Animated background glow */}
+                {/* Engraved geometric preview pattern */}
                 <div
                   style={{
                     position: "absolute",
                     inset: 0,
-                    background: `radial-gradient(circle at 50% 50%,
-                      ${tierData.color}20 0%,
-                      transparent 70%)`,
-                    animation: "pulse 4s ease-in-out infinite",
+                    backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' viewBox='0 0 112 112'%3E%3Cpath d='M56 3 109 56 56 109 3 56Z M56 3v106 M3 56h106 M18 18l76 76 M94 18 18 94' fill='none' stroke='%23ffffff' stroke-opacity='.14'/%3E%3C/svg%3E\")",
+                    backgroundSize: 112,
+                    opacity: 0.35,
                     pointerEvents: "none",
                   }}
                 />
@@ -423,7 +404,7 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
               <div
                 style={{
                   padding: 16,
-                  background: "rgba(255,255,255,0.02)",
+                  background: "#0b0d0b",
                   borderRadius: 12,
                   border: "1px solid rgba(255,255,255,0.06)",
                   fontSize: 13,
@@ -465,16 +446,16 @@ const BoostProfileShowcase = ({ userId, isModal = false, onClose, onUpgradeCompl
           from { opacity: 0; transform: translateY(-10px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        @keyframes float {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-12px); }
+        .boost-showcase-grid > * {
+          min-width: 0;
         }
-        @keyframes pulse {
-          0%, 100% { opacity: 0.5; }
-          50% { opacity: 1; }
-        }
-        @media (max-width: 1024px) {
-          div { max-width: 100% !important; }
+        @media (max-width: 720px) {
+          .boost-showcase-grid {
+            grid-template-columns: minmax(0, 1fr) !important;
+          }
+          .boost-showcase-header h1 {
+            font-size: clamp(26px, 8vw, 36px) !important;
+          }
         }
       `}</style>
     </div>

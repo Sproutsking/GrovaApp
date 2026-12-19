@@ -93,14 +93,14 @@ const TIERS = {
   diamond: {
     label: 'Diamond', mark: '✦', fine: 'IF–VVS clarity',
     designs: [
-      { id: 'brilliant', name: 'Brilliant Cut', tag: 'Faceted kite, sparkle flares', bg: 'radial-gradient(ellipse 85% 65% at 50% -5%,#b8d2e6,#10202e 55%,#020305)' },
-      { id: 'nebula', name: 'Nebula Drift', tag: 'Cosmic clouds, shooting stars', bg: 'radial-gradient(ellipse 70% 60% at 30% 20%,#c7b6fa,#7c3aed 45%,#030308)' },
-      { id: 'shard', name: 'Glacial Aurora', tag: 'Layered aurora, frost glints, parallax shard fall', bg: 'linear-gradient(155deg,#78dcff 0%,#0e2a40 45%,#01060c 100%)' },
-      { id: 'prism', name: 'Prism Array', tag: 'Triangle dispersion, a swimming light-ray sweep', bg: 'radial-gradient(ellipse 75% 60% at 50% -5%,#d8d8f5,#10121c 55%,#020204)' },
-      { id: 'void', name: 'Void Lattice', tag: 'Sparse wireframe, drifting motes', bg: 'radial-gradient(ellipse 60% 50% at 50% -5%,#3a3a4a,#0a0a10 55%,#000)' },
-      { id: 'quantum', name: 'Quantum Lattice', tag: 'Glowing circuit grid, traveling data pulses', bg: 'linear-gradient(160deg,#7dd3fc 0%,#0a1622 55%,#010203 100%)' },
-      { id: 'bloom', name: 'Celestial Bloom', tag: 'Rotating mandala, petals of light', bg: 'radial-gradient(circle at 50% 45%,#f0abfc,#180b24 55%,#020103 100%)' },
-      { id: 'rift', name: 'Obsidian Rift', tag: 'Cracked volcanic glass, pulsing energy fissures', bg: 'radial-gradient(ellipse 80% 70% at 50% 110%,#818cf8,#06060c 55%,#000)' },
+      { id: 'brilliant', name: 'Brilliant Cut', tag: 'Faceted stone, engraved geometry, sparkle flares', bg: '#07121d' },
+      { id: 'nebula', name: 'Nebula Drift', tag: 'Star map, orbit lines, and distant stellar marks', bg: '#100b21' },
+      { id: 'shard', name: 'Glacial Aurora', tag: 'Carved ice planes and crystalline shard fall', bg: '#07151e' },
+      { id: 'prism', name: 'Prism Array', tag: 'Precision-cut triangular glasswork', bg: '#11131a' },
+      { id: 'void', name: 'Void Lattice', tag: 'Quiet wireframe and sparse floating motes', bg: '#050607' },
+      { id: 'quantum', name: 'Quantum Lattice', tag: 'Circuit engraving with traveling data pulses', bg: '#061319' },
+      { id: 'bloom', name: 'Celestial Bloom', tag: 'Etched mandala and a ring of sculpted petals', bg: '#140b1b' },
+      { id: 'rift', name: 'Obsidian Rift', tag: 'Fractured obsidian with fine energy seams', bg: '#080b17' },
     ],
     blends: [{ id: 'prism', name: 'Prism', hue: 300 }, { id: 'cosmos', name: 'Cosmos', hue: 40 }, { id: 'glacier', name: 'Glacier', hue: 0 }, { id: 'emerald', name: 'Emerald', hue: 110 }, { id: 'rose', name: 'Rose', hue: 280 }, { id: 'void', name: 'Void', hue: 200 }],
     fonts: [
@@ -371,6 +371,22 @@ export const SHOWCASE_STYLES = `
 @media (prefers-reduced-motion: reduce){
   .xvb-root .theme-card:hover .theme-swatch, .xvb-root .color-dot:hover{ animation:none !important; }
 }
+
+.xvb-root [data-tier="diamond"][data-design="brilliant"]{--diamond-surface:#07121d;--diamond-accent:#bfe4ff;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='130' height='130' viewBox='0 0 130 130'%3E%3Cpath d='M65 0 130 42 98 130 32 130 0 42Z M65 0v48 M0 42l65 6 65-6 M32 130l33-82 33 82' fill='none' stroke='%23bfe4ff' stroke-opacity='.52' stroke-width='1.3'/%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="nebula"]{--diamond-surface:#100b21;--diamond-accent:#c4b5fd;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='116' height='116' viewBox='0 0 116 116'%3E%3Cpath d='M8 78C22 23 85 10 108 42M0 49C29 8 79 4 115 24' fill='none' stroke='%23c4b5fd' stroke-opacity='.32'/%3E%3Ccircle cx='22' cy='26' r='1.4' fill='%23fff'/%3E%3Ccircle cx='80' cy='70' r='1.2' fill='%23fff'/%3E%3Ccircle cx='48' cy='99' r='1' fill='%23fff'/%3E%3Ccircle cx='96' cy='14' r='1.4' fill='%23fff'/%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="shard"]{--diamond-surface:#07151e;--diamond-accent:#78dcff;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='108' height='124' viewBox='0 0 108 124'%3E%3Cpath d='M54 0 94 32 76 56 105 85 65 124 39 85 4 62 30 39Z M54 0 52 62 94 32 M30 39l22 23 24-6 M4 62l48 0 13 62 M52 62l53 23' fill='none' stroke='%2378dcff' stroke-opacity='.46' stroke-width='1.2'/%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="prism"]{--diamond-surface:#11131a;--diamond-accent:#e0e7ff;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='62' viewBox='0 0 72 62'%3E%3Cpath d='M36 0 72 62H0Z M36 0v62 M0 62l36-31 36 31 M0 0l36 31 36-31' fill='none' stroke='%23e0e7ff' stroke-opacity='.38' stroke-width='1'/%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="void"]{--diamond-surface:#050607;--diamond-accent:#e5e7eb;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='110' viewBox='0 0 128 110'%3E%3Cpath d='M64 5 119 35 119 75 64 105 9 75 9 35Z M64 5v100 M9 35l110 40 M119 35 9 75' fill='none' stroke='%23e5e7eb' stroke-opacity='.28'/%3E%3Ccircle cx='64' cy='55' r='3' fill='%23e5e7eb' fill-opacity='.7'/%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="quantum"]{--diamond-surface:#061319;--diamond-accent:#67e8f9;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M0 20h24v20h20V8h20v24h16M8 80V56h24V40 M44 40h20v24h16' fill='none' stroke='%2367e8f9' stroke-opacity='.42' stroke-width='1.2'/%3E%3Ccircle cx='24' cy='20' r='2' fill='%2367e8f9'/%3E%3Ccircle cx='64' cy='32' r='2' fill='%2367e8f9'/%3E%3Ccircle cx='32' cy='56' r='2' fill='%2367e8f9'/%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="bloom"]{--diamond-surface:#140b1b;--diamond-accent:#f0abfc;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23f0abfc' stroke-opacity='.42'%3E%3Ccircle cx='60' cy='60' r='16'/%3E%3Ccircle cx='60' cy='60' r='34'/%3E%3Cpath d='M60 8c14 15 14 29 0 40C46 37 46 23 60 8ZM112 60c-15 14-29 14-40 0 11-14 25-14 40 0ZM60 112c-14-15-14-29 0-40 14 11 14 25 0 40ZM8 60c15-14 29-14 40 0C37 74 23 74 8 60Z'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="rift"]{--diamond-surface:#080b17;--diamond-accent:#a5b4fc;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cpath d='M10 132 42 96 34 62 65 44 59 8M65 44l37 13 11-31M65 44l26 42 40 5M34 62 5 79M91 86l-7 32 29 14' fill='none' stroke='%23a5b4fc' stroke-opacity='.58' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");}
+.xvb-root .card[data-tier="diamond"] .card-base{background:var(--diamond-surface)!important;}
+.xvb-root .card[data-tier="diamond"] .card-texture{background-image:var(--diamond-etch)!important;background-size:var(--diamond-texture-size,auto)!important;opacity:.72;mix-blend-mode:screen;}
+.xvb-root .card[data-tier="diamond"] .card-light{display:none;}
+.xvb-root .card[data-tier="diamond"] .card-scrim{background:none;}
+.xvb-root .card[data-tier="diamond"] .card-frame{border:1px solid var(--diamond-accent);box-shadow:inset 0 0 0 1px rgba(0,0,0,.72),0 18px 36px rgba(0,0,0,.48);}
+.xvb-root .design-preview[data-tier="diamond"]::before{content:"";position:absolute;inset:0;background-image:var(--diamond-etch);background-size:var(--diamond-texture-size,auto);opacity:.68;}
+.xvb-root .design-preview[data-tier="diamond"]::after{display:none;}
 `;
 
 function spawnDots(container, count, sizeRange, opts = {}) {
@@ -1017,7 +1033,7 @@ export default function XeeviaBoostCard({ profile = defaultProfile, initialSelec
                     className={'design-card' + (i === sel.design ? ' active' : '')}
                     onClick={() => updateSelection({ design: i })}
                   >
-                    <div className="design-preview" style={{ background: d.bg }} />
+                    <div className="design-preview" data-tier={tier} data-design={d.id} style={{ backgroundColor: d.bg }} />
                     <div className="design-txt"><b>{d.name}</b><span>{d.tag}</span></div>
                   </button>
                 ))}

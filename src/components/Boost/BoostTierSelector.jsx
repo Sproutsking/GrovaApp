@@ -14,8 +14,8 @@
  *   onUpgradeBillingClick — () => void (when user clicks to upgrade)
  */
 
-import React, { useState } from "react";
-import { Check, Sparkles } from "lucide-react";
+import React from "react";
+import { Sparkles } from "lucide-react";
 
 const TIER_CONFIG = {
   silver: {
@@ -34,7 +34,6 @@ const TIER_CONFIG = {
     ],
     colorClass: "text-gray-300",
     borderColor: "#c7ced4",
-    bgGradient: "from-gray-900 via-slate-800 to-gray-900",
     glowColor: "rgba(199, 206, 212, 0.4)",
     markEmoji: "◈",
   },
@@ -56,7 +55,6 @@ const TIER_CONFIG = {
     ],
     colorClass: "text-amber-300",
     borderColor: "#fbbf24",
-    bgGradient: "from-amber-950 via-yellow-900 to-amber-950",
     glowColor: "rgba(251, 191, 36, 0.4)",
     markEmoji: "♛",
   },
@@ -68,7 +66,7 @@ const TIER_CONFIG = {
     monthlyPrice: 3,
     yearlyPrice: 27,
     features: [
-      "5 cosmic prismatic designs",
+      "8 distinctive profile designs",
       "Gem-serpent animations",
       "6 color blend options",
       "8 font choices",
@@ -80,7 +78,6 @@ const TIER_CONFIG = {
     ],
     colorClass: "text-blue-300",
     borderColor: "#bfe4ff",
-    bgGradient: "from-blue-950 via-indigo-900 to-blue-950",
     glowColor: "rgba(191, 228, 255, 0.4)",
     markEmoji: "✦",
   },
@@ -100,10 +97,10 @@ const DecorativeCheckmark = ({ tierKey }) => {
     <div
       style={{
         position: "absolute",
-        top: -18,
-        right: -18,
-        width: 64,
-        height: 64,
+        top: -12,
+        right: -12,
+        width: 42,
+        height: 42,
         borderRadius: "50%",
         display: "flex",
         alignItems: "center",
@@ -111,6 +108,9 @@ const DecorativeCheckmark = ({ tierKey }) => {
         pointerEvents: "none",
         zIndex: 10,
         animation: "checkmarkPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
+        border: `2px solid ${config.borderColor}`,
+        background: "#080a08",
+        boxShadow: "0 0 0 4px #050605",
       }}
     >
       <style>{`
@@ -119,59 +119,15 @@ const DecorativeCheckmark = ({ tierKey }) => {
           70% { transform: scale(1.15) rotate(${rotation}deg); opacity: 1; }
           100% { transform: scale(1) rotate(${rotation}deg); opacity: 1; }
         }
-        @keyframes checkmarkGlow {
-          0%, 100% { 
-            box-shadow: 0 0 0 0 ${config.glowColor}, 
-                        inset 0 0 12px ${config.glowColor};
-          }
-          50% { 
-            box-shadow: 0 0 0 8px rgba(255,255,255,0), 
-                        inset 0 0 20px ${config.glowColor};
-          }
-        }
       `}</style>
       
-      {/* Outer decorative ring */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          borderRadius: "50%",
-          background: `conic-gradient(from 0deg, 
-            ${config.borderColor}40 0deg 45deg, 
-            transparent 45deg 135deg,
-            ${config.borderColor}40 135deg 180deg,
-            transparent 180deg 225deg,
-            ${config.borderColor}40 225deg 270deg,
-            transparent 270deg 360deg)`,
-          animation: "checkmarkGlow 2.4s ease-in-out infinite",
-        }}
-      />
-
-      {/* Inner glow sphere */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 4,
-          borderRadius: "50%",
-          background: `radial-gradient(circle at 30% 30%, 
-            ${config.borderColor}60, 
-            ${config.borderColor}20 40%, 
-            transparent 70%)`,
-          filter: "blur(6px)",
-        }}
-      />
-
-      {/* Check symbol */}
       <div
         style={{
           position: "relative",
           zIndex: 3,
-          fontSize: 33,
+          fontSize: 22,
           fontWeight: "bold",
           color: config.borderColor,
-          textShadow: `0 0 12px ${config.glowColor}, 0 0 24px ${config.glowColor}`,
-          filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.6))",
         }}
       >
         ✓
@@ -205,44 +161,22 @@ const TierCard = ({ tierKey, isSelected, onSelect, disabled }) => {
         style={{
           position: "relative",
           borderRadius: 24,
-          padding: 28,
+          padding: 22,
           cursor: disabled ? "not-allowed" : isSelected ? "default" : "pointer",
           opacity: disabled ? 0.6 : 1,
           pointerEvents: disabled ? "none" : "auto",
           transition: "all 0.35s cubic-bezier(0.2, 0.6, 0.3, 1)",
           transform: isSelected ? "scale(1.02)" : "scale(1)",
-          background: isSelected
-            ? `linear-gradient(135deg, 
-              rgba(255, 255, 255, 0.04) 0%,
-              rgba(255, 255, 255, 0.02) 100%)`
-            : "rgba(255, 255, 255, 0.01)",
+          background: isSelected ? "#0e100d" : "#090a09",
           border: isSelected
             ? `2px solid ${config.borderColor}60`
             : "1px solid rgba(255,255,255,0.08)",
           boxShadow: isSelected
-            ? `0 0 32px ${config.glowColor}, 
-               inset 0 0 40px rgba(255,255,255,0.05),
-               0 12px 48px rgba(0,0,0,0.6)`
+            ? `inset 3px 0 0 ${config.borderColor}, 0 12px 32px rgba(0,0,0,0.45)`
             : "0 8px 32px rgba(0,0,0,0.4)",
           overflow: "hidden",
         }}
       >
-        {/* Animated gradient background on selection */}
-        {isSelected && (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: `linear-gradient(135deg, 
-                ${config.borderColor}08 0%,
-                transparent 50%,
-                ${config.borderColor}04 100%)`,
-              pointerEvents: "none",
-              animation: "shimmerFlow 3s ease-in-out infinite",
-            }}
-          />
-        )}
-
         {/* Header: Tier name & mark */}
         <div
           style={{
@@ -437,38 +371,33 @@ const TierCard = ({ tierKey, isSelected, onSelect, disabled }) => {
         {/* Action button */}
         <button
           onClick={() => onSelect(tierKey)}
-          disabled={isSelected || isUpgrading}
+          disabled={isSelected || disabled}
           style={{
             width: "100%",
             padding: "12px 16px",
             borderRadius: 12,
-            border: "none",
             fontSize: 14,
             fontWeight: 700,
-            cursor: isSelected || isUpgrading ? "default" : "pointer",
+            cursor: isSelected || disabled ? "default" : "pointer",
             transition: "all 0.25s",
             position: "relative",
             zIndex: 2,
-            background: isSelected
-              ? `linear-gradient(135deg, ${config.borderColor}40, ${config.borderColor}20)`
-              : `linear-gradient(135deg, ${config.borderColor}25, ${config.borderColor}15)`,
+            background: isSelected ? "#111410" : "#171a14",
             color: config.borderColor,
             border: `1.5px solid ${config.borderColor}50`,
             textTransform: "uppercase",
             letterSpacing: "0.06em",
             opacity: isSelected ? 0.8 : 1,
-            boxShadow: isSelected
-              ? `inset 0 0 16px ${config.glowColor}`
-              : "none",
+            boxShadow: "none",
           }}
           onMouseEnter={(e) => {
-            if (!isSelected && !isUpgrading) {
-              e.currentTarget.style.boxShadow = `0 0 16px ${config.glowColor}`;
+            if (!isSelected && !disabled) {
+              e.currentTarget.style.boxShadow = `inset 3px 0 0 ${config.borderColor}`;
               e.currentTarget.style.transform = "translateY(-2px)";
             }
           }}
           onMouseLeave={(e) => {
-            if (!isSelected && !isUpgrading) {
+            if (!isSelected && !disabled) {
               e.currentTarget.style.boxShadow = "none";
               e.currentTarget.style.transform = "translateY(0)";
             }
@@ -502,11 +431,12 @@ const BoostTierSelector = ({
     <div
       style={{
         position: "relative",
-        background: "linear-gradient(135deg, #0f0f1e 0%, #1a1a2e 50%, #0f0f1e 100%)",
+        background: "#050605",
+        backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M32 0H0V32' fill='none' stroke='%23ffffff' stroke-opacity='.035'/%3E%3C/svg%3E\")",
         borderRadius: 32,
-        padding: 40,
-        border: "1px solid rgba(255,255,255,0.06)",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05)",
+        padding: 28,
+        border: "1px solid #252925",
+        boxShadow: "0 18px 48px rgba(0,0,0,0.55)",
         overflow: "hidden",
       }}
     >
@@ -515,12 +445,10 @@ const BoostTierSelector = ({
         style={{
           position: "absolute",
           inset: 0,
-          background: `radial-gradient(ellipse 600px 400px at 50% -100px,
-            rgba(199, 206, 212, 0.06) 0%,
-            rgba(251, 191, 36, 0.04) 30%,
-            rgba(191, 228, 255, 0.04) 60%,
-            transparent 100%)`,
+          backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cpath d='M48 4 92 48 48 92 4 48Z' fill='none' stroke='%23ffffff' stroke-opacity='.09'/%3E%3C/svg%3E\")",
+          backgroundSize: 96,
           pointerEvents: "none",
+          opacity: 0.18,
         }}
       />
 
@@ -587,7 +515,7 @@ const BoostTierSelector = ({
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap: 28,
+          gap: 16,
           position: "relative",
           zIndex: 8,
           marginBottom: 32,
@@ -616,9 +544,9 @@ const BoostTierSelector = ({
           position: "relative",
           zIndex: 8,
           padding: 20,
-          background: "rgba(255,255,255,0.02)",
-          borderRadius: 14,
-          border: "1px solid rgba(255,255,255,0.06)",
+          background: "#0b0d0b",
+          borderRadius: 10,
+          border: "1px solid #252925",
           textAlign: "center",
         }}
       >

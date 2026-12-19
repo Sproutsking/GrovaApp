@@ -530,9 +530,12 @@ export default function MerchandiseShop({ onBack, onClose }) {
         <main className="xv-shop-content" id="xeevia-goods">
           <section className="xv-shop-hero">
             <div className="xv-hero-copy">
-              <div className="xv-hero-kicker"><Sparkles size={13} /> THE XEEVIA GOODS EDITION 01</div>
+              <div className="xv-hero-kicker">
+                <Sparkles size={13} /> THE XEEVIA GOODS EDITION 01
+                <span className="xv-preview-label">PREVIEW COLLECTION</span>
+              </div>
               <h1>Made for <span>what’s next.</span></h1>
-              <p>Everyday essentials for people building a more connected world. Thoughtfully made, unmistakably Xeevia.</p>
+              <p>Everyday essentials for people building a more connected world. Considered forms, unmistakably Xeevia.</p>
               <div className="xv-hero-promise"><span><Check size={13} /> Designed with intention</span><span><Check size={13} /> Made to move with you</span></div>
             </div>
             <div className="xv-hero-art" aria-hidden="true">
@@ -547,7 +550,11 @@ export default function MerchandiseShop({ onBack, onClose }) {
           <section className="xv-shop-section" aria-label="Shop Xeevia merchandise">
             <div className="xv-shop-section-head">
               <div><div className="xv-eyebrow">THE FIRST DROP</div><h2>Objects with a point of view.</h2><p>A small collection for your everyday orbit.</p></div>
-              <div className="xv-shop-assurance"><Truck size={15} /><span>Shipping details<br /><b>coming soon</b></span></div>
+              <div className="xv-shop-assurance"><Truck size={15} /><span>SHOWCASE MODE<br /><b>Checkout not live</b></span></div>
+            </div>
+            <div className="xv-showcase-note" role="note">
+              <span>01 / PREVIEW</span>
+              <p>This is a concept collection. Product details and prices are illustrative; checkout and fulfillment are not available yet.</p>
             </div>
             <div className="xv-shop-toolbar">
               <div className="xv-category-list" role="group" aria-label="Filter by category">
@@ -614,7 +621,7 @@ export default function MerchandiseShop({ onBack, onClose }) {
                     <div className="xv-product-title-row"><h3>{product.name}</h3><strong>{formatPrice(product.price)}</strong></div>
                     <p className="xv-product-blurb">{product.description}</p>
                     <div className="xv-product-actions">
-                      <button type="button" className="xv-buy-button" onClick={() => openProduct(product, "buy")}>Buy <ArrowRight size={14} /></button>
+                      <button type="button" className="xv-buy-button" onClick={() => openProduct(product, "buy")}>Choose options <ArrowRight size={14} /></button>
                       <button type="button" className="xv-details-button" onClick={() => openProduct(product, "details")}>Details</button>
                     </div>
                   </article>

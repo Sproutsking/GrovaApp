@@ -7,6 +7,7 @@ describe("MerchandiseShop", () => {
   it("opens product details and filters merchandise by category and search", () => {
     render(<MerchandiseShop onBack={jest.fn()} onClose={jest.fn()} />);
 
+    expect(screen.getByRole("note")).toHaveTextContent("checkout and fulfillment are not available yet");
     fireEvent.click(screen.getAllByRole("button", { name: "Details" })[0]);
     expect(screen.getByRole("dialog")).toHaveTextContent("Core Signal Tee");
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
@@ -25,7 +26,7 @@ describe("MerchandiseShop", () => {
   it("lets a shopper configure a product, add it to their bag, and review the preview order", () => {
     render(<MerchandiseShop onBack={jest.fn()} onClose={jest.fn()} />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /^Buy/ })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Choose options/ })[0]);
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Make it yours." })).toBeInTheDocument();
 

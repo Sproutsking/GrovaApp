@@ -700,9 +700,11 @@ const BoostProfileCard = ({ tier, themeId, backgroundColorId, style = {}, classN
   const bgLayers = theme.card?.background
     ?? [...legacyLayers, theme.bg ?? "#080b11"].join(", ");
   const backgroundColor = getBoostBackgroundColor(tier, backgroundColorId)?.color;
-  const themedBackground = backgroundColor
-    ? `linear-gradient(${backgroundColor}aa, ${backgroundColor}aa), ${bgLayers}`
-    : bgLayers;
+  const themedBackground = tier === "diamond"
+    ? backgroundColor ?? bgLayers
+    : backgroundColor
+      ? `linear-gradient(${backgroundColor}aa, ${backgroundColor}aa), ${bgLayers}`
+      : bgLayers;
 
   const cardRadius = style.borderRadius ?? 24;
   // Embedded cards are content-sized; the showcase version remains freely sized.
@@ -750,7 +752,13 @@ const BoostProfileCard = ({ tier, themeId, backgroundColorId, style = {}, classN
         style={cardStyle}
       >
         <div className="card-material" aria-hidden="true">
-          <div className="card-base" style={{ background: themedBackground }} />
+          <div
+            className="card-base"
+            style={{
+              background: themedBackground,
+              ...(tier === "diamond" ? { "--diamond-surface": backgroundColor ?? bgLayers } : {}),
+            }}
+          />
           <div className="card-texture" />
           <div className="card-ambient" ref={ambientRef} />
           <div className="card-light" />

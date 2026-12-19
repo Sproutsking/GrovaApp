@@ -1864,6 +1864,116 @@
   }
 }
 
+.xv-shop-overlay {
+  background: #080a08;
+}
+
+.xv-shop-header {
+  background: #080a08;
+  backdrop-filter: none;
+}
+
+.xv-shop-hero {
+  border: 1px solid rgba(182,229,116,.15);
+  background-color: #0b0e0a;
+  background-image:
+    linear-gradient(rgba(182,229,116,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(182,229,116,.035) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+.xv-preview-label {
+  margin-left: 5px;
+  padding: 5px 8px;
+  border: 1px solid rgba(182,229,116,.25);
+  border-radius: 4px;
+  color: #b6e574;
+  background: #10150b;
+  font-size: 8px;
+  letter-spacing: .12em;
+}
+
+.xv-shop-section {
+  padding: clamp(20px, 3vw, 36px);
+  border: 1px solid rgba(255,255,255,.075);
+  border-radius: 16px;
+  background: #0b0d0b;
+}
+
+.xv-shop-assurance {
+  border: 1px solid rgba(182,229,116,.2);
+  border-radius: 9px;
+  background: #10140d;
+}
+
+.xv-shop-assurance b {
+  color: #b6e574;
+}
+
+.xv-showcase-note {
+  margin: 20px 0 8px;
+  padding: 13px 15px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 14px;
+  border-left: 2px solid #a9d86b;
+  color: #a7ada1;
+  background: #10120f;
+}
+
+.xv-showcase-note > span {
+  padding-top: 2px;
+  color: #c3e696;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.xv-showcase-note p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.xv-product-card {
+  border-color: #272a25;
+  border-radius: 12px;
+  background: #111310;
+}
+
+.xv-buy-button,
+.xv-primary-button {
+  border-color: #b6e574;
+  color: #17200d;
+  background: #b6e574;
+  box-shadow: none;
+}
+
+.xv-buy-button:hover,
+.xv-primary-button:hover {
+  background: #c8ef91;
+  box-shadow: none;
+}
+
+.xv-primary-button:disabled {
+  border-color: #353b32;
+  color: #858b7e;
+  background: #171a16;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .xv-shop-section {
+    padding: 16px;
+  }
+
+  .xv-showcase-note {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .xv-shop-overlay *,
   .xv-shop-overlay *::before,

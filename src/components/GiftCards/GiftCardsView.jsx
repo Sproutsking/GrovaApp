@@ -190,6 +190,22 @@ const CSS = `
   .gc-occ{transition:all .15s ease!important;cursor:pointer}
   .gc-occ:hover{opacity:.8}
   .gc-wish-ambient{animation:gcCosmicPulse 3.5s ease-in-out infinite}
+  .gc-root .gc-browse-intro{font-size:13px!important;color:#a6aca2!important;max-width:680px}
+  .gc-root .gc-tier{isolation:isolate}
+  .gc-root .gc-tier::after{content:"";position:absolute;z-index:0;top:-9px;right:-5px;width:150px;height:110px;opacity:.24;background-repeat:no-repeat;background-position:center;background-size:contain;pointer-events:none}
+  .gc-root .gc-tier[data-tier="silver"]::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Ccircle cx='60' cy='45' r='34' fill='none' stroke='%23e2e8f0' stroke-opacity='.65'/%3E%3Cpath d='M60 4v82M19 45h82M31 16l58 58M89 16 31 74' stroke='%23e2e8f0' stroke-opacity='.55'/%3E%3C/svg%3E")}
+  .gc-root .gc-tier[data-tier="gold"]::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='m30 7 30-7 30 7 15 26-15 26-30 7-30-7L15 33zM30 7l30 26 30-26M15 33h90M30 59l30-26 30 26M60 33v33' fill='none' stroke='%23fbbf24' stroke-opacity='.65'/%3E%3C/svg%3E")}
+  .gc-root .gc-tier[data-tier="blue_diamond"]::after,.gc-root .gc-tier[data-tier="red_diamond"]::after,.gc-root .gc-tier[data-tier="black_diamond"]::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='M60 3 109 30 96 76 60 88 24 76 11 30Z M60 3v85M11 30l49 15 49-15M24 76l36-31 36 31M11 30h98' fill='none' stroke='%23dbeafe' stroke-opacity='.62'/%3E%3C/svg%3E")}
+  .gc-root .gc-tier[data-tier="purple_diamond"]::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='M60 4 70 33 100 22 78 45 105 63 72 59 60 87 49 59 16 67 42 45 17 24 49 33Z' fill='none' stroke='%23c084fc' stroke-opacity='.7'/%3E%3Ccircle cx='60' cy='45' r='12' fill='none' stroke='%23c084fc' stroke-opacity='.65'/%3E%3C/svg%3E")}
+  .gc-root .gc-tier[data-tier="lioness"]::after,.gc-root .gc-tier[data-tier="lion"]::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='M60 5 68 25 90 14 83 36 108 39 88 53 103 72 78 67 69 88 56 70 36 83 39 60 14 54 34 39 22 19 47 28Z' fill='none' stroke='%23fbbf24' stroke-opacity='.68'/%3E%3Ccircle cx='60' cy='47' r='16' fill='none' stroke='%23fbbf24' stroke-opacity='.55'/%3E%3C/svg%3E")}
+  .gc-root .gc-tier[data-tier="make_a_wish"]::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Cpath d='m60 5 9 28 30-9-22 21 24 19-30-5-11 27-9-27-30 8 22-22-23-20 30 8z' fill='none' stroke='%23f0abfc' stroke-opacity='.75'/%3E%3Ccircle cx='60' cy='47' r='32' fill='none' stroke='%23f0abfc' stroke-opacity='.45'/%3E%3C/svg%3E")}
+  .gc-root .gc-tier:focus-visible{outline:2px solid #b6e574;outline-offset:3px}
+  .gc-root .gc-tier-desc{color:#a6aca2!important}
+  .gc-root .gc-cardface{isolation:isolate;background:#0d100d!important;box-shadow:inset 3px 0 0 var(--gc-accent),0 14px 34px rgba(0,0,0,.4)!important}
+  .gc-root .gc-cardface::after{content:"";position:absolute;z-index:0;top:0;right:0;width:58%;height:100%;opacity:.25;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 220'%3E%3Cpath d='M90 5 168 48 148 166 90 215 32 166 12 48Z M90 5v210 M12 48l78 42 78-42M32 166l58-76 58 76M12 48h156' fill='none' stroke='%23ffffff' stroke-opacity='.65' stroke-width='1.2'/%3E%3C/svg%3E") right center/contain no-repeat;pointer-events:none}
+  .gc-root .gc-cardface>*{position:relative;z-index:1}
+  .gc-root .gc-cardface>div[aria-hidden="true"]{display:none}
+  .gc-root .gc-wish-ambient{animation:gcReveal .55s cubic-bezier(.34,1.56,.64,1)!important}
 `;
 
 // ─────────────────────────────────────────────────────────────────
@@ -450,22 +466,23 @@ const CardFace = ({ tier, message, occasion, senderName, recipientName, code, co
   const useSerifFont = isRoyal || isWish;
 
   return (
-    <div style={{
+    <div className={isWish && !compact ? "gc-cardface gc-wish-ambient" : "gc-cardface"} data-tier={tier.id} style={{
       borderRadius: compact ? 14 : 20, overflow: "hidden", position: "relative",
-      background: `linear-gradient(145deg,${tier.c1}1c 0%,${tier.c2}0e 60%,transparent 100%)`,
+      background: "#0d100d",
       border: `1.5px solid ${tier.c1}44`,
       padding: compact ? "14px" : isWish ? "24px 22px" : "22px 20px",
-      boxShadow: `0 16px 48px ${tier.glow}, 0 2px 0 ${tier.c1}18 inset`,
+      boxShadow: "none",
       animation: "gcReveal .55s cubic-bezier(.34,1.56,.64,1)",
+      "--gc-accent": tier.c1,
       ...(isWish ? { "--glow": tier.glow } : {}),
-    }} className={isWish && !compact ? "gc-wish-ambient" : ""}>
+    }}>
 
       {/* Shimmer */}
-      <div style={{ position: "absolute", top: 0, left: 0, width: "38%", height: "100%", background: "linear-gradient(45deg,transparent,rgba(255,255,255,0.06),transparent)", animation: "gcShimmer 4.5s ease-in-out infinite", pointerEvents: "none" }} />
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg,transparent,${tier.c1}65,transparent)`, pointerEvents: "none" }} />
+      <div aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, width: "38%", height: "100%", background: "linear-gradient(45deg,transparent,rgba(255,255,255,0.06),transparent)", animation: "gcShimmer 4.5s ease-in-out infinite", pointerEvents: "none" }} />
+      <div aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg,transparent,${tier.c1}65,transparent)`, pointerEvents: "none" }} />
 
       {/* Wish / Royal bottom ambience */}
-      {(isRoyal || isWish) && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 64, background: `linear-gradient(0deg,${tier.c1}12,transparent)`, pointerEvents: "none" }} />}
+      {(isRoyal || isWish) && <div aria-hidden="true" style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 64, background: `linear-gradient(0deg,${tier.c1}12,transparent)`, pointerEvents: "none" }} />}
 
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: compact ? 10 : 16 }}>
@@ -473,7 +490,7 @@ const CardFace = ({ tier, message, occasion, senderName, recipientName, code, co
           {isWish && !compact && (
             <div style={{ fontSize: 10, color: tier.c1, letterSpacing: "3px", marginBottom: 5, opacity: 0.75, fontFamily: "'Cinzel',serif", textTransform: "uppercase" }}>✦ Once In A Lifetime ✦</div>
           )}
-          <div style={{ fontSize: 8, fontWeight: 900, color: tier.c1, textTransform: "uppercase", letterSpacing: "2.5px", marginBottom: 4, opacity: 0.65 }}>
+          <div style={{ fontSize: 8, fontWeight: 900, color: tier.c1, textTransform: "uppercase", letterSpacing: "2.5px", marginBottom: 4, opacity: 0.92 }}>
             {isWish ? "XEEVIA · MAKE A WISH" : isRoyal ? "XEEVIA · ROYAL TIER" : "XEEVIA GIFT CARD"}
           </div>
           <div style={{ fontSize: compact ? 19 : isWish ? 29 : 25, fontWeight: 900, color: "#fff", letterSpacing: isWish ? "-1px" : "-0.3px", fontFamily: useSerifFont ? "'Cinzel',serif" : undefined, lineHeight: 1.1 }}>
@@ -509,11 +526,11 @@ const CardFace = ({ tier, message, occasion, senderName, recipientName, code, co
       {/* Footer */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div>
-          {senderName && <div style={{ fontSize: 11, color: "#3a3a3a" }}>From <span style={{ color: "#606060" }}>{senderName}</span></div>}
-          {recipientName && <div style={{ fontSize: 11, color: "#3a3a3a" }}>To <span style={{ color: "#888" }}>{recipientName}</span></div>}
+          {senderName && <div style={{ fontSize: 11, color: "#a2a89e" }}>From <span style={{ color: "#e5e9e1" }}>{senderName}</span></div>}
+          {recipientName && <div style={{ fontSize: 11, color: "#a2a89e" }}>To <span style={{ color: "#e5e9e1" }}>{recipientName}</span></div>}
           {occasion && <div style={{ fontSize: 11, color: tier.c1, marginTop: 3, fontWeight: 700 }}>{occasion}</div>}
         </div>
-        {code && <div style={{ fontSize: 9, fontWeight: 800, color: "#252525", fontFamily: "monospace", letterSpacing: ".4px", background: "rgba(0,0,0,0.55)", padding: "4px 9px", borderRadius: 6 }}>{code}</div>}
+        {code && <div style={{ fontSize: 9, fontWeight: 800, color: "#a0a69c", fontFamily: "monospace", letterSpacing: ".4px", background: "#080a08", padding: "4px 9px", borderRadius: 6 }}>{code}</div>}
       </div>
     </div>
   );
@@ -885,35 +902,35 @@ const PCLeftSidebar = ({ tab, onTab, newInbox, currentEP }) => {
     { k: "my_cards", Icon: Package, label: "My Cards",    desc: "Your history" },
   ];
   return (
-    <div style={{ width: 232, flexShrink: 0, background: "rgba(6,6,6,0.97)", borderRight: "1px solid rgba(255,255,255,0.06)", display: "flex", flexDirection: "column", padding: "0 0 16px" }}>
+    <div style={{ width: 232, flexShrink: 0, background: "#080a08", borderRight: "1px solid #252925", display: "flex", flexDirection: "column", padding: "0 0 16px" }}>
       {/* Balance */}
-      <div style={{ margin: "14px 12px 8px", padding: "14px 16px", background: "linear-gradient(135deg,rgba(56,189,248,0.08),rgba(124,58,237,0.06))", border: "1px solid rgba(56,189,248,0.14)", borderRadius: 15, animation: "gcFadeIn .4s ease" }}>
-        <div style={{ fontSize: 10, fontWeight: 800, color: "#38bdf8", textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: 6, opacity: 0.8 }}>Your Balance</div>
+      <div style={{ margin: "14px 12px 8px", padding: "14px 16px", background: "#10140d", border: "1px solid #39452f", borderRadius: 10, animation: "gcFadeIn .4s ease" }}>
+        <div style={{ fontSize: 10, fontWeight: 800, color: "#b6e574", textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: 6 }}>Your Balance</div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}><Zap size={13} color="#fbbf24" /><span style={{ fontSize: 23, fontWeight: 900, color: "#fff", letterSpacing: "-0.5px" }}>{currentEP !== null ? currentEP.toLocaleString() : "—"}</span><span style={{ fontSize: 12, color: "#404040", fontWeight: 700 }}>EP</span></div>
-        <div style={{ fontSize: 11, color: "#2a2a2a", marginTop: 3 }}>Engagement Points</div>
+        <div style={{ fontSize: 11, color: "#9ba198", marginTop: 3 }}>Engagement Points</div>
       </div>
       {/* Nav */}
       <div style={{ flex: 1, padding: "6px 8px" }}>
         {items.map(({ k, Icon, label, desc, badge }, i) => {
           const active = tab === k;
           return (
-            <div key={k} className="gc-nav" onClick={() => onTab(k)} style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", borderRadius: 12, marginBottom: 3, cursor: "pointer", position: "relative", background: active ? "rgba(56,189,248,0.1)" : "transparent", border: `1px solid ${active ? "rgba(56,189,248,0.2)" : "transparent"}`, animation: `gcNavIn .3s ease ${i * 0.05}s both` }}>
-              <div style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, background: active ? "rgba(56,189,248,0.15)" : "rgba(255,255,255,0.04)", border: `1px solid ${active ? "rgba(56,189,248,0.3)" : "rgba(255,255,255,0.06)"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <Icon size={14} color={active ? "#38bdf8" : "#484848"} />
+            <div key={k} className="gc-nav" onClick={() => onTab(k)} style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", borderRadius: 9, marginBottom: 3, cursor: "pointer", position: "relative", background: active ? "#12170e" : "transparent", border: `1px solid ${active ? "#465638" : "transparent"}`, animation: `gcNavIn .3s ease ${i * 0.05}s both` }}>
+              <div style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0, background: active ? "#1a2114" : "#111311", border: `1px solid ${active ? "#61774b" : "#292d28"}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Icon size={14} color={active ? "#b6e574" : "#a0a69c"} />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: active ? "#fff" : "#606060", marginBottom: 1 }}>{label}</div>
-                <div style={{ fontSize: 11, color: active ? "#38bdf8" : "#2a2a2a" }}>{desc}</div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: active ? "#f5f7f1" : "#b2b8ae", marginBottom: 1 }}>{label}</div>
+                <div style={{ fontSize: 11, color: active ? "#b6e574" : "#858b82" }}>{desc}</div>
               </div>
               {badge > 0 && <div style={{ width: 18, height: 18, borderRadius: "50%", background: "#f87171", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 900, color: "#fff", animation: "gcPulse 1.5s ease infinite", flexShrink: 0 }}>{badge}</div>}
-              {active && <ChevronRight size={11} color="#38bdf8" style={{ flexShrink: 0 }} />}
+              {active && <ChevronRight size={11} color="#b6e574" style={{ flexShrink: 0 }} />}
             </div>
           );
         })}
       </div>
-      <div style={{ margin: "0 10px", padding: "11px 13px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 11 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5 }}><Shield size={10} color="#383838" /><span style={{ fontSize: 10, fontWeight: 800, color: "#303030", textTransform: "uppercase", letterSpacing: "1px" }}>Protocol Fee</span></div>
-        <div style={{ fontSize: 11, color: "#262626", lineHeight: 1.6 }}>2% applied on all gift card transactions.</div>
+      <div style={{ margin: "0 10px", padding: "11px 13px", background: "#0d0f0d", border: "1px solid #252925", borderRadius: 9 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 5 }}><Shield size={10} color="#9ba198" /><span style={{ fontSize: 10, fontWeight: 800, color: "#b7bdb3", textTransform: "uppercase", letterSpacing: "1px" }}>Protocol Fee</span></div>
+        <div style={{ fontSize: 11, color: "#92988e", lineHeight: 1.6 }}>2% applied on all gift card transactions.</div>
       </div>
     </div>
   );
@@ -923,12 +940,12 @@ const PCLeftSidebar = ({ tab, onTab, newInbox, currentEP }) => {
 // PC Right Preview Panel
 // ─────────────────────────────────────────────────────────────────
 const PCRightPanel = ({ tier, message, occasion, senderName, recipientName, song }) => (
-  <div style={{ width: 276, flexShrink: 0, background: "rgba(5,5,5,0.96)", borderLeft: "1px solid rgba(255,255,255,0.05)", display: "flex", flexDirection: "column", padding: "18px 14px", overflowY: "auto" }} className="gc-scroll">
-    <div style={{ fontSize: 10, fontWeight: 800, color: "#242424", textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: 14 }}>Live Preview</div>
+  <div style={{ width: 276, flexShrink: 0, background: "#080a08", borderLeft: "1px solid #252925", display: "flex", flexDirection: "column", padding: "18px 14px", overflowY: "auto" }} className="gc-scroll">
+    <div style={{ fontSize: 10, fontWeight: 800, color: "#9ba198", textTransform: "uppercase", letterSpacing: "1.5px", marginBottom: 14 }}>Live Preview</div>
     {!tier ? (
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.22 }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", opacity: 0.65 }}>
         <div style={{ fontSize: 53, marginBottom: 14, animation: "gcFloat 3s ease-in-out infinite" }}>🎁</div>
-        <div style={{ fontSize: 12, color: "#303030", textAlign: "center", lineHeight: 1.7 }}>Select a gem tier to see your card preview</div>
+        <div style={{ fontSize: 12, color: "#a6aca2", textAlign: "center", lineHeight: 1.7 }}>Select a gem tier to see your card preview</div>
       </div>
     ) : (
       <>
@@ -939,13 +956,13 @@ const PCRightPanel = ({ tier, message, occasion, senderName, recipientName, song
           </div>
         )}
         {song?.isRequest && (
-          <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 7, padding: "9px 12px", background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.18)", borderRadius: 10 }}>
+          <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 7, padding: "9px 12px", background: "#11140d", border: "1px solid #39452f", borderRadius: 8 }}>
             <Radio size={11} color="#fbbf24" />
             <div style={{ fontSize: 11, color: "#fbbf24", fontWeight: 700 }}>Song requested: "{song.name}"</div>
           </div>
         )}
-        <div style={{ marginTop: 14, padding: "13px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 12 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: "#303030", marginBottom: 10, textTransform: "uppercase", letterSpacing: "1px" }}>Summary</div>
+        <div style={{ marginTop: 14, padding: "13px", background: "#0d0f0d", border: "1px solid #252925", borderRadius: 9 }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: "#b7bdb3", marginBottom: 10, textTransform: "uppercase", letterSpacing: "1px" }}>Summary</div>
           {[
             ["Card Value",       `${tier.value.toLocaleString()} EP`,                                        tier.c1],
             ["Protocol Fee 2%", `-${Math.round(tier.value * FEE).toLocaleString()} EP`,                     "#f87171"],
@@ -953,7 +970,7 @@ const PCRightPanel = ({ tier, message, occasion, senderName, recipientName, song
             ["Price",            `$${tier.price}`,                                                            "#888"],
           ].map(([l, v, c]) => (
             <div key={l} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
-              <span style={{ color: "#333" }}>{l}</span><span style={{ color: c, fontWeight: 700 }}>{v}</span>
+              <span style={{ color: "#a0a69c" }}>{l}</span><span style={{ color: c, fontWeight: 700 }}>{v}</span>
             </div>
           ))}
         </div>
@@ -1161,29 +1178,33 @@ const GiftCardsView = ({ currentUser, onClose, isSidebar = false, initialRecipie
     <>
       {phase === "browse" && (
         <>
-          <p style={{ fontSize: 12, color: "#383838", margin: "4px 0 16px", lineHeight: 1.75 }}>
+          <p className="gc-browse-intro" style={{ fontSize: 12, color: "#383838", margin: "4px 0 16px", lineHeight: 1.75 }}>
             Choose a gem tier. Cards arrive as sealed gift boxes — recipient bursts them open to reveal your message & song.
           </p>
           {TIERS.map((t, i) => {
             const sel  = selId === t.id;
             const isLg = t.id === "lion" || t.id === "lioness" || t.id === "make_a_wish";
             return (
-              <div key={t.id} className="gc-tier" onClick={() => setSelId(sel ? null : t.id)}
+              <div key={t.id} className="gc-tier" data-tier={t.id} role="button" tabIndex={0} aria-pressed={sel}
+                onClick={() => setSelId(sel ? null : t.id)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    setSelId(sel ? null : t.id);
+                  }
+                }}
                 style={{
                   borderRadius: isLg ? 18 : 16, marginBottom: isLg ? 11 : 9, cursor: "pointer",
                   border: `1.5px solid ${sel ? t.c1 + "55" : isLg ? t.c1 + "22" : "rgba(255,255,255,0.06)"}`,
-                  background: sel ? `${t.c1}0a` : isLg ? `${t.c1}04` : "rgba(255,255,255,0.018)",
-                  boxShadow: sel ? `0 10px 32px ${t.glow}, 0 1px 0 ${t.c1}12 inset` : isLg ? `0 4px 16px ${t.glow}20` : "0 1px 0 rgba(255,255,255,0.03) inset",
+                  background: sel ? "#121510" : "#0c0e0c",
+                  boxShadow: sel ? `inset 3px 0 0 ${t.c1}, 0 8px 22px rgba(0,0,0,.28)` : "inset 0 1px 0 rgba(255,255,255,.025)",
                   position: "relative", overflow: "hidden",
                   animation: `gcCardIn .3s ease ${i * 0.045}s both`,
                   transform: sel ? "translateY(-3px)" : "none",
                 }}>
-                {/* Top edge line */}
-                <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: `linear-gradient(90deg,transparent,${sel ? t.c1 + "50" : isLg ? t.c1 + "30" : "rgba(255,255,255,0.05)"},transparent)`, pointerEvents: "none" }} />
-
-                <div style={{ display: "flex", alignItems: "center", gap: 13, padding: isLg ? "15px 15px" : "13px 14px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 13, padding: isLg ? "15px 15px" : "13px 14px", position: "relative", zIndex: 1 }}>
                   {/* Icon */}
-                  <div style={{ width: isLg ? 54 : 50, height: isLg ? 54 : 50, borderRadius: isLg ? 16 : 15, flexShrink: 0, background: `linear-gradient(135deg,${t.c1}22,${t.c2}0e)`, border: `1.5px solid ${t.c1}3a`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: sel ? `0 0 24px ${t.glow}` : isLg ? `0 4px 16px ${t.glow}50` : "none", transition: "box-shadow .2s" }}>
+                  <div style={{ width: isLg ? 54 : 50, height: isLg ? 54 : 50, borderRadius: isLg ? 16 : 15, flexShrink: 0, background: "#151815", border: `1.5px solid ${t.c1}70`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                     {getTierIcon(t, isLg ? 26 : 23)}
                   </div>
 
@@ -1192,13 +1213,13 @@ const GiftCardsView = ({ currentUser, onClose, isSidebar = false, initialRecipie
                       <span style={{ fontSize: isLg ? 16 : 15, fontWeight: 900, color: "#fff", fontFamily: isLg ? "'Cinzel',serif" : undefined }}>{t.name}</span>
                       <span style={{ padding: isLg ? "2px 9px" : "2px 8px", borderRadius: 6, background: `${t.c1}18`, color: t.c1, border: `1px solid ${t.c1}30`, fontSize: isLg ? 11 : 10, fontWeight: 900 }}>{t.badge}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: "#383838", marginBottom: 6, lineHeight: 1.45 }}>{t.desc}</div>
+                    <div className="gc-tier-desc" style={{ fontSize: 12, color: "#383838", marginBottom: 6, lineHeight: 1.45 }}>{t.desc}</div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ fontSize: isLg ? 17 : 16, fontWeight: 900, color: t.c1 }}>${t.price.toLocaleString()}</span>
-                      <span style={{ color: "#282828" }}>·</span>
-                      <Zap size={9} color="#484848" />
-                      <span style={{ fontSize: 12, color: "#484848", fontWeight: 700 }}>{t.value.toLocaleString()} EP</span>
-                      <span style={{ fontSize: 10, color: "#252525" }}>· 2% fee</span>
+                      <span style={{ color: "#6d736b" }}>·</span>
+                      <Zap size={9} color="#9aa195" />
+                      <span style={{ fontSize: 12, color: "#b3b9ae", fontWeight: 700 }}>{t.value.toLocaleString()} EP</span>
+                      <span style={{ fontSize: 10, color: "#7d8378" }}>· 2% fee</span>
                     </div>
                   </div>
 
@@ -1223,7 +1244,7 @@ const GiftCardsView = ({ currentUser, onClose, isSidebar = false, initialRecipie
           )}
 
           <button onClick={handleBuy} disabled={!selId || (tier && currentEP !== null && currentEP < tier.value)} className="gc-btn"
-            style={{ width: "100%", padding: "14px", marginTop: 10, borderRadius: 14, border: "none", background: (selId && !(tier && currentEP !== null && currentEP < tier.value)) ? `linear-gradient(135deg,${tier?.c1},${tier?.c2})` : "rgba(255,255,255,0.05)", color: (selId && !(tier && currentEP !== null && currentEP < tier.value)) ? "#000" : "#303030", fontSize: 15, fontWeight: 900, cursor: (selId && !(tier && currentEP !== null && currentEP < tier.value)) ? "pointer" : "not-allowed", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: selId ? `0 8px 28px ${tier?.glow}` : "none", fontFamily: "inherit" }}>
+            style={{ width: "100%", padding: "14px", marginTop: 10, borderRadius: 10, border: "none", background: (selId && !(tier && currentEP !== null && currentEP < tier.value)) ? "#b6e574" : "#171a17", color: (selId && !(tier && currentEP !== null && currentEP < tier.value)) ? "#111" : "#8a9188", fontSize: 15, fontWeight: 900, cursor: (selId && !(tier && currentEP !== null && currentEP < tier.value)) ? "pointer" : "not-allowed", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "none", fontFamily: "inherit" }}>
             <Send size={14} /> Continue
           </button>
         </>
@@ -1473,32 +1494,32 @@ const GiftCardsView = ({ currentUser, onClose, isSidebar = false, initialRecipie
       <style>{CSS}</style>
 
       {/* HEADER */}
-      <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "14px 16px 10px", background: "rgba(5,5,5,0.96)", backdropFilter: "blur(28px)", borderBottom: "1px solid rgba(255,255,255,0.06)", flexShrink: 0, boxShadow: "0 1px 0 rgba(255,255,255,0.03)", zIndex: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "14px 16px 10px", background: "#080a08", borderBottom: "1px solid #252925", flexShrink: 0, zIndex: 10 }}>
         {!showPC && phase !== "browse" && tab === "send"
           ? <button onClick={goBack} aria-label="Go back without clearing recipient" style={{ width: 36, height: 36, borderRadius: 11, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#707070", flexShrink: 0 }}><ArrowLeft size={15} /></button>
           : <button onClick={onClose} style={{ width: 36, height: 36, borderRadius: 11, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "#707070", flexShrink: 0 }}><X size={15} /></button>
         }
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 19, fontWeight: 900, color: "#fff", letterSpacing: "-0.4px" }}>{showPC ? "Gift Cards" : mobileTitle}</div>
-          <div style={{ fontSize: 11, color: "#2e2e2e", marginTop: 1 }}>Precious gems for precious people</div>
+          <div style={{ fontSize: 11, color: "#92988e", marginTop: 1 }}>Precious gems for precious people</div>
         </div>
         {!showPC && currentEP !== null && (
           <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 11px", background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.18)", borderRadius: 9 }}>
             <Zap size={10} color="#fbbf24" /><span style={{ fontSize: 12, fontWeight: 900, color: "#fbbf24" }}>{currentEP.toLocaleString()}</span>
           </div>
         )}
-        <div style={{ width: 36, height: 36, borderRadius: 11, background: "rgba(56,189,248,0.1)", border: "1px solid rgba(56,189,248,0.18)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <Gift size={16} color="#38bdf8" />
+        <div style={{ width: 36, height: 36, borderRadius: 9, background: "#11160b", border: "1px solid #465738", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Gift size={16} color="#b6e574" />
         </div>
       </div>
 
       {/* MOBILE TABS */}
       {!showPC && (
-        <div style={{ display: "flex", gap: 6, padding: "10px 16px", flexShrink: 0, background: "rgba(5,5,5,0.7)", backdropFilter: "blur(10px)", borderBottom: "1px solid rgba(255,255,255,0.04)", overflowX: "auto" }}>
+        <div style={{ display: "flex", gap: 6, padding: "10px 16px", flexShrink: 0, background: "#080a08", borderBottom: "1px solid #202320", overflowX: "auto" }}>
           {[{ k: "send", l: "Send" }, { k: "redeem", l: "Redeem" }, { k: "inbox", l: newInbox > 0 ? `Inbox ${newInbox}` : "Inbox", dot: newInbox > 0 }, { k: "my_cards", l: "Cards" }].map(({ k, l, dot }) => {
             const active = tab === k;
             return (
-              <button key={k} onClick={() => switchTab(k)} style={{ padding: "6px 15px", borderRadius: 100, position: "relative", border: `1px solid ${active ? "rgba(56,189,248,0.36)" : "rgba(255,255,255,0.07)"}`, background: active ? "rgba(56,189,248,0.12)" : "rgba(255,255,255,0.025)", color: active ? "#38bdf8" : "#484848", boxShadow: active ? "0 2px 14px rgba(56,189,248,0.28)" : "none", fontSize: 12, fontWeight: active ? 800 : 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, transition: "all .18s", fontFamily: "inherit" }}>
+              <button key={k} onClick={() => switchTab(k)} style={{ padding: "6px 15px", borderRadius: 7, position: "relative", border: `1px solid ${active ? "#657a4e" : "#292d28"}`, background: active ? "#151b11" : "#101210", color: active ? "#c2e69a" : "#a2a89e", boxShadow: "none", fontSize: 12, fontWeight: active ? 800 : 600, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, transition: "all .18s", fontFamily: "inherit" }}>
                 {l}{dot && <span style={{ position: "absolute", top: 3, right: 5, width: 6, height: 6, borderRadius: "50%", background: "#f87171", animation: "gcPulse 1.5s ease infinite" }} />}
               </button>
             );
