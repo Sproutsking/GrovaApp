@@ -17,6 +17,9 @@ insert into public.ambassador_program_settings (id)
 values (true)
 on conflict (id) do nothing;
 
+alter table public.profile_boosts
+  add column if not exists granted_by uuid references auth.users(id);
+
 create table if not exists public.ambassador_missions (
   id uuid primary key default gen_random_uuid(),
   title text not null check (length(trim(title)) between 3 and 100),
