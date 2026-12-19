@@ -14,6 +14,7 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "../../../services/config/supabase";
 import { C } from "../AdminUI.jsx";
+import PremiumReferralAdmin from "./PremiumReferralAdmin.jsx";
 import {
   useAdminAmbassadors,
   useAdminAmbassadorStats,
@@ -740,6 +741,7 @@ export default function AmbassadorSection({ adminData }) {
     { id: "ambassadors", label: "Ambassadors", icon: "👥" },
     { id: "payouts", label: "Payouts", icon: "💸" },
     { id: "settings", label: "Settings", icon: "⚙️" },
+    { id: "premium", label: "Premium Referrals", icon: "💎" },
   ];
 
   return (
@@ -962,6 +964,9 @@ export default function AmbassadorSection({ adminData }) {
 
       {/* ── PAYOUTS TAB ──────────────────────────────────────────────────── */}
       {tab === "payouts" && <PayoutQueue />}
+
+      {/* ── PREMIUM REFERRAL CONTROLS ───────────────────────────────────── */}
+      {tab === "premium" && <PremiumReferralAdmin />}
 
       {/* ── SETTINGS TAB ─────────────────────────────────────────────────── */}
       {tab === "settings" && (

@@ -1071,6 +1071,14 @@ serve(async (req: Request) => {
 
   // ── Increment invite code uses ────────────────────────────────────────────────
   if (inviteCodeId) {
+    const { error: referralError } = await db.rpc("record_premium_referral", {
+      p_invite_id: inviteCodeId,
+      p_referred_user_id: userId,
+    });
+    if (referralError) {
+      console.error("[web3-verify-payment] Premium referral attribution failed:", referralError.message);
+    }
+
     const { error: inviteUseError } = await db.rpc("increment_invite_uses", { p_invite_id: inviteCodeId });
     if (inviteUseError) {
       console.error("[web3-verify-payment] Invite code usage count could not be updated:", inviteUseError.message);

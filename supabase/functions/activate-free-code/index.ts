@@ -173,6 +173,14 @@ serve(async (req: Request) => {
       ep_grant: epGrant,
     });
 
+    const { error: referralError } = await db.rpc("record_premium_referral", {
+      p_invite_id: invite.id,
+      p_referred_user_id: effectiveUserId,
+    });
+    if (referralError) {
+      console.error("[activate-free-code] Premium referral attribution failed:", referralError.message);
+    }
+
     return new Response(
       JSON.stringify({
         success: true,

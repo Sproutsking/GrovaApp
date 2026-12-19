@@ -213,7 +213,7 @@ export function useJoinAmbassadorProgram() {
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState(null);
 
-  const join = async (userId, userProfile) => {
+  const join = async (userId, userProfile, { premiumOnly = false } = {}) => {
     setJoining(true);
     setError(null);
     try {
@@ -254,6 +254,8 @@ export function useJoinAmbassadorProgram() {
         .single();
 
       if (invErr) throw invErr;
+
+      if (premiumOnly) return { ambassador: null, invite };
 
       // Create ambassador profile
       const { data: amb, error: ambErr } = await sb()

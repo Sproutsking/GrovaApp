@@ -452,6 +452,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   if (!activationError && typeof paymentIntent.metadata?.invite_code_id === "string") {
+    const { error: referralError } = await db.rpc("record_premium_referral", {
+      p_invite_id: paymentIntent.metadata.invite_code_id,
+      p_referred_user_id: resolvedUserId,
+    });
+    if (referralError) {
+      console.error(`[paystack-webhook] Could not record premium referral for ref=${reference}:`, referralError.message);
+    }
+
     const { error: inviteUseError } = await db.rpc("increment_invite_uses", {
       p_invite_id: paymentIntent.metadata.invite_code_id,
     });

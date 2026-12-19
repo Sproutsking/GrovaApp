@@ -130,7 +130,7 @@ const StreamView     = lazy(() => import("./components/Stream/StreamView"));
 const GiftCardsView  = lazy(() => import("./components/GiftCards/GiftCardsView"));
 const DMMessagesView = lazy(() => import("./components/Messages/DMMessagesView"));
 const ActiveCall     = lazy(() => import("./components/Messages/ActiveCall"));
-const AmbassadorView = lazy(() => import("./components/Ambassador/AmbassadorView"));
+const AmbassadorView = lazy(() => import("./components/Ambassador/AmbassadorProgramRouter"));
 const XRCOracleExplorer = lazy(() => import("./components/Oracle/XRCOracleExplorer"));
 const AdsCentre = lazy(() => import("./components/Ads/AdsMarketplace"));
 
