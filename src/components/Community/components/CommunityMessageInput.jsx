@@ -444,9 +444,11 @@ const CommunityMessageInput = ({
         )}
 
         <button
+          type="button"
           className={`comm-send-btn ${value.trim() || allMedia.length > 0 ? "active" : ""}`}
-          onClick={handleSend}
+          onClick={() => handleSend()}
           disabled={(!value.trim() && allMedia.length === 0) || disabled || isSending || isAnnouncementLocked}
+          aria-label="Send message"
         >
           <Send size={18} />
         </button>

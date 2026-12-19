@@ -168,6 +168,16 @@ describe("CommunityMessageInput keyboard submission", () => {
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
+  it("sends when the send button is clicked without passing the click event as files", async () => {
+    const onSend = jest.fn().mockResolvedValue(true);
+    render(<CommunityMessageInput value="Hello" onChange={jest.fn()} onSend={onSend} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(undefined, [], {}));
+    expect(screen.getByRole("button", { name: "Send message" })).not.toBeDisabled();
+  });
+
   it("shows announcement styling and preview controls for announcement channels", () => {
     render(
       <CommunityMessageInput

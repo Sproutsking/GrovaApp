@@ -160,6 +160,30 @@
         pointer-events: none;
       }
 
+      #xv-boot-recovery {
+        display: none;
+        width: min(100%, 360px);
+        padding: 0 24px;
+        text-align: center;
+        font: 14px/1.5 system-ui, -apple-system, sans-serif;
+        color: #d7e4cf;
+      }
+      #xv-boot-splash.xv-boot-recovery-visible #xv-boot-recovery {
+        display: block;
+      }
+      #xv-boot-recovery p {
+        margin: 0 0 14px;
+      }
+      #xv-boot-recovery button {
+        min-height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #a8e63d, #60a513);
+        color: #051100;
+        font: 700 14px system-ui, -apple-system, sans-serif;
+      }
+
       .xv-premium-splash {
         position: fixed;
         inset: 0;
@@ -501,17 +525,44 @@
             <div class="liquid-abs liquid-sheen"></div>
             <img class="liquid-abs liquid-logo" src="/logo192.png" alt="" fetchpriority="high" loading="eager" decoding="sync" />
           </div>
+          <div id="xv-boot-recovery" role="alert" aria-live="assertive">
+            <p id="xv-boot-recovery-message">Xeevia is taking longer than expected to start. Check your connection or reload the app.</p>
+            <button type="button" onclick="window.location.reload()">Reload app</button>
+          </div>
         </div>
       </div>
     </div>
     <script>
+      window.__xvShowBootRecovery = function (message) {
+        var splash = document.getElementById("xv-boot-splash");
+        var recoveryMessage = document.getElementById("xv-boot-recovery-message");
+        if (!splash || splash.classList.contains("is-hidden")) return;
+        if (recoveryMessage && message) recoveryMessage.textContent = message;
+        splash.classList.add("xv-boot-recovery-visible");
+      };
+      window.__xvBootRecoveryTimer = window.setTimeout(function () {
+        window.__xvShowBootRecovery();
+      }, 12000);
+      window.addEventListener("error", function (event) {
+        var target = event.target;
+        if (!target || target.tagName !== "SCRIPT" || !target.src) return;
+        try {
+          if (new URL(target.src, window.location.href).origin !== window.location.origin) return;
+        } catch (_) {
+          return;
+        }
+        window.__xvShowBootRecovery("Xeevia could not load an app file. Check your connection, then reload.");
+      }, true);
       window.__xvHideBootSplash = function () {
         var splash = document.getElementById("xv-boot-splash");
         if (!splash || splash.classList.contains("is-hidden")) return;
+        window.clearTimeout(window.__xvBootRecoveryTimer);
         splash.classList.add("is-hidden");
         window.setTimeout(function () {
           splash.remove();
           delete window.__xvHideBootSplash;
+          delete window.__xvShowBootRecovery;
+          delete window.__xvBootRecoveryTimer;
         }, 250);
       };
     </script>

@@ -392,11 +392,51 @@ function ensurePromptStyles() {
 }
 
 function isPwaInstalled() {
-  const displayMode = (mode) => window.matchMedia(`(display-mode: ${mode})`).matches;
+  const displayMode = (mode) => window.matchMedia?.(`(display-mode: ${mode})`).matches || false;
   return displayMode("standalone")
     || displayMode("fullscreen")
     || displayMode("minimal-ui")
     || window.navigator.standalone === true;
+}
+
+function isIOSBrowser() {
+  const userAgent = window.navigator.userAgent || "";
+  const platform = window.navigator.platform || "";
+  return /iPad|iPhone|iPod/i.test(userAgent)
+    || (platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+}
+
+function showIOSInstallInstructions() {
+  const overlay = document.createElement("div");
+  overlay.setAttribute("role", "presentation");
+  overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72);backdrop-filter:blur(8px)";
+  overlay.innerHTML = `
+    <section role="dialog" aria-modal="true" aria-labelledby="xv-ios-install-title" style="width:min(100%,420px);padding:22px;border:1px solid rgba(168,230,61,.28);border-radius:18px;background:#0b100b;color:#f7f7f7;box-shadow:0 20px 60px rgba(0,0,0,.5);font:15px/1.5 system-ui,-apple-system,sans-serif">
+      <h2 id="xv-ios-install-title" style="margin:0 0 8px;font-size:20px">Add Xeevia to your Home Screen</h2>
+      <p style="margin:0 0 16px;color:#b8c5b0">iPhone browsers install web apps from their Share menu.</p>
+      <ol style="margin:0;padding-left:22px;color:#e5ece1">
+        <li style="margin:8px 0">Tap the browser’s <strong>Share</strong> button.</li>
+        <li style="margin:8px 0">Choose <strong>Add to Home Screen</strong> in the share options.</li>
+        <li style="margin:8px 0">Tap <strong>Add</strong> to finish.</li>
+      </ol>
+      <p style="margin:16px 0;color:#9eab98;font-size:13px">In Chrome on iPhone, open the Share menu first. The exact menu placement can vary by browser version.</p>
+      <button type="button" style="width:100%;margin-top:4px;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#a8e63d,#60a513);color:#051100;font:700 15px system-ui,-apple-system,sans-serif">Got it</button>
+    </section>
+  `;
+  const close = () => {
+    document.removeEventListener("keydown", handleKeyDown);
+    overlay.remove();
+  };
+  const handleKeyDown = (event) => {
+    if (event.key === "Escape") close();
+  };
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) close();
+  });
+  overlay.querySelector("button").addEventListener("click", close);
+  document.addEventListener("keydown", handleKeyDown);
+  document.body.appendChild(overlay);
+  overlay.querySelector("button").focus();
 }
 
 async function detectInstalledApp() {
@@ -507,7 +547,7 @@ function showAppPrompt({ type, message, detail }) {
     <div style="display:flex;gap:6px;flex-shrink:0;align-items:center" id="xv-prompt-buttons">
       <button id="xv-prompt-later" style="border:none;background:rgba(255,255,255,0.08);color:#d7e4cf;padding:8px 10px;border-radius:10px;font-size:calc((12px) + 1px);font-weight:700;cursor:pointer;transition:transform .18s ease, box-shadow .18s ease, background .18s ease;">Ignore</button>
       ${type === "install" || type === "push" ? '<button id="xv-prompt-never" style="border:none;background:transparent;color:#84917d;padding:8px 4px;border-radius:10px;font-size:calc((11px) + 1px);font-weight:700;cursor:pointer;">Never</button>' : ""}
-      <button id="xv-prompt-action" style="border:none;background:linear-gradient(135deg,#a8e63d,#60a513);color:#051100;padding:8px 12px;border-radius:10px;font-size:calc((12px) + 1px);font-weight:800;cursor:pointer;transition:transform .18s ease, box-shadow .18s ease, filter .18s ease; box-shadow:0 8px 18px rgba(132,204,22,0.26);">${type === "install" ? "Install" : type === "update" ? "Refresh" : "Enable"}</button>
+      <button id="xv-prompt-action" style="border:none;background:linear-gradient(135deg,#a8e63d,#60a513);color:#051100;padding:8px 12px;border-radius:10px;font-size:calc((12px) + 1px);font-weight:800;cursor:pointer;transition:transform .18s ease, box-shadow .18s ease, filter .18s ease; box-shadow:0 8px 18px rgba(132,204,22,0.26);">${type === "install" ? (isIOSBrowser() ? "How to install" : "Install") : type === "update" ? "Refresh" : "Enable"}</button>
     </div>
   `;
 
@@ -627,6 +667,8 @@ function showAppPrompt({ type, message, detail }) {
           clearPromptSchedule("install");
         }
       });
+    } else if (type === "install" && isIOSBrowser()) {
+      closeBanner(showIOSInstallInstructions);
     } else if (type === "update") {
       closeBanner(() => {
         updatePromptShown = true;
@@ -690,6 +732,28 @@ window.addEventListener("beforeinstallprompt", (event) => {
     });
 });
 
+if (isIOSBrowser()) {
+  window.addEventListener("load", () => {
+    setTimeout(async () => {
+      if (isPwaInstalled() || shouldSuppressInstallPrompt() || !isPromptDue("install")) return;
+      try {
+        const account = await Promise.race([
+          listCurrentAccountPwaInstallReports(),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+        if (account?.reports.length) {
+          window.__xvAccountInstallReported = true;
+          return;
+        }
+      } catch (error) {
+        console.warn("[PWA] Could not check iOS install history:", error);
+      }
+      if (isPwaInstalled() || shouldSuppressInstallPrompt() || !isPromptDue("install")) return;
+      queuePrompt("install", "Add Xeevia to your Home Screen for an app-like experience.");
+    }, 8000);
+  }, { once: true });
+}
+
 window.addEventListener("appinstalled", () => {
   installPromptShown = true;
   deferredInstallEvent = null;
@@ -706,13 +770,22 @@ window.addEventListener("appinstalled", () => {
 
 window.__xvRequestInstall = async () => {
   if (isPwaInstalled() || shouldSuppressInstallPrompt() || (await detectInstalledApp())) return false;
-  const account = await listCurrentAccountPwaInstallReports();
-  if (account?.reports.length) {
-    window.__xvAccountInstallReported = true;
-    return false;
+  if (!deferredInstallEvent && !isIOSBrowser()) return false;
+  try {
+    const account = await listCurrentAccountPwaInstallReports();
+    if (account?.reports.length) {
+      window.__xvAccountInstallReported = true;
+      return false;
+    }
+  } catch (error) {
+    console.warn("[PWA] Could not check install history:", error);
   }
-  if (!deferredInstallEvent) return false;
-  showAppPrompt({ type: "install", message: "Install Xeevia for its own app name, icon, and standalone window." });
+  showAppPrompt({
+    type: "install",
+    message: isIOSBrowser()
+      ? "Add Xeevia to your Home Screen for an app-like experience."
+      : "Install Xeevia for its own app name, icon, and standalone window.",
+  });
   return true;
 };
 
