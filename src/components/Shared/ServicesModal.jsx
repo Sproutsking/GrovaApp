@@ -30,7 +30,7 @@ const ALL_SERVICES = [
   { id:"search",    Icon:Search,     label:"Explore",    color:"#60a5fa", bg:"rgba(96,165,250,0.12)",  section:"Navigate", desc:"Discover content"  },
   { id:"community", Icon:Users,      label:"Community",  color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Your communities"  },
   { id:"wallet",    Icon:Wallet,     label:"Wallet",     color:"#fbbf24", bg:"rgba(251,191,36,0.12)",  section:"Navigate", desc:"GT & EP balance"   },
-  { id:"referral",   Icon:Sparkles,  label:"Referral Program", color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Earn premium boosts by inviting active members" },
+  { id:"referral",   Icon:Sparkles,  label:"Referral", color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Earn premium boosts by inviting active members" },
   { id:"ambassador", Icon:Star,      label:"Ambassador Program", color:"#f59e0b", bg:"rgba(245,158,11,0.12)", section:"Navigate", desc:"Earn commissions through referrals" },
   { id:"collections", Icon:WalletCards, label:"Collections", color:"#d5ff60", bg:"rgba(213,255,96,0.12)", section:"Discover", desc:"Digital collectibles" },
   { id:"marketplace", Icon:ShoppingBag, label:"Market", color:"#a3e635", bg:"rgba(163,230,53,0.12)", section:"Discover", desc:"Shop independent Xeevia sellers" },
@@ -57,7 +57,7 @@ const SECTIONS = ["Navigate", "Discover", "Account", "More"];
 const LENS_SERVICES = {
   gaming: [
     ["wallet", "Item Markets", "Trade game assets with escrow"],
-    ["referral", "Referral Program", "Earn premium boosts by inviting active members"],
+    ["referral", "Referral", "Earn premium boosts by inviting active members"],
     ["ambassador", "Ambassador Program", "Earn commissions through referrals"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
@@ -68,7 +68,7 @@ const LENS_SERVICES = {
     ["rewards", "Tournaments", "Track rewards and competitions"],
   ],
   web3: [
-    ["referral", "Referral Program", "Earn premium boosts by inviting active members"],
+    ["referral", "Referral", "Earn premium boosts by inviting active members"],
     ["ambassador", "Ambassador Program", "Earn commissions through referrals"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
@@ -80,7 +80,7 @@ const LENS_SERVICES = {
     ["oracle", "XRC Oracle", "On-chain data and protocol feeds"],
   ],
   streaming: [
-    ["referral", "Referral Program", "Earn premium boosts by inviting active members"],
+    ["referral", "Referral", "Earn premium boosts by inviting active members"],
     ["ambassador", "Ambassador Program", "Earn commissions through referrals"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
@@ -181,6 +181,9 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
     })).filter((service) => service.Icon).sort((a, b) => a.label.localeCompare(b.label));
   }, [ambassadorEnabled, trinityLens]);
   const visibleSections = trinityLens === "everyday" ? SECTIONS : ["Navigate"];
+  const getSectionServices = (section) => lensServices
+    .filter((service) => service.section === section)
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
 
   const filtered = useMemo(() => {
     if (!query.trim()) return null;
@@ -276,6 +279,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
     <button
       key={`${svc.id}-${svc.label}`}
       className="dsm-item"
+      aria-label={svc.label}
       data-oracle={svc.id === "oracle" ? "true" : undefined}
       style={{ "--c": svc.color, "--bg": svc.bg, animationDelay: `${idx * 0.028}s` }}
       onClick={() => navigate(svc.id)}
@@ -293,6 +297,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
   const renderMobileItem = (svc, idx) => (
     <button key={`${svc.id}-${svc.label}`}
       className="sm-item"
+      aria-label={svc.label}
       data-oracle={svc.id === "oracle" ? "true" : undefined}
       style={{ "--c": svc.color, "--bg": svc.bg, animationDelay: `${idx * 0.032}s` }}
       onClick={() => navigate(svc.id)}
@@ -716,13 +721,13 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
                 </>
               ) : (
                 visibleSections.map((sec, si) => {
-                  const items = lensServices.filter(s => s.section === sec);
+                  const items = getSectionServices(sec);
                   return (
                     <React.Fragment key={sec}>
                       {si > 0 && <div className="dsm-divider" />}
                       <div className="dsm-section">
                         <p className="dsm-sec-label">{sec}</p>
-                        <div className="dsm-grid">
+                        <div className="dsm-grid" role="group" aria-label={`${sec} services`}>
                           {items.map((s, i) => renderDesktopItem(s, i))}
                         </div>
                       </div>
@@ -780,11 +785,11 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
             ) : (
               <div className="sm-secs">
                 {visibleSections.map(sec => {
-                  const items = lensServices.filter(s => s.section === sec);
+                  const items = getSectionServices(sec);
                   return (
                     <div key={sec}>
                       <p className="sm-sec-lbl">{sec}</p>
-                      <div className="sm-grid">{items.map((s, i) => renderMobileItem(s, i))}</div>
+                      <div className="sm-grid" role="group" aria-label={`${sec} services`}>{items.map((s, i) => renderMobileItem(s, i))}</div>
                     </div>
                   );
                 })}
