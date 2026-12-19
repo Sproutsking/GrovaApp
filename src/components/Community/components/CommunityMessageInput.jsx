@@ -657,7 +657,8 @@ const CommunityMessageInput = ({
           transition: flex-basis 0.22s ease, width 0.22s ease, margin-right 0.22s ease, opacity 0.16s ease;
         }
         .comm-msg-input-bar.voice-mode-active {
-          min-height: 38px;
+          min-height: 60px;
+          padding: 8px 10px;
         }
         .comm-msg-input-bar.voice-mode-active .comm-plus-btn,
         .comm-msg-input-bar.voice-mode-active .comm-textarea,
@@ -667,9 +668,10 @@ const CommunityMessageInput = ({
           display: none;
         }
         .comm-msg-input-bar.voice-mode-active .voice-note-control {
-          flex: 1 1 auto;
+          flex: 1 1 100%;
+          width: 100%;
           min-width: 0;
-          min-height: 38px;
+          min-height: 44px;
         }
         .comm-msg-input-bar.announcement-input{align-items:flex-end;flex-wrap:wrap}
         .comm-announcement-tools{order:-2;flex:1 0 100%;display:flex;align-items:center;gap:10px;min-width:0;padding:2px 0 1px}.comm-announcement-tool-group{display:flex;align-items:center;gap:7px;min-width:0}.comm-announcement-tool-label{display:inline-flex;align-items:center;gap:4px;color:var(--text-secondary);font-size:calc((10px) + 1px);font-weight:800;text-transform:uppercase;letter-spacing:.06em}.comm-announcement-style-list{display:flex;gap:4px}.comm-announcement-style,.comm-announcement-preview-btn{border:1px solid var(--surface-border);border-radius:7px;background:var(--surface);color:var(--text-secondary);font-size:calc((10px) + 1px);font-weight:700;padding:6px 8px;cursor:pointer;white-space:nowrap}.comm-announcement-style:hover,.comm-announcement-style.selected,.comm-announcement-preview-btn:hover{color:var(--accent);border-color:var(--accent-border);background:var(--accent-bg-soft)}.comm-announcement-colors{display:flex;align-items:center;gap:5px;margin-left:auto}.comm-announcement-color{width:17px;height:17px;padding:0;border:2px solid transparent;border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.16)}.comm-announcement-color.selected{box-shadow:0 0 0 2px var(--panel),0 0 0 4px currentColor}.comm-announcement-preview-btn{display:inline-flex;align-items:center;gap:5px;color:var(--accent)}

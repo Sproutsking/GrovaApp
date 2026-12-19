@@ -53,6 +53,7 @@ const VoiceNoteControl = ({
   const startedAtRef = useRef(0);
   const cancelledRef = useRef(false);
   const disposedRef = useRef(false);
+  const sendAfterStopRef = useRef(false);
 
   useEffect(() => {
     onModeChange?.(state !== "idle");
@@ -91,6 +92,7 @@ const VoiceNoteControl = ({
 
   const reset = useCallback(() => {
     cancelledRef.current = true;
+    sendAfterStopRef.current = false;
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== "inactive") recorder.stop();
     releaseCapture();
@@ -158,6 +160,7 @@ const VoiceNoteControl = ({
       };
       recorder.onerror = () => {
         cancelledRef.current = true;
+        sendAfterStopRef.current = false;
         releaseCapture();
         setState("idle");
         setError("Recording stopped unexpectedly. Please try again.");
@@ -169,11 +172,13 @@ const VoiceNoteControl = ({
         const blob = new Blob(chunksRef.current, { type });
         chunksRef.current = [];
         if (blob.size > MAX_VOICE_NOTE_BYTES) {
+          sendAfterStopRef.current = false;
           setState("idle");
           setError("This voice note is too large to send. Try recording a shorter note.");
           return;
         }
         if (blob.size < 100) {
+          sendAfterStopRef.current = false;
           setState("idle");
           setError("The recording was empty. Please try again.");
           return;
@@ -205,6 +210,7 @@ const VoiceNoteControl = ({
       startedAtRef.current = Date.now();
       setElapsed(0);
       setLivePeaks([]);
+      sendAfterStopRef.current = false;
       setState("recording");
       recorder.start(250);
       timerRef.current = window.setInterval(() => {
@@ -267,6 +273,19 @@ const VoiceNoteControl = ({
     }
   }, [disabled, elapsed, onSend, recordedFile, waveform]);
 
+  const finishAndSend = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (!recorder || recorder.state === "inactive" || elapsed < 1) return;
+    sendAfterStopRef.current = true;
+    stopRecording();
+  }, [elapsed, stopRecording]);
+
+  useEffect(() => {
+    if (state !== "review" || !sendAfterStopRef.current) return;
+    sendAfterStopRef.current = false;
+    sendRecording();
+  }, [sendRecording, state]);
+
   return (
     <div className="voice-note-control" aria-hidden={ariaHidden}>
       {state === "idle" && (
@@ -296,6 +315,16 @@ const VoiceNoteControl = ({
           </div>
           <button type="button" className="voice-note-action discard" onClick={reset} aria-label="Cancel recording"><Trash2 size={17} /></button>
           <button type="button" className="voice-note-action stop" onClick={stopRecording} aria-label="Stop recording"><Square size={15} fill="currentColor" /></button>
+          <button
+            type="button"
+            className="voice-note-action send"
+            onClick={finishAndSend}
+            disabled={disabled || elapsed < 1}
+            aria-label="Finish and send voice note"
+            title={elapsed < 1 ? "Record at least one second to send" : "Finish and send voice note"}
+          >
+            <Send size={16} />
+          </button>
         </div>
       )}
 
@@ -310,6 +339,7 @@ const VoiceNoteControl = ({
       )}
 
       {state === "review" && elapsed < 1 && <span className="voice-note-hint">Record at least one second to send.</span>}
+      {state === "sending" && <span className="voice-note-sending" role="status">Sending voice note…</span>}
       {error && <span className="voice-note-error" role="alert">{error}</span>}
     </div>
   );

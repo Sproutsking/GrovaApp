@@ -131,6 +131,56 @@
   width: min(390px, calc(100vw - 24px));
 }
 
+.comm-msg-input-bar.voice-mode-active {
+  min-height: 60px;
+  transition: min-height .2s ease;
+}
+
+.comm-msg-input-bar.voice-mode-active .voice-note-control {
+  position: relative;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  flex-wrap: wrap;
+  overflow: visible;
+  opacity: 1;
+}
+
+.comm-msg-input-bar.voice-mode-active .voice-note-capture,
+.comm-msg-input-bar.voice-mode-active .voice-note-review {
+  position: relative;
+  inset: auto;
+  transform: none;
+  z-index: 1;
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.comm-msg-input-bar.voice-mode-active .voice-note-live-wave {
+  flex: 1 1 32px;
+  min-width: 32px;
+  width: auto;
+}
+
+.comm-msg-input-bar.voice-mode-active .voice-note-hint,
+.comm-msg-input-bar.voice-mode-active .voice-note-error,
+.comm-msg-input-bar.voice-mode-active .voice-note-sending {
+  position: static;
+  flex: 1 0 100%;
+  max-width: none;
+  white-space: normal;
+}
+
+.voice-note-sending {
+  color: #b8c5b0;
+  font-size: 11px;
+}
+
 .voice-note-review .audio-note-player {
   flex: 1 1 auto;
   min-width: 0;
@@ -248,4 +298,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .voice-note-recording-dot { animation: none; }
+  .comm-msg-input-bar.voice-mode-active { transition: none; }
 }
