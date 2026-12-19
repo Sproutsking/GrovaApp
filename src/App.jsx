@@ -1605,7 +1605,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       {renderSidebar()}
 
       {!isMobile && (
-        <div className={`desktop-layout${wantsTrendingSidebar && !showTrending ? " desktop-layout--without-trending" : ""}`}>
+        <div className={`desktop-layout${wantsTrendingSidebar && !showTrending ? " desktop-layout--without-trending" : ""}${activeTab === "marketplace" ? " desktop-layout--marketplace" : ""}`}>
           {sidebarOpen && <div className="left-sidebar-placeholder" />}
           <main
             ref={containerRef}

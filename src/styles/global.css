@@ -430,6 +430,10 @@ img, video {
   --layout-right: max(0px, calc(100vw - var(--layout-left) - var(--main-content-max-w)));
 }
 
+.desktop-layout--marketplace {
+  --layout-right: var(--app-frame-left);
+}
+
 .desktop-layout--without-trending .trending-sidebar {
   opacity: 0;
   visibility: hidden;
