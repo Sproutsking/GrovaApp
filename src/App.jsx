@@ -1641,7 +1641,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         </main>
       )}
 
-      {isMobile && (
+      {isMobile && activeTab !== "marketplace" && (
         <Suspense fallback={null}>
           <MobileBottomNav
             activeTab={activeTab}
