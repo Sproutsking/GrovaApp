@@ -6,6 +6,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@cloudflare/realtimekit-react": "^2.2.0",
     "@cloudflare/stream-react": "^1.9.3",
     "@emailjs/browser": "^4.4.1",
     "@emurgo/cardano-serialization-lib-browser": "^15.0.3",

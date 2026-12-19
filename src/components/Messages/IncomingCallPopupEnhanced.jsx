@@ -197,7 +197,15 @@ const IncomingCallPopupEnhanced = memo(({ call, onAccept, onDecline, isFullScree
     try {
       await callService.answerCall(callId);
       setPhase("accepted");
-      onAccept?.({ callId, callerId, callerName, callType, caller: call?.caller });
+      onAccept?.({
+        callId,
+        callerId,
+        callerName,
+        callType,
+        caller: call?.caller,
+        groupName: call?.groupName,
+        groupId: call?.groupId,
+      });
     } catch (error) {
       console.error("[Call] Could not accept invitation:", error);
       setPhase("ended");
@@ -211,9 +219,12 @@ const IncomingCallPopupEnhanced = memo(({ call, onAccept, onDecline, isFullScree
     clearInterval(intervalRef.current);
     try { audioCtxRef.current?.close(); } catch {}
     setPhase("declined");
-    callService.declineCall(callId, callerId, callType);
+    const decline = call?.groupName
+      ? callService.declineGroupCallInvitation(callId)
+      : callService.declineCall(callId, callerId, callType);
+    decline.catch((error) => console.error("[Call] Could not decline invitation:", error));
     onDecline?.({ callId, reason: "declined" });
-  }, [callId, callerId, callType, onDecline]);
+  }, [call, callId, callerId, callType, onDecline]);
 
   const R = 70; const CIRCUM = 2 * Math.PI * R;
   const progress  = timeLeft / 45;

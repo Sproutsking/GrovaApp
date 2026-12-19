@@ -92,6 +92,9 @@ class CallService extends Emitter {
       .on("broadcast", { event: "call_ringing" }, ({ payload }) => this._onCallRinging(payload))
       .on("broadcast", { event: "call_answer"   }, ({ payload }) => this._onCallAnswer(payload))
       .on("broadcast", { event: "call_decline"  }, ({ payload }) => this._onCallDecline(payload))
+      .on("broadcast", { event: "call_participant_declined" }, ({ payload }) => {
+        this.emit("call_participant_declined", payload);
+      })
       .on("broadcast", { event: "call_end"      }, ({ payload }) => this._onCallEnd(payload))
       .on("broadcast", { event: "ice_candidate" }, ({ payload }) => this._onRemoteICE(payload))
       .on("broadcast", { event: "sdp_offer"     }, ({ payload }) => this._onSdpOffer(payload))
@@ -107,7 +110,17 @@ class CallService extends Emitter {
   // ==========================================================================
   // START CALL
   // ==========================================================================
-  async startCall({ callId, calleeId, calleeIds, callType = "audio", groupName, participantCount }) {
+  async startCall({
+    callId,
+    calleeId,
+    calleeIds,
+    callType = "audio",
+    groupName,
+    groupId,
+    communityId,
+    communityChannelId,
+    participantCount,
+  }) {
     const recipients = [...new Set((calleeIds || [calleeId]).filter((id) => id && id !== this._userId))];
     if (!this._userId || !callId || recipients.length === 0) {
       throw new Error("A signed-in caller, call ID, and recipient are required.");
@@ -124,12 +137,18 @@ class CallService extends Emitter {
 
     let authorizedRecipients;
     try {
-      authorizedRecipients = await callRpc("start_call_invitation", {
+      const startArgs = {
         p_call_id: callId,
         p_callee_ids: recipients,
         p_call_type: callType,
         p_group_name: groupName || null,
-      });
+        p_group_id: groupId || null,
+      };
+      if (communityId || communityChannelId) {
+        startArgs.p_community_id = communityId || null;
+        startArgs.p_community_channel_id = communityChannelId || null;
+      }
+      authorizedRecipients = await callRpc("start_call_invitation", startArgs);
     } catch (error) {
       this._resetState();
       throw new Error(`Could not register the call invitation: ${error.message}`);
@@ -167,7 +186,10 @@ class CallService extends Emitter {
   // ANSWER CALL — THIS is where mic opens
   // ==========================================================================
   async answerCall(callId, incomingCall = null) {
-    if (this._state === STATE.ANSWERING || this._state === STATE.CONNECTING) return;
+    if (this._state === STATE.ANSWERING || this._state === STATE.CONNECTING) {
+      if (this._activeCallId === callId) return;
+      throw new Error("Another call is already in progress.");
+    }
 
     this._activeCallId = callId;
     this._callRole     = "callee";
@@ -315,6 +337,58 @@ class CallService extends Emitter {
     }
   }
 
+  async leaveGroupCall(callId) {
+    if (!callId || !this._userId) throw new Error("A signed-in call participant is required.");
+    await callRpc("leave_group_call", { p_call_id: callId });
+    if (this._activeCallId === callId || this._lastIncoming?.callId === callId) {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this._resetState();
+    }
+  }
+
+  async declineGroupCallInvitation(callId) {
+    if (!callId || !this._userId) throw new Error("A signed-in call participant is required.");
+    try {
+      const callerId = await callRpc("decline_group_call_invitation", { p_call_id: callId });
+      if (callerId) {
+        await this._broadcastToUser(callerId, "call_participant_declined", {
+          callId,
+          calleeId: this._userId,
+        });
+      }
+    } finally {
+      if (this._lastIncoming?.callId === callId || this._activeCallId === callId) {
+        this._clearRingTimeout();
+        this._cleanupPeer();
+        this._resetState();
+      }
+    }
+  }
+
+  async leaveCommunityCall(callId) {
+    if (!callId || !this._userId) throw new Error("A signed-in call participant is required.");
+    await callRpc("leave_community_call", { p_call_id: callId });
+    if (this._activeCallId === callId || this._lastIncoming?.callId === callId) {
+      this._clearRingTimeout();
+      this._cleanupPeer();
+      this._resetState();
+    }
+  }
+
+  async declineCommunityCallInvitation(callId) {
+    if (!callId || !this._userId) throw new Error("A signed-in call participant is required.");
+    try {
+      await callRpc("decline_community_call_invitation", { p_call_id: callId });
+    } finally {
+      if (this._lastIncoming?.callId === callId || this._activeCallId === callId) {
+        this._clearRingTimeout();
+        this._cleanupPeer();
+        this._resetState();
+      }
+    }
+  }
+
   // ==========================================================================
   // CONTROLS
   // ==========================================================================
@@ -360,14 +434,22 @@ class CallService extends Emitter {
 
     const { data: call, error } = await supabase
       .from("active_calls")
-      .select("id, caller_id, callee_ids, call_type, group_name, status")
+      .select("id, caller_id, callee_ids, call_type, group_name, group_id, community_id, community_channel_id, status")
       .eq("id", callId)
       .maybeSingle();
     if (error || !call
-      || call.status !== "ringing"
+      || !["ringing", "answered", "connected"].includes(call.status)
       || call.caller_id === this._userId
       || !call.callee_ids?.includes(this._userId)) {
       if (error) console.warn("[callService] Could not verify incoming call:", error.message);
+      return null;
+    }
+
+    const { data: hasLeft, error: departureError } = await callRpc("call_participant_has_left", {
+      p_call_id: callId,
+    });
+    if (departureError || hasLeft) {
+      if (departureError) console.warn("[callService] Could not verify call participation:", departureError.message);
       return null;
     }
 
@@ -398,6 +480,10 @@ class CallService extends Emitter {
         avatar_id: caller?.avatar_id || null,
       },
       groupName: call.group_name || null,
+      groupId: call.group_id || null,
+      communityId: call.community_id || null,
+      communityChannelId: call.community_channel_id || null,
+      isGroup: Boolean(call.group_id || call.group_name),
     };
   }
 

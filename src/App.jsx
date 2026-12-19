@@ -375,7 +375,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
   // DM panel state
   const [showMessages,   setShowMessages]   = useState(false);
+  const [hasActiveDmCall, setHasActiveDmCall] = useState(false);
   const [dmTargetUserId, setDmTargetUserId] = useState(null);
+  const [dmTargetGroupId, setDmTargetGroupId] = useState(null);
   const [dmFocusComposer, setDmFocusComposer] = useState(false);
   const [dmNavigationKey, setDmNavigationKey] = useState(0);
   const [dmInitialTab,   setDmInitialTab]   = useState("chats");
@@ -386,6 +388,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   // Active call overlay
   const [showActiveCall,   setShowActiveCall]   = useState(false);
   const [acceptedCallData, setAcceptedCallData] = useState(null);
+  const globalCallEndRef = useRef(null);
 
   // Feed / stream state
   const [feedFilter,    setFeedFilter]    = useState(null);
@@ -502,6 +505,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const targetId = event.detail?.userId;
       if (!targetId || targetId === user?.id) return;
       setDmTargetUserId(targetId);
+      setDmTargetGroupId(null);
       setDmNavigationKey((key) => key + 1);
       setShowMessages(true);
     };
@@ -544,11 +548,13 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const { pathname } = targetUrl;
     setShowMessages(false);
     setDmTargetUserId(null);
+    setDmTargetGroupId(null);
     setDmFocusComposer(false);
 
     if (pathname === "/messages" || pathname.startsWith("/messages/")) {
       setShowMessages(true);
       setDmTargetUserId(targetUrl.searchParams.get("openUser") || null);
+      setDmTargetGroupId(null);
       setDmFocusComposer(targetUrl.searchParams.get("focusComposer") === "1");
       setDmNavigationKey((key) => key + 1);
       if (targetUrl.searchParams.has("openUser") || targetUrl.searchParams.has("focusComposer")) {
@@ -766,11 +772,21 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     });
 
     // ── OS notification: user tapped "Decline" on call notification ───────
-    const unsubDeclineNotif = pushService.on("call_declined_from_notification", (callData) => {
+    const unsubDeclineNotif = pushService.on("call_declined_from_notification", async (callData) => {
       if (!callData) return;
       const callId   = callData.call_id || callData.callId;
-      const callerId = callData.actor_user_id || null;
-      if (callId) callService.declineCall(callId, callerId);
+      if (!callId) return;
+      try {
+        const verifiedCall = await callService.getVerifiedIncomingCall({ callId });
+        if (!verifiedCall) return;
+        if (verifiedCall.groupName) {
+          await callService.declineGroupCallInvitation(callId);
+        } else {
+          await callService.declineCall(callId, verifiedCall.callerId);
+        }
+      } catch (error) {
+        console.error("[Call] Could not decline notification call:", error);
+      }
     });
 
     // ── [PUSH-FIX-3] General push_received → in-app toast ─────────────────
@@ -823,35 +839,13 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       window.history.replaceState({}, "", cleanUrl.toString());
       (async () => {
         try {
-          const { data: activeCall, error } = await supabase
-            .from("active_calls")
-            .select("id, caller_id, callee_ids, call_type, status")
-            .eq("id", coldAcceptCallId)
-            .maybeSingle();
-          if (error) throw error;
-          if (
-            !activeCall
-            || activeCall.status !== "ringing"
-            || activeCall.caller_id === user.id
-            || !activeCall.callee_ids?.includes(user.id)
-          ) {
-            throw new Error("This call is no longer available to answer.");
-          }
-
-          const { data: caller, error: profileError } = await supabase
-            .from("profiles")
-            .select("id, full_name, avatar_id")
-            .eq("id", activeCall.caller_id)
-            .maybeSingle();
-          if (profileError) throw profileError;
-
+          const verifiedCall = await callService.getVerifiedIncomingCall({ callId: coldAcceptCallId });
+          if (!verifiedCall) throw new Error("This call is no longer available to answer.");
           setAcceptedCallData({
-            callId: activeCall.id,
-            name: caller?.full_name || "Caller",
-            type: activeCall.call_type || "audio",
+            ...verifiedCall,
             outgoing: false,
             accepted: true,
-            user: caller || { id: activeCall.caller_id, full_name: "Caller" },
+            user: verifiedCall.caller,
           });
           setShowActiveCall(true);
           setShowMessages(false);
@@ -1147,9 +1141,48 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     setShowMessages(true);
     setDmInitialTab("updates");
     setDmTargetUserId(null);
+    setDmTargetGroupId(null);
     setDmInitialStatusId(item?.latest?.id || null);
     setDmCreateStatusOnOpen(Boolean(item?.isMe && !item?.statuses?.length));
   }, []);
+  const handleDmCallActiveChange = useCallback((active) => {
+    setHasActiveDmCall(Boolean(active));
+  }, []);
+  const handleActivateDmMessages = useCallback(() => {
+    setShowMessages(true);
+  }, []);
+  const openGlobalCallMessages = useCallback(() => {
+    const groupId = acceptedCallData?.groupId;
+    if (groupId) {
+      setDmTargetGroupId(groupId);
+      setDmTargetUserId(null);
+      setDmFocusComposer(false);
+    } else {
+      const otherUserId = acceptedCallData?.user?.id || acceptedCallData?.callerId;
+      setDmTargetGroupId(null);
+      if (otherUserId && otherUserId !== user.id) {
+        setDmTargetUserId(otherUserId);
+        setDmFocusComposer(true);
+      }
+    }
+    setDmNavigationKey((key) => key + 1);
+    setShowMessages(true);
+    setShowActiveCall(false);
+  }, [acceptedCallData, user.id]);
+
+  const handleGlobalStartCall = useCallback((callInfo) => {
+    if (!callInfo) return;
+    const callId = callInfo.callId || callInfo.id || `call_${user.id}_${Date.now()}`;
+    setAcceptedCallData({
+      ...callInfo,
+      callId,
+      id: callInfo.id || callId,
+      outgoing: true,
+      accepted: false,
+    });
+    setShowActiveCall(true);
+    setShowMessages(false);
+  }, [user.id]);
 
   const viewProps    = {
     currentUser,
@@ -1162,6 +1195,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     canUseLightTheme,
     onNavigate: handleTabChange,
     onOpenDMUpdates: handleOpenStatusFeed,
+    onStartCall: handleGlobalStartCall,
   };
   const wantsTrendingSidebar = ["home", "search", "create", "account", "sports"].includes(activeTab);
 
@@ -1663,19 +1697,24 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         />
       </Suspense>
 
-      {showMessages && (
+      {(showMessages || hasActiveDmCall) && (
         <Suspense fallback={null}>
           <DMMessagesView
             currentUser={currentUserNorm}
+            isVisible={showMessages}
+            onCallActiveChange={handleDmCallActiveChange}
+            onActivateMessages={handleActivateDmMessages}
             onClose={() => {
               setShowMessages(false);
               setDmTargetUserId(null);
+              setDmTargetGroupId(null);
               setDmFocusComposer(false);
               setDmInitialTab("chats");
               setDmInitialStatusId(null);
               setDmCreateStatusOnOpen(false);
             }}
             initialOtherUserId={dmTargetUserId}
+            initialGroupId={dmTargetGroupId}
             focusComposer={dmFocusComposer}
             navigationKey={dmNavigationKey}
             initialTab={dmInitialTab}
@@ -1686,8 +1725,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         </Suspense>
       )}
 
-      {showActiveCall && acceptedCallData && (
-        <div style={{ position: "fixed", inset: 0, zIndex: 100001, background: "var(--overlay)" }}>
+      {acceptedCallData && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 100001, background: "var(--overlay)", display: showActiveCall ? "block" : "none" }}>
           <Suspense fallback={null}>
             <ActiveCall
               key={acceptedCallData.callId || acceptedCallData.id}
@@ -1697,16 +1736,49 @@ const MainApp = memo(({ onInitialHomeReady }) => {
                 setAcceptedCallData(retryCall);
                 setShowActiveCall(true);
               }}
+              onMessage={openGlobalCallMessages}
+              onMinimize={openGlobalCallMessages}
+              quickEndRef={globalCallEndRef}
               currentUser={currentUserNorm}
             />
           </Suspense>
         </div>
       )}
+      {acceptedCallData && !showActiveCall && (
+        <div
+          role="status"
+          aria-label="Call in progress"
+          style={{
+            position: "fixed", left: "50%", bottom: "max(18px, env(safe-area-inset-bottom))",
+            transform: "translateX(-50%)", zIndex: 100002, display: "flex", alignItems: "center",
+            gap: 10, padding: "10px 12px", border: "1px solid rgba(163,230,53,.28)",
+            borderRadius: 16, background: "rgba(10,14,10,.96)", color: "#fff",
+            boxShadow: "0 12px 40px rgba(0,0,0,.4)", backdropFilter: "blur(16px)",
+          }}
+        >
+          <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "#84cc16" }}/>
+          <span style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 13, fontWeight: 700 }}>
+            {acceptedCallData.name || acceptedCallData.groupName || "Call in progress"}
+          </span>
+          <button type="button" onClick={openGlobalCallMessages} style={{ border: 0, borderRadius: 10, padding: "8px 10px", background: "rgba(255,255,255,.1)", color: "inherit", cursor: "pointer" }}>
+            Messages
+          </button>
+          <button type="button" onClick={() => setShowActiveCall(true)} style={{ border: 0, borderRadius: 10, padding: "8px 10px", background: "rgba(132,204,22,.2)", color: "#d9ff9d", cursor: "pointer" }}>
+            Return
+          </button>
+          <button type="button" onClick={() => globalCallEndRef.current?.()} aria-label="End call" style={{ border: 0, borderRadius: 10, padding: "8px 10px", background: "rgba(239,68,68,.2)", color: "#fecaca", cursor: "pointer" }}>
+            End
+          </button>
+        </div>
+      )}
 
       <Suspense fallback={null}>
         <IncomingCallToast
-          onDecline={(callId) => {
-            callService.declineCall(callId);
+          onDecline={(callId, callData) => {
+            const decline = callData?.groupName
+              ? callService.declineGroupCallInvitation(callId)
+              : callService.declineCall(callId);
+            decline.catch((error) => console.error("[Call] Could not decline invitation:", error));
           }}
         />
       </Suspense>

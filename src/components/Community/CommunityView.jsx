@@ -26,7 +26,7 @@ import "../../styles/CommunityView.css";
 
 const COMMUNITY_HISTORY_KEY = "__communityNavigation";
 
-const CommunityView = ({ userId, currentUser, onNavigate, activeTab }) => {
+const CommunityView = ({ userId, currentUser, onNavigate, activeTab, onStartCall }) => {
   const [view, setView] = useState("discover");
   const [selectedCommunity, setSelectedCommunity] = useState(null);
   const [selectedChannel, setSelectedChannel] = useState(null);
@@ -697,6 +697,7 @@ const CommunityView = ({ userId, currentUser, onNavigate, activeTab }) => {
               onBack={isMobile ? navigateCommunityBack : undefined}
               onToggleSidebar={isMobile ? () => setSidebarOpen(!sidebarOpen) : undefined}
               onNavigate={onNavigate}
+              onStartCall={onStartCall}
             />
           )
         )}

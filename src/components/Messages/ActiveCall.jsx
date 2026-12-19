@@ -23,12 +23,10 @@
 // ============================================================================
 
 import React, { useState, useEffect, useRef, useCallback, memo } from "react";
-import { supabase } from "../../services/config/supabase";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import callService from "../../services/messages/callService";
-import { DEFAULT_ICE_SERVERS, getCallIceServers } from "../../services/messages/callIceConfig";
-import { getCallQualityLevel } from "../../services/messages/callQuality";
 import { createCallRetry } from "./callRetry";
+import RealtimeKitCallRoom from "./RealtimeKitCallRoom";
 
 /* ─── helpers ─── */
 const fmt  = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -38,18 +36,6 @@ const aUrl = user => {
   return id ? mediaUrlService.getAvatarUrl(id, 200) : null;
 };
 const RING_MAX = 30;
-
-const RTC_CONFIG = {
-  iceServers: DEFAULT_ICE_SERVERS,
-  iceCandidatePoolSize: 10, bundlePolicy: "max-bundle", rtcpMuxPolicy: "require",
-};
-
-const PRESETS = [
-  { id: "whisper", label: "Whisper", icon: "🍃", color: "#22c55e", est: "~45 KB/min",  constraints: { audio: { sampleRate: 8000,  echoCancellation: true, noiseSuppression: true }, video: false } },
-  { id: "crystal", label: "Crystal", icon: "💎", color: "#84cc16", est: "~180 KB/min", constraints: { audio: { sampleRate: 24000, echoCancellation: true, noiseSuppression: true }, video: false } },
-  { id: "vision",  label: "Vision",  icon: "👁️", color: "#60a5fa", est: "~1.4 MB/min", constraints: { audio: { sampleRate: 48000, echoCancellation: true }, video: { width: { ideal: 640 },  height: { ideal: 360 }, frameRate: { ideal: 15 } } } },
-  { id: "vivid",   label: "Vivid",   icon: "✨", color: "#c084fc", est: "~3.2 MB/min", constraints: { audio: { sampleRate: 48000, echoCancellation: true }, video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } } },
-];
 
 const BACKGROUNDS = [
   "radial-gradient(ellipse 80% 60% at 50% 40%,rgba(132,204,22,.18) 0%,rgba(0,0,0,.98) 65%),#000",
@@ -152,118 +138,6 @@ const EndScreen = ({ reason, call, onClose, onCallback, failureDetail }) => {
   );
 };
 
-/* ═══ PARTICIPANT TILE ═══ */
-const PTile = memo(({ p, speak, onExp }) => {
-  const vRef = useRef(null);
-  const [imgErr, setImgErr] = useState(false);
-  useEffect(() => { if (vRef.current && p.stream) vRef.current.srcObject = p.stream; }, [p.stream]);
-  const hasVid = p.stream && p.stream.getVideoTracks().length > 0 && !p.camOff;
-  const url    = !imgErr ? aUrl(p) : null;
-  const name   = p.isLocal ? "You" : (p.full_name || p.name || "User");
-  return (
-    <div className={`ptile${speak ? " ptile-speak" : ""}${hasVid ? "" : " ptile-novc"}`} onClick={() => onExp?.(p)}>
-      {hasVid && <video ref={vRef} autoPlay playsInline muted={p.isLocal} className="ptile-vid" style={{ transform: p.isLocal ? "scaleX(-1)" : "none" }}/>}
-      {!hasVid && (
-        <div className="ptile-center">
-          {url ? <img src={url} alt={name} className="ptile-avimg" onError={() => setImgErr(true)}/> : <span className="ptile-avinit">{ini(p.full_name || p.name)}</span>}
-          {speak && <div className="ptile-wave">{[0, 1, 2, 3, 4].map(i => <span key={i} style={{ animationDelay: `${i * .09}s` }}/>)}</div>}
-        </div>
-      )}
-      {speak && <div className="ptile-ring"/>}
-      <button className="ptile-exp" onClick={e => { e.stopPropagation(); onExp?.(p); }}><Ic.Expand/></button>
-      {p.isLocal && <div className="ptile-you">YOU</div>}
-      <div className="ptile-foot">
-        <span className="ptile-name">{name}</span>
-        <div className="ptile-icons">{p.muted && <span>🔇</span>}{p.camOff && <span>📵</span>}{speak && <span className="ptile-dot"/>}</div>
-      </div>
-    </div>
-  );
-});
-PTile.displayName = "PTile";
-
-/* ═══ GROUP GRID ═══ */
-const GGrid = ({ all, spkIds, onExp }) => {
-  const n   = all.length;
-  const cls = n <= 1 ? "gg1" : n === 2 ? "gg2" : n === 3 ? "gg3" : n === 4 ? "gg4" : n <= 6 ? "gg6" : "ggn";
-  return (
-    <div className={`ggrid ${cls}`}>
-      {all.map((p, i) => <PTile key={p.isLocal ? "local" : (p.id || i)} p={p} speak={spkIds.has(p.isLocal ? "local" : p.id)} onExp={onExp}/>)}
-    </div>
-  );
-};
-
-/* ═══ EXPANDED MODAL ═══ */
-const ExpModal = ({ p, onClose, mobile }) => {
-  const vRef = useRef(null);
-  const [imgErr, setImgErr] = useState(false);
-  useEffect(() => { if (vRef.current && p?.stream) vRef.current.srcObject = p.stream; }, [p?.stream]);
-  if (!p) return null;
-  const url    = !imgErr ? aUrl(p) : null;
-  const name   = p.isLocal ? "You" : (p.full_name || p.name || "User");
-  const hasVid = p.stream && p.stream.getVideoTracks().length > 0 && !p.camOff;
-  return (
-    <div className="exm-ov" onClick={onClose}>
-      <div className={`exm-modal${mobile ? " exm-mobile" : ""}`} onClick={e => e.stopPropagation()}>
-        <button className="exm-close" onClick={onClose}><Ic.Close/></button>
-        {hasVid
-          ? <video ref={vRef} autoPlay playsInline muted={p.isLocal} className="exm-vid" style={{ transform: p.isLocal ? "scaleX(-1)" : "none" }}/>
-          : <div className="exm-avbg">{url ? <img src={url} alt={name} className="exm-avimg" onError={() => setImgErr(true)}/> : <span className="exm-avinit">{ini(p.full_name || p.name)}</span>}</div>
-        }
-        <div className="exm-info">
-          <span className="exm-name">{name}</span>
-          <div className="exm-chips">
-            {p.muted  && <span className="exm-chip exm-muted">🔇 Muted</span>}
-            {p.camOff && <span className="exm-chip exm-cam">📵 Camera off</span>}
-            {!p.muted && !p.camOff && <span className="exm-chip exm-live">🟢 Active</span>}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/* ═══ AUDIO VIZ ═══ */
-const AViz = ({ active, color = "#84cc16" }) => (
-  <div className="aviz">
-    {Array.from({ length: 16 }).map((_, i) => (
-      <div key={i} className={`aviz-b${active ? " aviz-on" : ""}`} style={{ animationDelay: `${i * .06}s`, background: color }}/>
-    ))}
-  </div>
-);
-
-/* ═══ QUALITY SHEET ═══ */
-const QSheet = ({ cur, onChange, onClose, isVid }) => (
-  <div className="qs-ov" onClick={onClose}>
-    <div className="qs-sh" onClick={e => e.stopPropagation()}>
-      <div className="qs-pill"/><div className="qs-hd"><span>Call Quality</span><button className="qs-x" onClick={onClose}><Ic.Close/></button></div>
-      <p className="qs-sub">Lower = less data, voice stays crystal clear.</p>
-      {PRESETS.map(p => { const ok = isVid || !p.constraints.video; return (
-        <button key={p.id} className={`qs-row${cur === p.id ? " qs-on" : ""}${!ok ? " qs-dis" : ""}`}
-          onClick={() => { if (!ok) return; onChange(p.id); onClose(); }}>
-          <span className="qs-ico">{p.icon}</span>
-          <div className="qs-inf"><span className="qs-lbl" style={{ color: cur === p.id ? p.color : "#fff" }}>{p.label}</span><span className="qs-est" style={{ color: p.color }}>{p.est}</span></div>
-          {cur === p.id && <span style={{ color: p.color, fontWeight: 700 }}>✓</span>}
-          {!ok && <span className="qs-lk">audio only</span>}
-        </button>
-      ); })}
-    </div>
-  </div>
-);
-
-/* ═══ DATA METER ═══ */
-const DataMeter = ({ presetId, secs }) => {
-  const rates = { whisper: .045, crystal: .18, vision: 1.4, vivid: 3.2 };
-  const rate  = rates[presetId] || .18;
-  const used  = ((secs / 60) * rate).toFixed(2);
-  const p     = PRESETS.find(x => x.id === presetId) || PRESETS[1];
-  return (
-    <div className="dm-meter">
-      <div className="dm-bars">{[20, 40, 65, 100].map((h, i) => <div key={i} className="dm-bar" style={{ height: `${h}%`, background: i < 2 ? p.color : "rgba(255,255,255,.15)" }}/>)}</div>
-      <div className="dm-nums"><span className="dm-used">{used}MB</span><span className="dm-rate">{rate}MB/m</span></div>
-    </div>
-  );
-};
-
 /* ═══ CONTROL BUTTON ═══ */
 const Btn = ({ onClick, label, children, tog, red, green, lg }) => (
   <div className="cbg">
@@ -276,9 +150,15 @@ const Btn = ({ onClick, label, children, tog, red, green, lg }) => (
 /* ══════════════════════════════════════════════════════
    MAIN ACTIVE CALL
 ══════════════════════════════════════════════════════ */
-const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
+const ActiveCall = ({ call, onEnd, onRetry, onMessage, onMinimize, quickEndRef, currentUser }) => {
   const isVid   = call.type === "video"  || call.type === "group-video";
-  const isGroup = call.type === "group"  || call.type === "group-video";
+  const isGroup = call.isGroup === true
+    || Boolean(call.groupId || call.groupName)
+    || call.type === "group"
+    || call.type === "group-video"
+    || (Array.isArray(call.participants) && call.participants.length > 1);
+  const isCommunity = call.isCommunity === true
+    || Boolean(call.communityId || call.communityChannelId);
 
   // [FIX-CALLEE-STAGE] Caller sees "out" (ringing), callee sees "in" (accept/decline)
   const initialStage = call.outgoing === true ? "out" : call.accepted === true ? "conn" : "in";
@@ -301,35 +181,20 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
   const [camOff,  setCamOff]  = useState(false);
   const [spkOn,   setSpkOn]   = useState(true);
   const [scr,     setScr]     = useState(false);
-  const [qual,    setQual]    = useState(isVid ? "vision" : "crystal");
-  const [showQ,   setShowQ]   = useState(false);
-  const [netB,    setNetB]    = useState(0);
-  const [localStr,setLS]      = useState(null);
-  const [remStr,  setRS]      = useState(null);
-  const [spkIds,  setSpkIds]  = useState(new Set());
-  const [exp,     setExp]     = useState(null);
-  const [parts,   setParts]   = useState(call.participants || []);
   const [mobile,  setMobile]  = useState(window.innerWidth < 769);
   const [bgIdx,   setBgIdx]   = useState(0);
   const [connectionNotice, setConnectionNotice] = useState("");
   const [failureDetail, setFailureDetail] = useState("");
   const [callRinging, setCallRinging] = useState(false);
+  const [mediaAuthorized, setMediaAuthorized] = useState(false);
 
-  const lvRef = useRef(null); const rvRef = useRef(null); const raRef = useRef(null);
-  const pcR   = useRef(null); const sigR  = useRef(null); const lsR   = useRef(null);
-  const asR   = useRef(null); const vsR   = useRef(null);
-  const tiR   = useRef(null); const nqR   = useRef(null); const mR    = useRef(true);
-  const connectionTimeoutRef = useRef(null);
-  const relayUnavailable = useRef(false);
-  const qualityCountersRef = useRef(null);
-  const pIce  = useRef([]);   const secsR = useRef(0);
+  const tiR   = useRef(null); const mR    = useRef(true);
+  const secsR = useRef(0);
+  const realtimeKitRef = useRef(null);
   const callIdRef = useRef(call.callId || call.id || `call_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
   const inviteSent = useRef(false);
   const callCancelled = useRef(false);
-  const signalingReady = useRef(Promise.resolve(true));
   const acceptedCallStarted = useRef(false);
-
-  const p = PRESETS.find(x => x.id === qual) || PRESETS[1];
 
   useEffect(() => {
     const r = () => setMobile(window.innerWidth < 769);
@@ -337,19 +202,19 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
     return () => window.removeEventListener("resize", r);
   }, []);
 
-  const destroyPC = useCallback(() => {
-    clearTimeout(connectionTimeoutRef.current);
-    connectionTimeoutRef.current = null;
-    try { pcR.current?.close(); } catch (_) {}
-    pcR.current = null;
-    lsR.current?.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
-    lsR.current = null; asR.current = null; vsR.current = null;
-    if (lvRef.current) lvRef.current.srcObject = null;
-    if (rvRef.current) rvRef.current.srcObject = null;
-    if (raRef.current) raRef.current.srcObject = null;
-  }, []);
-
   const finishInvitation = useCallback((status = "ended") => {
+    if ((isGroup || isCommunity) && call.outgoing !== true) {
+      if (isCommunity) {
+        return callService.leaveCommunityCall(callIdRef.current).then(() => true).catch((error) => {
+          console.error("[Call] Could not leave community call:", error);
+          return false;
+        });
+      }
+      return callService.leaveGroupCall(callIdRef.current).then(() => true).catch((error) => {
+        console.error("[Call] Could not leave group call:", error);
+        return false;
+      });
+    }
     const recipientIds = isGroup && Array.isArray(call.participants)
       ? call.participants.map((participant) => participant?.id)
       : [call.user?.id];
@@ -361,7 +226,7 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
       console.error("[Call] Could not finish call invitation:", error);
       return false;
     });
-  }, [call, isGroup]);
+  }, [call, isCommunity, isGroup]);
 
   useEffect(() => {
     const callId = callIdRef.current;
@@ -369,174 +234,34 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
       if (!mR.current || event?.callId !== callId) return;
       setEndR(event.reason === "timeout" ? "timeout" : "declined");
       setStage("ended");
-      destroyPC();
     });
     const unsubEnded = callService.on("call_ended", (event) => {
       if (!mR.current || event?.callId !== callId) return;
       setCallDur(secsR.current);
       setEndR("ended");
       setStage("ended");
-      destroyPC();
+    });
+    const unsubAnswered = callService.on("call_answered", (event) => {
+      if (!mR.current || event?.callId !== callId || call.outgoing !== true) return;
+      setMediaAuthorized(true);
+      setStage("conn");
     });
     const unsubRinging = callService.on("call_ringing", (event) => {
       if (!mR.current || event?.callId !== callId || call.outgoing !== true) return;
       setCallRinging(true);
     });
+    const unsubParticipantDeclined = callService.on("call_participant_declined", (event) => {
+      if (!mR.current || event?.callId !== callId || call.outgoing !== true) return;
+      setConnectionNotice("A participant declined the invitation.");
+    });
     return () => {
       unsubDeclined();
       unsubEnded();
       unsubRinging();
+      unsubAnswered();
+      unsubParticipantDeclined();
     };
-  }, [call.callId, call.id, call.outgoing, destroyPC]);
-
-  const getMedia = useCallback(async () => {
-    const pr = PRESETS.find(x => x.id === qual) || PRESETS[1];
-    const c  = isVid ? pr.constraints : { audio: pr.constraints.audio, video: false };
-    try {
-      const s = await navigator.mediaDevices.getUserMedia(c);
-      lsR.current = s;
-      if (mR.current) { setLS(s); if (lvRef.current && isVid) lvRef.current.srcObject = s; }
-      return s;
-    } catch (e) {
-      console.warn("[Call] media:", e.message);
-      const reason = e.name === "NotAllowedError"
-        ? "Microphone access was denied. Allow microphone access and try again."
-        : e.name === "NotFoundError"
-          ? "No microphone was found on this device."
-          : e.name === "NotReadableError"
-            ? "The microphone is busy in another app."
-            : `Microphone setup failed: ${e.message}`;
-      setFailureDetail(reason);
-      return null;
-    }
-  }, [isVid, qual]);
-
-  const buildPC = useCallback((iceServers = DEFAULT_ICE_SERVERS) => {
-    if (pcR.current) { try { pcR.current.close(); } catch (_) {} }
-    const pc = new RTCPeerConnection({ ...RTC_CONFIG, iceServers });
-    pcR.current = pc;
-    const rs = new MediaStream();
-    pc.ontrack = evt => { evt.streams[0]?.getTracks().forEach(t => rs.addTrack(t)); if (mR.current) { setRS(rs); if (rvRef.current) rvRef.current.srcObject = rs; if (raRef.current) raRef.current.srcObject = rs; } };
-    pc.onicecandidate = evt => { if (!evt.candidate || !sigR.current) return; sigR.current.send({ type: "broadcast", event: "ice_candidate", payload: { candidate: evt.candidate.toJSON() } }); };
-    pc.onicecandidateerror = evt => {
-      console.warn("[Call] ICE server error:", evt.errorCode, evt.errorText);
-      if (mR.current) setConnectionNotice("A call relay could not be reached; trying another route…");
-    };
-    pc.onconnectionstatechange = () => {
-      if (!mR.current) return;
-      const s = pc.connectionState;
-      if (s === "connected") {
-        clearTimeout(connectionTimeoutRef.current);
-        connectionTimeoutRef.current = null;
-        setConnectionNotice("");
-        setStage("live");
-      }
-      if (s === "connecting" || s === "disconnected" || s === "failed") {
-        setConnectionNotice(s === "disconnected" || s === "failed" ? "Reconnecting…" : "");
-        clearTimeout(connectionTimeoutRef.current);
-        connectionTimeoutRef.current = setTimeout(() => {
-          if (pcR.current !== pc || pc.connectionState === "connected") return;
-          setFailureDetail(relayUnavailable.current
-            ? "Could not establish a direct connection. This network may require a TURN relay; check the relay service or try another network."
-            : "The connection could not be restored. Check your network and try again.");
-          setEndR("failed");
-          setStage("ended");
-          finishInvitation();
-          destroyPC();
-        }, 25000);
-      }
-      if (s === "disconnected" || s === "failed") {
-        setNetB(1);
-        try { pc.restartIce(); } catch (_) {}
-      }
-    };
-    return pc;
-  }, [destroyPC, finishInvitation]);
-
-  const addTracks = useCallback((pc, stream) => {
-    if (!stream || !pc || pc.signalingState === "closed") return;
-    stream.getTracks().forEach(t => {
-      try { const s = pc.addTrack(t, stream); if (t.kind === "audio") asR.current = s; if (t.kind === "video") vsR.current = s; }
-      catch (e) { console.error("[Call] addTrack:", e); }
-    });
-  }, []);
-
-  const flushIce = useCallback(async pc => {
-    for (const c of pIce.current) { try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {} }
-    pIce.current = [];
-  }, []);
-
-  const buildCh = useCallback((callId) => {
-    let resolveReady;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
-    const readyTimeout = setTimeout(() => resolveReady(false), 5000);
-    const ch = supabase
-      .channel(`call:${callId}`, { config: { private: true, broadcast: { self: false } } })
-      .on("broadcast", { event: "call_accepted" }, async () => {
-        if (!mR.current) return;
-        setStage("conn");
-        const pc = pcR.current;
-        if (!pc || pc.signalingState !== "stable") return;
-        try {
-          const stream = lsR.current || await getMedia();
-          if (!stream) throw new Error("Microphone access is required to start the call.");
-          addTracks(pc, stream);
-          const o = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: isVid });
-          await pc.setLocalDescription(o);
-          ch.send({ type: "broadcast", event: "offer", payload: { sdp: o } });
-        } catch (e) {
-          console.error("[Call] offer:", e);
-          setFailureDetail(e.message || "Could not start the audio connection.");
-          setEndR("failed");
-          setStage("ended");
-          finishInvitation();
-        }
-      })
-      .on("broadcast", { event: "call_declined" }, () => {
-        if (!mR.current) return; setEndR("declined"); setStage("ended"); destroyPC();
-      })
-      .on("broadcast", { event: "offer" }, async ({ payload }) => {
-        if (!mR.current) return;
-        const pc = pcR.current;
-        if (!pc || pc.signalingState === "closed") return;
-        try {
-          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          await flushIce(pc);
-          const a = await pc.createAnswer();
-          await pc.setLocalDescription(a);
-          ch.send({ type: "broadcast", event: "answer", payload: { sdp: a } });
-        } catch (e) { console.error("[Call] answer:", e); }
-      })
-      .on("broadcast", { event: "answer" }, async ({ payload }) => {
-        if (!mR.current) return;
-        const pc = pcR.current;
-        if (!pc || pc.signalingState !== "have-local-offer") return;
-        try { await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp)); await flushIce(pc); }
-        catch (e) { console.error("[Call] setRemote:", e); }
-      })
-      .on("broadcast", { event: "ice_candidate" }, async ({ payload }) => {
-        if (!mR.current || !pcR.current) return;
-        if (pcR.current.remoteDescription) { try { await pcR.current.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (_) {} }
-        else { pIce.current.push(payload.candidate); }
-      })
-      .on("broadcast", { event: "call_ended" }, () => {
-        if (!mR.current) return;
-        secsR.current = secs; setCallDur(secsR.current); setEndR("ended"); setStage("ended"); destroyPC();
-      })
-      .on("broadcast", { event: "participant_state" }, ({ payload }) => {
-        if (!mR.current) return;
-        setParts(prev => prev.map(pt => pt.id === payload.userId ? { ...pt, muted: payload.muted, camOff: payload.camOff } : pt));
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          clearTimeout(readyTimeout);
-          resolveReady(status === "SUBSCRIBED");
-        }
-      });
-    sigR.current = ch;
-    signalingReady.current = ready;
-    return ch;
-  }, [isVid, flushIce, destroyPC, secs, getMedia, addTracks, finishInvitation]);
+  }, [call.callId, call.id, call.outgoing]);
 
   const sendInvites = useCallback(async (callId) => {
     if (inviteSent.current || callCancelled.current || !call.outgoing) return;
@@ -552,6 +277,9 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
         callType: call.type || "audio",
         callerProfile: localUser,
         groupName: isGroup ? call.name || "Group Call" : null,
+        groupId: isGroup ? call.groupId : null,
+        communityId: isCommunity ? call.communityId : null,
+        communityChannelId: isCommunity ? call.communityChannelId : null,
         participantCount: isGroup ? (call.participants?.length || calleeIds.length + 1) : 2,
       });
       if (callCancelled.current) {
@@ -565,161 +293,42 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
         setStage("ended");
       }
     }
-  }, [call, isGroup, localUser]);
+  }, [call, isCommunity, isGroup, localUser]);
 
   useEffect(() => {
     mR.current = true;
-    // [FIX-CALLEE-STAGE] Use the callId passed from the invite so both sides
-    // join the SAME signalling channel
     const callId = callIdRef.current;
-    (async () => {
-      try {
-        if (call.outgoing === true) {
-          callCancelled.current = false;
-          // Invite immediately; request microphone access only after the callee accepts.
-          let iceServers = DEFAULT_ICE_SERVERS;
-          try {
-            iceServers = await getCallIceServers();
-          } catch (error) {
-            relayUnavailable.current = true;
-            console.error("[Call] TURN relay unavailable:", error);
-            setConnectionNotice("Call relay unavailable; attempting a direct connection.");
-          }
-          if (!mR.current || callCancelled.current) return;
-          buildPC(iceServers);
-          buildCh(callId);
-          const ready = await signalingReady.current;
-          if (!mR.current || callCancelled.current) return;
-          if (!ready) throw new Error("The call signaling channel could not be established.");
-          await sendInvites(callId);
-        } else {
-          // CALLEE: wait for explicit acceptance before requesting microphone access.
-          buildCh(callId);
-        }
-      } catch (error) {
-        console.error("[Call] signaling setup failed:", error);
-        if (mR.current) {
-          setFailureDetail(error.message || "Call signaling could not be established.");
-          setEndR("failed");
-          setStage("ended");
-        }
-      }
-    })();
+    callCancelled.current = false;
+    if (call.outgoing === true) sendInvites(callId);
     return () => {
       mR.current = false;
-      clearInterval(tiR.current); clearInterval(nqR.current);
-      destroyPC();
-      if (sigR.current) { supabase.removeChannel(sigR.current); sigR.current = null; }
+      clearInterval(tiR.current);
     };
   }, []); // eslint-disable-line
 
   useEffect(() => {
     if (stage === "live") {
       tiR.current = setInterval(() => { if (!mR.current) return; setSecs(s => { secsR.current = s + 1; return s + 1; }); }, 1000);
-      nqR.current = setInterval(async () => {
-        if (!mR.current) return;
-        const pc = pcR.current;
-        if (!pc || pc.connectionState !== "connected") {
-          setNetB(pc?.connectionState === "disconnected" ? 1 : 0);
-          setSpkIds(new Set());
-          return;
-        }
-
-        try {
-          const stats = await pc.getStats();
-          if (!mR.current) return;
-          let rttMs = null;
-          let jitterSeconds = null;
-          let packetLossPercent = null;
-          let remoteAudioLevel = 0;
-          let received = 0;
-          let lost = 0;
-
-          stats.forEach((report) => {
-            if (report.type === "candidate-pair" && report.state === "succeeded" && (report.selected || report.nominated)) {
-              if (Number.isFinite(report.currentRoundTripTime)) rttMs = report.currentRoundTripTime * 1000;
-            }
-            if (report.type === "inbound-rtp" && (report.kind === "audio" || report.mediaType === "audio")) {
-              if (Number.isFinite(report.jitter)) jitterSeconds = report.jitter;
-              if (Number.isFinite(report.audioLevel)) remoteAudioLevel = Math.max(remoteAudioLevel, report.audioLevel);
-              if (Number.isFinite(report.packetsReceived)) received += report.packetsReceived;
-              if (Number.isFinite(report.packetsLost)) lost += Math.max(0, report.packetsLost);
-            }
-          });
-
-          const previous = qualityCountersRef.current;
-          qualityCountersRef.current = { received, lost };
-          if (previous) {
-            const receivedDelta = Math.max(0, received - previous.received);
-            const lostDelta = Math.max(0, lost - previous.lost);
-            const totalDelta = receivedDelta + lostDelta;
-            if (totalDelta > 0) packetLossPercent = lostDelta / totalDelta * 100;
-          }
-
-          const level = getCallQualityLevel({
-            connectionState: pc.connectionState,
-            rttMs,
-            packetLossPercent,
-            jitterSeconds,
-          });
-          if (level !== null) setNetB(level);
-          setSpkIds(remoteAudioLevel > 0.025 ? new Set(["remote"]) : new Set());
-        } catch (error) {
-          console.warn("[Call] Could not read connection quality:", error);
-        }
-      }, 3000);
-      return () => { clearInterval(tiR.current); clearInterval(nqR.current); };
+      return () => clearInterval(tiR.current);
     }
     return undefined;
   }, [stage]);
 
   const handleAccept = useCallback(async () => {
     if (!mR.current) return;
-    setStage("conn");
-    const signalingIsReady = await signalingReady.current;
-    if (!mR.current || callCancelled.current) return;
-    if (!signalingIsReady) {
-      setFailureDetail("Call signaling could not be reached. Check your connection and try again.");
-      callService.declineCall(callIdRef.current, call.user?.id)
-        .catch((error) => console.error("[Call] Could not decline after signaling failure:", error));
-      setEndR("failed");
-      setStage("ended");
-      return;
-    }
-    let iceServers = DEFAULT_ICE_SERVERS;
-    try {
-      iceServers = await getCallIceServers();
-    } catch (error) {
-      relayUnavailable.current = true;
-      console.error("[Call] TURN relay unavailable:", error);
-      setConnectionNotice("Call relay unavailable; attempting a direct connection.");
-    }
-    if (!mR.current || callCancelled.current) return;
-    const s  = lsR.current || await getMedia();
-    if (!mR.current || callCancelled.current) return;
-    if (!s) {
-      callService.declineCall(callIdRef.current, call.user?.id)
-        .catch((error) => console.error("[Call] Could not decline after microphone failure:", error));
-      setEndR("failed");
-      setStage("ended");
-      return;
-    }
-    const pc = buildPC(iceServers);
-    addTracks(pc, s);
     try {
       await callService.answerCall(callIdRef.current, call);
+      if (mR.current && !callCancelled.current) {
+        setMediaAuthorized(true);
+        setStage("conn");
+      }
     } catch (error) {
       console.error("[Call] Could not accept call:", error);
       setFailureDetail(error.message || "Could not accept this call.");
-      callService.declineCall(callIdRef.current, call.user?.id)
-        .catch((declineError) => console.error("[Call] Could not decline failed call:", declineError));
       setEndR("failed");
       setStage("ended");
-      destroyPC();
-      return;
     }
-    sigR.current?.send({ type: "broadcast", event: "call_accepted", payload: { userId: currentUser?.id } });
-  }, [buildPC, addTracks, getMedia, currentUser?.id, call, destroyPC]);
+  }, [call]);
 
   useEffect(() => {
     if (!call.accepted || acceptedCallStarted.current) return;
@@ -728,30 +337,59 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
   }, [call.accepted, handleAccept]);
 
   const handleDecline = useCallback(() => {
-    sigR.current?.send({ type: "broadcast", event: "call_declined", payload: { userId: currentUser?.id } });
-    callService.declineCall(callIdRef.current, call.user?.id).catch((error) => console.warn("[Call] decline signal failed:", error?.message || error));
-    destroyPC();
-    if (sigR.current) { supabase.removeChannel(sigR.current); sigR.current = null; }
+    const decline = isCommunity
+      ? callService.declineCommunityCallInvitation(callIdRef.current)
+      : isGroup
+        ? callService.declineGroupCallInvitation(callIdRef.current)
+        : callService.declineCall(callIdRef.current, call.user?.id);
+    decline
+      .catch((error) => console.error("[Call] Could not decline call:", error));
     onEnd();
-  }, [onEnd, currentUser?.id, destroyPC, call.user?.id]);
+  }, [call.user?.id, isCommunity, isGroup, onEnd]);
 
-  const handleEnd = useCallback(() => {
+  const handleEnd = useCallback(async () => {
     callCancelled.current = true;
-    sigR.current?.send({ type: "broadcast", event: "call_ended", payload: {} });
-    finishInvitation();
-    destroyPC();
-    if (sigR.current) { supabase.removeChannel(sigR.current); sigR.current = null; }
-    setCallDur(secsR.current); setEndR("ended"); setStage("ended");
-  }, [destroyPC, finishInvitation]);
+    let endReason = "ended";
+    try {
+      if (isCommunity && call.outgoing !== true) {
+        await callService.leaveCommunityCall(callIdRef.current);
+      } else if (isGroup && call.outgoing !== true) {
+        await callService.leaveGroupCall(callIdRef.current);
+      } else if (!await finishInvitation()) {
+        throw new Error("The call could not be ended on the server.");
+      }
+    } catch (error) {
+      console.error("[Call] Could not update call participation:", error);
+      setFailureDetail(error.message || "Could not update your call status.");
+      endReason = "failed";
+    }
+    realtimeKitRef.current = null;
+    setCallDur(secsR.current); setEndR(endReason); setStage("ended");
+    return endReason === "ended";
+  }, [call.outgoing, finishInvitation, isCommunity, isGroup]);
 
-  const handleTimeout = useCallback(() => {
+  useEffect(() => {
+    if (!quickEndRef) return undefined;
+    const quickEnd = async () => {
+      if (await handleEnd()) onEnd();
+    };
+    quickEndRef.current = quickEnd;
+    return () => {
+      if (quickEndRef.current === quickEnd) quickEndRef.current = null;
+    };
+  }, [handleEnd, onEnd, quickEndRef]);
+
+  const handleTimeout = useCallback(async () => {
     if (!mR.current) return;
-    sigR.current?.send({ type: "broadcast", event: "call_declined", payload: { reason: "timeout" } });
-    finishInvitation("no_answer");
-    destroyPC();
-    if (sigR.current) { supabase.removeChannel(sigR.current); sigR.current = null; }
-    setEndR("timeout"); setStage("ended");
-  }, [destroyPC, finishInvitation]);
+    const finished = await finishInvitation("no_answer");
+    if (!finished) {
+      setFailureDetail("The unanswered call could not be closed on the server.");
+      setEndR("failed");
+    } else {
+      setEndR("timeout");
+    }
+    setStage("ended");
+  }, [finishInvitation]);
 
   const handleCallback = useCallback(async (action) => {
     if (action !== "retry" && action !== "callback") return;
@@ -767,15 +405,64 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
     onRetry(retryCall);
   }, [call, finishInvitation, onEnd, onRetry]);
 
-  const toggleMute = useCallback(() => { const n = !muted; setMuted(n); lsR.current?.getAudioTracks().forEach(t => { t.enabled = !n; }); sigR.current?.send({ type: "broadcast", event: "participant_state", payload: { userId: currentUser?.id, muted: n, camOff } }); }, [muted, camOff, currentUser?.id]);
-  const toggleCam  = useCallback(() => { const n = !camOff; setCamOff(n); lsR.current?.getVideoTracks().forEach(t => { t.enabled = !n; }); sigR.current?.send({ type: "broadcast", event: "participant_state", payload: { userId: currentUser?.id, muted, camOff: n } }); }, [camOff, muted, currentUser?.id]);
-  const flipCam    = useCallback(async () => { const cur = lsR.current?.getVideoTracks()[0]; if (!cur || !vsR.current) return; const face = cur.getSettings()?.facingMode === "user" ? "environment" : "user"; try { const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: face }, audio: false }); const nt = ns.getVideoTracks()[0]; await vsR.current.replaceTrack(nt); cur.stop(); const a = lsR.current?.getAudioTracks() || []; const m2 = new MediaStream([nt, ...a]); lsR.current = m2; setLS(m2); if (lvRef.current) lvRef.current.srcObject = m2; } catch (e) { console.warn("[Call] flip:", e); } }, []);
-  const toggleScr  = useCallback(async () => { if (scr) { const vt = lsR.current?.getVideoTracks()[0]; if (vsR.current && vt) await vsR.current.replaceTrack(vt).catch(() => {}); setScr(false); } else { try { const ss = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }); const st = ss.getVideoTracks()[0]; if (vsR.current) await vsR.current.replaceTrack(st); st.onended = () => setScr(false); setScr(true); } catch (e) { console.warn("[Call] screen:", e); } } }, [scr]);
+  const updateMedia = useCallback(async (action, enabled, setEnabled, failureMessage) => {
+    const self = realtimeKitRef.current?.self;
+    if (!self) return;
+    try {
+      await self[action]();
+      setEnabled(!enabled);
+    } catch (error) {
+      console.error(`[RealtimeKit] ${failureMessage}:`, error);
+      setFailureDetail(error.message || failureMessage);
+    }
+  }, []);
+  const toggleMute = useCallback(
+    () => updateMedia(muted ? "enableAudio" : "disableAudio", muted, setMuted, "Could not change microphone state."),
+    [muted, updateMedia],
+  );
+  const toggleCam = useCallback(
+    () => updateMedia(camOff ? "enableVideo" : "disableVideo", camOff, setCamOff, "Could not change camera state."),
+    [camOff, updateMedia],
+  );
+  const flipCam = useCallback(async () => {
+    const self = realtimeKitRef.current?.self;
+    if (!self) return;
+    try {
+      const [current, devices] = await Promise.all([self.getCurrentDevices(), self.getVideoDevices()]);
+      if (devices.length < 2) return;
+      const currentIndex = devices.findIndex((device) => device.deviceId === current.video?.deviceId);
+      await self.setDevice(devices[(currentIndex + 1 + devices.length) % devices.length]);
+    } catch (error) {
+      console.error("[RealtimeKit] Could not switch camera:", error);
+      setFailureDetail(error.message || "Could not switch camera.");
+    }
+  }, []);
+  const toggleScr = useCallback(async () => {
+    const self = realtimeKitRef.current?.self;
+    if (!self) return;
+    try {
+      if (scr) await self.disableScreenShare();
+      else await self.enableScreenShare();
+      setScr(!scr);
+    } catch (error) {
+      console.error("[RealtimeKit] Could not change screen sharing:", error);
+      setFailureDetail(error.message || "Could not change screen sharing.");
+    }
+  }, [scr]);
 
-  const allParts = [
-    { ...localUser, isLocal: true,  stream: localStr, muted, camOff },
-    ...parts.map(pt => ({ ...pt,  isLocal: false, stream: remStr })),
-  ];
+  const handleMediaJoined = useCallback(() => {
+    setConnectionNotice("");
+    setFailureDetail("");
+    setStage("live");
+  }, []);
+  const handleMediaError = useCallback((error) => {
+    setFailureDetail(error.message || "Could not connect to the managed call room.");
+    setEndR("failed");
+    setStage("ended");
+  }, []);
+  const handleMeetingReady = useCallback((meeting) => {
+    realtimeKitRef.current = meeting;
+  }, []);
 
   if (stage === "ended" && endR) {
     return (
@@ -789,11 +476,17 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
   return (
     <div className="ac-root" style={{ background: BACKGROUNDS[bgIdx] }}>
       <div className="ac-particles" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className={`ac-p ac-p${i}`}/>)}</div>
+      {failureDetail && (
+        <div className="ac-error-banner" role="alert">
+          <span>{failureDetail}</span>
+          <button type="button" onClick={() => setFailureDetail("")} aria-label="Dismiss error"><Ic.Close/></button>
+        </div>
+      )}
 
       {/* Top bar */}
       <div className="ac-top">
         <div className="ac-top-l">
-          {isGroup ? <div className="ac-grav"><Ic.Users/></div> : <Av user={call.user} size={44} speak={spkIds.has("remote")}/>}
+          {isGroup ? <div className="ac-grav"><Ic.Users/></div> : <Av user={call.user} size={44}/>}
           <div>
             <div className="ac-name">{call.name}</div>
             <div className="ac-status">
@@ -807,37 +500,37 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
         </div>
         {stage === "live" && (
           <div className="ac-top-r">
-            <DataMeter presetId={qual} secs={secs}/>
-            <div className="ac-netbars" role="img" aria-label={netB ? `Connection quality ${netB} out of 5` : "Connection quality unavailable"} title={netB ? `Connection quality ${netB} of 5` : "Connection quality unavailable"}>{[1, 2, 3, 4, 5].map(b => <div key={b} className="ac-netbar" style={{ height: `${b * 17}%`, background: b <= netB ? p.color : "rgba(255,255,255,.15)" }}/>)}</div>
+            {onMessage && <button className="ac-tbtn" onClick={onMessage} aria-label="Open messages" title="Open messages"><Ic.Msg/></button>}
             <button className="ac-tbtn" onClick={() => setBgIdx(i => (i + 1) % BACKGROUNDS.length)}>🎨</button>
-            <button className="ac-tbtn" onClick={() => setShowQ(true)}>{p.icon}</button>
           </div>
         )}
       </div>
 
       {/* Main */}
       <div className="ac-main">
-        {isGroup && stage === "live" && <GGrid all={allParts} spkIds={spkIds} onExp={pt => setExp(pt)}/>}
-        {!isGroup && isVid && stage === "live" && (
-          <div className="ac-vid-wrap">
-            <div className="ac-rwrap"><video ref={rvRef} autoPlay playsInline className="ac-rvid"/><span className="ac-rbadge">{call.name}</span></div>
-            <div className={`ac-pip${mobile ? " ac-pip-sm" : ""}`}>
-              {!camOff && localStr ? <video ref={lvRef} autoPlay playsInline muted className="ac-pip-vid"/> : <div className="ac-pip-off"><Av user={localUser} size={38}/></div>}
-              <button className="ac-pip-flip" onClick={flipCam}><Ic.Flip/></button>
-              <button className="ac-pip-exp" onClick={() => setExp({ ...localUser, isLocal: true, stream: localStr, camOff })}><Ic.Expand/></button>
-            </div>
-            <audio ref={raRef} autoPlay style={{ display: "none" }}/>
-          </div>
+        {(stage === "conn" || stage === "live") && mediaAuthorized && (
+          <RealtimeKitCallRoom
+            callId={callIdRef.current}
+            isVideo={isVid}
+            isGroup={isGroup}
+            speakerEnabled={spkOn}
+            currentUser={localUser}
+            remoteUser={call.user}
+            onJoined={handleMediaJoined}
+            onMeetingReady={handleMeetingReady}
+            onError={handleMediaError}
+          />
         )}
-        {((!isGroup && !isVid) || (isGroup && stage !== "live") || (!isGroup && isVid && stage !== "live")) && (
+        {stage === "conn" && !mediaAuthorized && (
+          <div className="ac-room-wait" role="status">Connecting to the call…</div>
+        )}
+        {(stage === "out" || stage === "in") && (
           <div className="ac-awrap">
-            <div className="ac-rings">{[0, 1, 2].map(i => <div key={i} className="ac-ring" style={{ animationDelay: `${i * .88}s`, borderColor: stage === "live" ? `${p.color}28` : "rgba(132,204,22,.15)" }}/>)}</div>
-            {isGroup ? <div className="ac-gbig"><Ic.Users/></div> : <div className="ac-bigav" style={{ boxShadow: stage === "live" ? `0 0 60px ${p.color}22` : "none" }}><Av user={call.user} size={mobile ? 110 : 132} speak={spkIds.has("remote")}/></div>}
+            <div className="ac-rings">{[0, 1, 2].map(i => <div key={i} className="ac-ring" style={{ animationDelay: `${i * .88}s` }}/>)}</div>
+            {isGroup ? <div className="ac-gbig"><Ic.Users/></div> : <div className="ac-bigav"><Av user={call.user} size={mobile ? 110 : 132}/></div>}
             {stage === "out" && call.outgoing && <RingTimer max={RING_MAX} onTimeout={handleTimeout}/>}
-            {stage === "live" && !isGroup && <><div className="ac-apill" style={{ borderColor: `${p.color}44` }}>{p.icon}<span style={{ color: p.color }}>{p.label}</span><span style={{ fontSize: 11, opacity: .6 }}>{p.est}</span></div><AViz active={spkIds.has("remote")} color={p.color}/></>}
             {stage === "in"   && <p className="ac-rlbl">is calling you…</p>}
             {stage === "conn" && <p className="ac-rlbl" style={{ color: "#84cc16" }}>Connecting…</p>}
-            <audio ref={raRef} autoPlay style={{ display: "none" }}/>
           </div>
         )}
       </div>
@@ -847,17 +540,17 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
         {stage === "in"  && <div className="ac-rrow"><Btn onClick={handleDecline} label="Decline" red lg><Ic.End/></Btn><Btn onClick={handleAccept} label="Accept" green lg>{isVid ? <Ic.Video/> : <Ic.Phone/>}</Btn></div>}
         {(stage === "out" || stage === "conn") && <div className="ac-rrow"><Btn onClick={handleEnd} label={stage === "out" ? "Cancel" : "End"} red lg><Ic.End/></Btn></div>}
         {stage === "live" && <div className="ac-lrow2">
+          {onMessage && <Btn onClick={onMessage} label="Messages"><Ic.Msg/></Btn>}
           <Btn onClick={toggleMute} label={muted ? "Unmute" : "Mute"} tog={muted}>{muted ? <Ic.MicOff/> : <Ic.MicOn/>}</Btn>
           {isVid && <Btn onClick={toggleCam} label={camOff ? "Camera" : "Stop cam"} tog={camOff}>{camOff ? <Ic.CamOff/> : <Ic.CamOn/>}</Btn>}
           <Btn onClick={() => setSpkOn(s => !s)} label={spkOn ? "Speaker" : "Earpiece"} tog={!spkOn}>{spkOn ? <Ic.SpkOn/> : <Ic.SpkOff/>}</Btn>
           {isVid && <Btn onClick={toggleScr} label={scr ? "Stop" : "Share"} tog={scr}><Ic.Screen/></Btn>}
-          <Btn onClick={() => setShowQ(v => !v)} label="Quality"><span style={{ fontSize: 19 }}>{p.icon}</span></Btn>
-          <Btn onClick={handleEnd} label="End" red><Ic.End/></Btn>
+          {isVid && <Btn onClick={flipCam} label="Flip camera"><Ic.Flip/></Btn>}
+          <Btn onClick={handleEnd} label={isGroup && call.outgoing !== true ? "Leave" : "End"} red><Ic.End/></Btn>
         </div>}
+        {stage !== "live" && onMinimize && <button className="ac-minimize" onClick={onMinimize}>Back to messages</button>}
       </div>
 
-      {showQ && <QSheet cur={qual} onChange={setQual} onClose={() => setShowQ(false)} isVid={isVid}/>}
-      {exp   && <ExpModal p={exp} onClose={() => setExp(null)} mobile={mobile}/>}
       <style>{CSS}</style>
     </div>
   );
@@ -865,6 +558,9 @@ const ActiveCall = ({ call, onEnd, onRetry, currentUser }) => {
 
 const CSS = `
 .ac-root{position:absolute;inset:0;z-index:100;display:flex;flex-direction:column;overflow:hidden;font-family:inherit;}
+.ac-room-wait{position:absolute;inset:0;display:grid;place-items:center;padding:24px;color:#d9ff9d;font-size:15px;}
+.ac-error-banner{position:absolute;top:76px;left:50%;z-index:5;display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100% - 28px));padding:10px 12px;transform:translateX(-50%);border:1px solid rgba(248,113,113,.4);border-radius:12px;background:rgba(69,10,10,.94);color:#fecaca;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.3);}
+.ac-error-banner button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:0;border-radius:8px;background:rgba(255,255,255,.1);color:inherit;cursor:pointer;}
 .ac-particles{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
 .ac-p{position:absolute;border-radius:50%;opacity:.07;animation:acDrift 11s ease-in-out infinite;}
 .ac-p0{width:220px;height:220px;background:#84cc16;top:-70px;left:-70px;animation-duration:12s;}
@@ -957,6 +653,7 @@ const CSS = `
 .exm-cam{background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);color:#f59e0b;}
 .exm-live{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);color:#22c55e;}
 .ac-ctrls{position:relative;z-index:10;padding:16px 16px calc(env(safe-area-inset-bottom,0px)+28px);background:linear-gradient(to top,rgba(0,0,0,.9),transparent);display:flex;align-items:center;justify-content:center;}
+.ac-minimize{position:absolute;right:16px;top:14px;padding:8px 12px;border:1px solid rgba(255,255,255,.16);border-radius:18px;background:rgba(255,255,255,.08);color:#fff;font:inherit;cursor:pointer;}
 .ac-rrow{display:flex;align-items:center;gap:52px;}
 .ac-lrow2{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;}
 .cbg{display:flex;flex-direction:column;align-items:center;gap:7px;}

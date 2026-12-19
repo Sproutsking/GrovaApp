@@ -12,6 +12,8 @@ describe("callService missed-call events", () => {
   let emitSpy;
 
   beforeEach(() => {
+    supabase.rpc.mockReset();
+    supabase.rpc.mockResolvedValue({ data: false, error: null });
     callService._userId = "callee";
     callService._activeCallId = null;
     callService._lastIncoming = { callId: "call-1", callerId: "caller" };
@@ -92,7 +94,7 @@ describe("callService missed-call events", () => {
       id: "call-1",
       caller_id: "caller",
       callee_ids: ["callee"],
-      status: "ringing",
+      status: "answered",
       call_type: "audio",
       group_name: "Authorized group",
     };
@@ -217,6 +219,7 @@ describe("callService missed-call events", () => {
       p_callee_ids: ["requested-callee"],
       p_call_type: "audio",
       p_group_name: null,
+      p_group_id: null,
     });
     expect(callService._broadcastToUser).toHaveBeenCalledWith(
       "validated-callee",
@@ -226,6 +229,26 @@ describe("callService missed-call events", () => {
     expect(callService._sendCallPush).toHaveBeenCalledWith(
       expect.objectContaining({ calleeId: "validated-callee" }),
     );
+  });
+
+  it("sends the authorized group context with group-call invitations", async () => {
+    supabase.rpc.mockResolvedValue({ data: ["group-member"], error: null });
+
+    await callService.startCall({
+      callId: "group_call_123",
+      calleeIds: ["group-member"],
+      callType: "video",
+      groupName: "Team",
+      groupId: "group-123",
+    });
+
+    expect(supabase.rpc).toHaveBeenCalledWith("start_call_invitation", {
+      p_call_id: "group_call_123",
+      p_callee_ids: ["group-member"],
+      p_call_type: "video",
+      p_group_name: "Team",
+      p_group_id: "group-123",
+    });
   });
 
   it("uses the caller returned by the authorization RPC when accepting", async () => {
@@ -270,6 +293,21 @@ describe("callService missed-call events", () => {
     await expect(callService.answerCall("call_1234_abcd"))
       .rejects.toThrow("Call unavailable");
     expect(callService._broadcastToUser).not.toHaveBeenCalled();
+  });
+
+  it("declines one group invitation without ending the shared call", async () => {
+    supabase.rpc.mockResolvedValue({ data: "caller", error: null });
+
+    await callService.declineGroupCallInvitation("group-call-1");
+
+    expect(supabase.rpc).toHaveBeenCalledWith("decline_group_call_invitation", {
+      p_call_id: "group-call-1",
+    });
+    expect(callService._broadcastToUser).toHaveBeenCalledWith(
+      "caller",
+      "call_participant_declined",
+      expect.objectContaining({ callId: "group-call-1" }),
+    );
   });
   });
 });

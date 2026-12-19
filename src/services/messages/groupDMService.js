@@ -676,6 +676,7 @@ class GroupDMService {
         avatar_id: callerAvId,
       },
       groupName: group.name,
+      groupId,
       participantCount: members.length + 1,
     });
 

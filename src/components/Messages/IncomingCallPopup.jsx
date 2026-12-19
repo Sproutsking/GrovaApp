@@ -149,7 +149,15 @@ const IncomingCallPopup = memo(({ call, onAccept, onDecline }) => {
     clearInterval(intervalRef.current);
     try { audioCtxRef.current?.close(); } catch {}
     setPhase("accepted");
-    onAccept?.({ callId, callerId, callerName, callType, caller: call?.caller });
+    onAccept?.({
+      callId,
+      callerId,
+      callerName,
+      callType,
+      caller: call?.caller,
+      groupName: call?.groupName,
+      groupId: call?.groupId,
+    });
   };
 
   const handleDecline = () => {

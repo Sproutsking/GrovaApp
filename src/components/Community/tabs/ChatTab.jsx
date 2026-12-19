@@ -55,6 +55,7 @@ const ChatTab = ({
   onBack,
   onToggleSidebar,
   onNavigate,
+  onStartCall,
 }) => {
   const [channels, setChannels] = useState([]);
   const [verificationRouting, setVerificationRouting] = useState(null);
@@ -1183,7 +1184,32 @@ const ChatTab = ({
                     active={selectedChannel?.id === channel.id}
                     buttonStyle={buttonStyle}
                     dividerStyle={dividerStyle}
-                    onClick={() => { setChannelUnreadCounts((current) => ({ ...current, [channel.id]: 0 })); setSelectedChannel(channel); }}
+                    onClick={() => {
+                      setChannelUnreadCounts((current) => ({ ...current, [channel.id]: 0 }));
+                      setSelectedChannel(channel);
+                      if (channel.type === "voice" && onStartCall) {
+                        const participantIds = [...new Set(members
+                          .map((member) => member?.user_id || member?.id)
+                          .filter((memberId) => memberId && String(memberId) !== String(userId)))];
+                        onStartCall({
+                          callId: `call_${community.id}_${channel.id}_${Date.now()}`,
+                          name: channel.name || "Community voice",
+                          groupName: channel.name || "Community voice",
+                          communityId: community.id,
+                          communityChannelId: channel.id,
+                          isCommunity: true,
+                          isGroup: true,
+                          type: "community",
+                          outgoing: true,
+                          participants: [
+                            ...participantIds.map((memberId) => ({
+                              id: memberId,
+                              full_name: "Community member",
+                            })),
+                          ],
+                        });
+                      }
+                    }}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();

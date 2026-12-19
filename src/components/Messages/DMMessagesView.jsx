@@ -194,7 +194,7 @@ const CreateGroupModal = ({ currentUser, onClose, onCreate }) => {
 // ════════════════════════════════════════════════════════════════════════════
 // MAIN DMMessagesView
 // ════════════════════════════════════════════════════════════════════════════
-const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusComposer = false, navigationKey, onNavigate, initialTab = "chats", initialStatusId, openCreateStatus }) => {
+const DMMessagesView = ({ currentUser, onClose, isVisible = true, onCallActiveChange, onActivateMessages, initialOtherUserId, initialGroupId, focusComposer = false, navigationKey, onNavigate, initialTab = "chats", initialStatusId, openCreateStatus }) => {
   const [tab,           setTab]           = useState("chats");
   const [view,          setView]          = useState("list");
   const [selectedConv,  setSelectedConv]  = useState(null);
@@ -218,6 +218,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
   const activeGroupRef = useRef(null);
   const activeConvRef  = useRef(null);
   const activeCallRef  = useRef(null);
+  const quickEndCallRef = useRef(null);
   const groupLoadRef   = useRef(Promise.resolve([]));
 
   useEffect(() => { tabRef.current  = tab;  }, [tab]);
@@ -225,6 +226,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
   useEffect(() => { activeGroupRef.current = activeGroup; }, [activeGroup]);
   useEffect(() => { activeConvRef.current  = selectedConv; }, [selectedConv]);
   useEffect(() => { activeCallRef.current  = activeCall; }, [activeCall]);
+  useEffect(() => {
+    onCallActiveChange?.(Boolean(activeCall));
+    return () => onCallActiveChange?.(false);
+  }, [activeCall, onCallActiveChange]);
 
   useEffect(() => {
     if (!resizingPane) return undefined;
@@ -264,9 +269,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
     if (!initialTab) return;
     setTab(initialTab);
     setView("list");
-    setSelectedConv(null);
-    setActiveGroup(null);
-    setActiveCall(null);
+    if (!activeCallRef.current) {
+      setSelectedConv(null);
+      setActiveGroup(null);
+    }
   }, [initialTab]);
 
   const uid   = currentUser?.id       || "";
@@ -344,6 +350,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
       setIncomingCall(prev => (prev?.callId === callId ? null : prev));
       if (activeCallRef.current?.callId === callId) {
         setActiveCall(null);
+        quickEndCallRef.current = null;
         setView("list");
       }
     });
@@ -477,7 +484,7 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
     if (!conv?.id || typeof conv.id !== "string") return;
     const otherUser = conv.otherUser || conv.user1 || conv.user2;
     if (!otherUser?.id) return;
-    setActiveGroup(null); setActiveCall(null);
+    setActiveGroup(null);
     setSelectedConv({ ...conv, otherUser });
     setTab("chats"); setView("chat");
   }, []);
@@ -485,9 +492,24 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
   const openGroupChat = useCallback(g => {
     if (!g?.id) return;
     try { localStorage.setItem(`gc_meta_${g.id}`, JSON.stringify({ ...g, isGroup: true })); } catch {}
-    setSelectedConv(null); setActiveCall(null);
+    setSelectedConv(null);
     setActiveGroup(g); setTab("chats"); setView("group");
   }, []);
+
+  useEffect(() => {
+    if (!initialGroupId || !uid) return undefined;
+    const requestId = ++autoOpenRequest.current;
+    groupDMService.getGroup(initialGroupId)
+      .then((group) => {
+        if (!isMounted.current || requestId !== autoOpenRequest.current) return;
+        if (!group) throw new Error("The group conversation could not be opened.");
+        openGroupChat(group);
+      })
+      .catch((error) => console.error("[DM] Could not open group call messages:", error));
+    return () => {
+      if (autoOpenRequest.current === requestId) autoOpenRequest.current += 1;
+    };
+  }, [initialGroupId, navigationKey, openGroupChat, uid]);
 
   const openCall = useCallback(callInfo => {
     if (!callInfo) return;
@@ -496,18 +518,25 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
   }, []);
 
   const endCall = useCallback(() => {
+    quickEndCallRef.current = null;
     setActiveCall(null); setView("list");
   }, []);
 
   const backToList = useCallback(() => {
-    setSelectedConv(null); setActiveCall(null); setActiveGroup(null);
+    if (!activeCall) {
+      setSelectedConv(null);
+      setActiveGroup(null);
+    }
     setView("list");
     setTimeout(() => syncChatsBadge(), 50);
-  }, [syncChatsBadge]);
+  }, [activeCall, syncChatsBadge]);
 
   // ── [BADGE-5] switchTab zeros badge instantly ─────────────────────────────
   const switchTab = useCallback(id => {
-    setSelectedConv(null); setActiveCall(null); setActiveGroup(null);
+    if (!activeCall) {
+      setSelectedConv(null);
+      setActiveGroup(null);
+    }
     setView("list"); setTab(id);
     if (id === "chats")   setChatsBadge(0);
     if (id === "updates") setUpdatesBadge(0);
@@ -515,7 +544,49 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
       setCallsBadge(0);
       try { localStorage.removeItem(callsUnreadKey); } catch {}
     }
-  }, [callsUnreadKey]);
+  }, [activeCall, callsUnreadKey]);
+
+  const openCallMessages = useCallback(async () => {
+    if (activeCall?.groupId) {
+      try {
+        const group = await groupDMService.getGroup(activeCall.groupId);
+        if (!group) throw new Error("The group conversation could not be opened.");
+        openGroupChat(group);
+      } catch (error) {
+        console.error("[DM] Could not open group call messages:", error);
+        setTab("chats");
+        setView("list");
+      }
+      return;
+    }
+    if (activeGroup?.id) {
+      setTab("chats");
+      setView("group");
+      return;
+    }
+    if (selectedConv?.id && selectedConv?.otherUser?.id) {
+      setTab("chats");
+      setView("chat");
+      return;
+    }
+    const otherUserId = activeCall?.user?.id;
+    if (otherUserId && uid) {
+      try {
+        const conv = await dmMessageService.createConversation(uid, otherUserId);
+        const otherUser = conv.user1_id === uid ? conv.user2 : conv.user1;
+        if (!otherUser?.id) throw new Error("The call participant's conversation could not be opened.");
+        setSelectedConv({ ...conv, otherUser, lastMessage: null, unreadCount: 0 });
+        setActiveGroup(null);
+        setTab("chats");
+        setView("chat");
+        return;
+      } catch (error) {
+        console.error("[DM] Could not open call messages:", error);
+      }
+    }
+    setTab("chats");
+    setView("list");
+  }, [activeCall, activeGroup, openGroupChat, selectedConv, uid]);
 
   const handleUserSelect = useCallback(async user => {
     if (!user?.id || !uid) return;
@@ -575,13 +646,16 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
     }
   }, [uid, norm, openCall]);
 
-  const handleAcceptIncoming = useCallback(({ callId, callerId, callerName, callType, caller }) => {
+  const handleAcceptIncoming = useCallback(({ callId, callerId, callerName, callType, caller, groupName, groupId }) => {
     setIncomingCall(null);
     window.dispatchEvent(new CustomEvent("nova:call_resolved", { detail: { callId } }));
     openCall({
       callId,
       name:     callerName || caller?.full_name || "Caller",
       type:     callType || "audio",
+      groupName: groupName || null,
+      groupId: groupId || null,
+      isGroup: Boolean(groupId || groupName),
       outgoing: false,
       accepted: true,
       user:     caller || { id: callerId, full_name: callerName },
@@ -601,7 +675,10 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
       return;
     }
 
-    callService.declineCall(ic.callId, ic.callerId || ic.caller?.id)
+    const decline = ic.groupName
+      ? callService.declineGroupCallInvitation(ic.callId)
+      : callService.declineCall(ic.callId, ic.callerId || ic.caller?.id);
+    decline
       .catch(e => console.warn("[DM] decline:", e));
     if (tabRef.current !== "calls") {
       setCallsBadge(p => p + 1);
@@ -625,8 +702,8 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
 
   return (
     <>
-      <div className="dmh-bd" onClick={onClose}/>
-      <div className="dmh-panel">
+      <div className="dmh-bd" onClick={onClose} style={{ display: isVisible ? undefined : "none" }}/>
+      <div className="dmh-panel" style={{ display: isVisible ? undefined : "none" }}>
 
         {/* INCOMING CALL POPUP */}
         {shouldRenderIncomingCallPopup({
@@ -713,15 +790,38 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
           )}
 
           {/* Active call */}
-          {view === "call" && activeCall && (
-            <div className="dmh-screen dmh-chat-screen">
+          {activeCall && (
+            <div
+              className="dmh-screen dmh-chat-screen"
+              style={{ display: view === "call" ? "flex" : "none", zIndex: 30 }}
+            >
               <ActiveCall
                 key={activeCall.callId || activeCall.id}
                 call={activeCall}
                 onEnd={endCall}
                 onRetry={handleStartCall}
+                onMessage={openCallMessages}
+                onMinimize={openCallMessages}
+                quickEndRef={quickEndCallRef}
                 currentUser={norm}
               />
+            </div>
+          )}
+
+          {activeCall && view !== "call" && (
+            <div className="dmh-call-dock" role="status" aria-label="Call in progress">
+              <span className="dmh-call-dock-live"/>
+              <span className="dmh-call-dock-name">{activeCall.name || "Call in progress"}</span>
+              <button type="button" onClick={() => { setView("call"); onActivateMessages?.(); }}>Return to call</button>
+              <button
+                type="button"
+                className="dmh-call-dock-end"
+                onClick={() => quickEndCallRef.current?.()}
+                aria-label="End call"
+                title="End call"
+              >
+                End
+              </button>
             </div>
           )}
 
@@ -834,6 +934,24 @@ const DMMessagesView = ({ currentUser, onClose, initialOtherUserId, focusCompose
         </div>
       </div>
 
+      {activeCall && !isVisible && (
+        <div className="dmh-call-dock dmh-call-dock-global" role="status" aria-label="Call in progress">
+          <span className="dmh-call-dock-live"/>
+          <span className="dmh-call-dock-name">{activeCall.name || "Call in progress"}</span>
+          <button type="button" onClick={() => { openCallMessages(); onActivateMessages?.(); }}>Messages</button>
+          <button type="button" onClick={() => { setView("call"); onActivateMessages?.(); }}>Return to call</button>
+          <button
+            type="button"
+            className="dmh-call-dock-end"
+            onClick={() => quickEndCallRef.current?.()}
+            aria-label="End call"
+            title="End call"
+          >
+            End
+          </button>
+        </div>
+      )}
+
       {showSearch    && <UserSearchModal currentUser={norm} onClose={() => setShowSearch(false)} onSelect={handleUserSelect}/>}
       {showCreateGrp && <CreateGroupModal currentUser={norm} onClose={() => setShowCreateGrp(false)} onCreate={openGroupChat}/>}
 
@@ -894,6 +1012,12 @@ const CSS = `
 .dmh-rail-profile{position:relative;display:grid;place-items:center;width:56px;height:56px;box-sizing:border-box;flex-shrink:0;overflow:hidden;border:2px solid rgba(163,230,53,.42);border-radius:50%;background:rgba(132,204,22,.12);color:#d9ff9d;font-size:18px;font-weight:800;}
 .dmh-rail-profile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .dmh-body{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;position:relative;}
+.dmh-call-dock{position:absolute;z-index:40;right:18px;bottom:18px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);padding:9px 10px 9px 13px;border:1px solid rgba(163,230,53,.28);border-radius:16px;background:rgba(12,16,12,.96);box-shadow:0 12px 36px rgba(0,0,0,.45);color:#f5f7f2;backdrop-filter:blur(16px);}
+.dmh-call-dock-global{position:fixed;z-index:100002;right:18px;bottom:max(18px,env(safe-area-inset-bottom,0px));}
+.dmh-call-dock-live{width:8px;height:8px;flex:none;border-radius:50%;background:#84cc16;box-shadow:0 0 12px rgba(132,204,22,.75);animation:acPulse 1.5s ease-in-out infinite;}
+.dmh-call-dock-name{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700;}
+.dmh-call-dock button{min-height:34px;padding:0 11px;border:1px solid rgba(163,230,53,.24);border-radius:11px;background:rgba(132,204,22,.1);color:#d9ff9d;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;}
+.dmh-call-dock .dmh-call-dock-end{padding:0 12px;border-color:rgba(248,113,113,.35);background:rgba(239,68,68,.13);color:#f87171;}
 .dmh-welcome{display:none;}
 .dmh-desktop-list{display:none;flex:0 0 auto;min-width:260px;max-width:46vw;height:100%;overflow:hidden;background:#080a0b;border-right:1px solid rgba(255,255,255,.06);}
 .dmh-chat-list-head{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.06);color:#f5f7f2;font-size:calc((15px) + 1px);font-weight:800;flex-shrink:0;}

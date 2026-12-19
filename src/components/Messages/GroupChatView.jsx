@@ -12,7 +12,7 @@
 // ============================================================================
 
 import React, { useState, useEffect, useRef, useCallback, memo } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Phone, Video } from "lucide-react";
 import groupDMService from "../../services/messages/groupDMService";
 import { getMessageAttachmentType } from "../../services/messages/attachmentPolicy";
 import mediaUrlService from "../../services/shared/mediaUrlService";
@@ -500,7 +500,7 @@ const getDateLabel = ts => {
 // ═════════════════════════════════════════════════════════════════════════════
 // MAIN
 // ═════════════════════════════════════════════════════════════════════════════
-const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) => {
+const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate, onStartCall }) => {
   const [group,        setGroup]        = useState(groupProp);
   const [messages,     setMessages]     = useState([]);
   const [input,        setInput]        = useState("");
@@ -539,6 +539,13 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
   const uid     = String(currentUser?.id||currentUser?.uid||currentUser?.userId||"");
   const isAdmin = group?.members?.some(m=>m?.id&&String(m.id)===uid&&m?.is_admin)||group?.created_by===uid;
   const members = Array.isArray(group?.members)?group.members:[];
+  const groupCallParticipants = [...new Set([
+    ...(Array.isArray(group?.member_ids) ? group.member_ids : []),
+    ...members.map((member) => member?.id),
+  ].filter(Boolean).map(String))]
+    .filter((memberId) => memberId !== uid)
+    .map((memberId) => members.find((member) => String(member?.id) === memberId) || { id: memberId });
+  const canStartGroupCall = groupCallParticipants.length > 0;
 
   useEffect(() => {
     const ids = members.map((member) => member?.id).filter(Boolean);
@@ -793,6 +800,21 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
     backgroundService.setConversationBackground?.(`gc_${group.id}`, bgId);
   };
 
+  const startGroupCall=(type)=>{
+    const participants=groupCallParticipants;
+    if(!participants.length)return;
+    onStartCall?.({
+      callId:`call_${uid}_${group.id}_${Date.now()}`,
+      name:group.name||"Group call",
+      groupName:group.name||"Group call",
+      groupId:group.id,
+      isGroup:true,
+      type,
+      outgoing:true,
+      participants,
+    });
+  };
+
   const iconDisplay=group?.icon_url
     ?<img src={group.icon_url} alt="" style={{width:"100%",height:"100%",objectFit:"cover"}}/>
     :<span style={{fontSize:21}}>{group?.icon||"👥"}</span>;
@@ -824,6 +846,12 @@ const GroupChatView = ({ group: groupProp, currentUser, onBack, onNavigate }) =>
         </div>
 
         <div className="gcv-head-right">
+          <button className="gcv-hbtn" onClick={()=>startGroupCall("audio")} disabled={!canStartGroupCall} title="Start voice call" aria-label="Start voice call">
+            <Phone size={17}/>
+          </button>
+          <button className="gcv-hbtn" onClick={()=>startGroupCall("video")} disabled={!canStartGroupCall} title="Start video call" aria-label="Start video call">
+            <Video size={17}/>
+          </button>
           <button className={`gcv-hbtn${showMembers?" gcv-hbtn-on":""}`} onClick={()=>setShowMembers(s=>!s)} title="Members">
             <Ic.Users/>
           </button>

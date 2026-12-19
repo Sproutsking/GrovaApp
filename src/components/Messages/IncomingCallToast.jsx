@@ -177,7 +177,7 @@ const IncomingCallToast = ({ onAccept, onDecline }) => {
     const id = getCallId(call);
     removeCall(id);
     try { audioCtxRef.current?.close(); } catch {}
-    onDecline?.(id);
+    onDecline?.(id, call);
   }, [removeCall, onDecline]);
 
   if (calls.length === 0 || dmIsOpen) return null;

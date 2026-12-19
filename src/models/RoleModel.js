@@ -74,6 +74,9 @@ class RoleModel {
       bypassSlowMode: false,
       prioritySpeaker: false,
       moveMembers: false,
+      joinVoiceRooms: true,
+      speakInVoiceRooms: true,
+      streamInVoiceRooms: false,
     };
   }
 
