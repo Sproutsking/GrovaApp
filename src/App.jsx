@@ -1425,8 +1425,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
                 alignItems:   "center",
                 gap:          10,
                 padding:      isMobile ? "12px 16px" : "14px 24px",
-                background:   "var(--surface-strong)",
-                backdropFilter: "blur(12px)",
+                background:   "#000",
                 borderBottom: "1px solid var(--surface-border)",
               }}
             >
