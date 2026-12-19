@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Home, Search, PlusSquare, Wallet, Users, LayoutGrid, UserCircle } from "lucide-react";
 import Logo from "./Assets/Logo.png";
 import ServicesModalRouter from "./ServicesModalRouter";
+import ComingSoonModal from "./ComingSoonModal";
 
 const navItems = [
   {
@@ -81,6 +82,9 @@ const Sidebar = ({
 }) => {
   const [hoveredItem, setHoveredItem] = useState(null);
   const [showServices, setShowServices] = useState(false);
+  const [comingSoonSocial, setComingSoonSocial] = useState(null);
+
+  const openSocialLink = (url) => window.open(url, "_blank", "noopener,noreferrer");
 
   return (
     <>
@@ -244,17 +248,17 @@ const Sidebar = ({
             <div className="social-grid">
               <h4 className="footer-title">follow us here 👇</h4>
               <div className="footer-content">
-                <button className="social-item" aria-label="Twitter" onClick={() => window.open("https://x.com", "_blank", "noopener,noreferrer")}>
-                  <i className="fa-brands fa-x-twitter" />
+                <button type="button" className="social-item" aria-label="X" title="Follow Xeevia on X" onClick={() => openSocialLink("https://x.com/XeeviaGlobal")}>
+                  <i className="fa-brands fa-x-twitter" aria-hidden="true" data-testid="social-icon-x" />
                 </button>
-                <button className="social-item" aria-label="Facebook" onClick={() => window.open("https://www.facebook.com", "_blank", "noopener,noreferrer")}>
-                  <i className="bx bxl-facebook" />
+                <button type="button" className="social-item" aria-label="Facebook" title="Facebook — coming soon" onClick={() => setComingSoonSocial("Facebook")}>
+                  <i className="fa-brands fa-facebook-f" aria-hidden="true" data-testid="social-icon-facebook" />
                 </button>
-                <button className="social-item" aria-label="Discord" onClick={() => window.open("https://discord.com", "_blank", "noopener,noreferrer")}>
-                  <i className="bx bxl-discord-alt" />
+                <button type="button" className="social-item" aria-label="Discord" title="Join Xeevia on Discord" onClick={() => openSocialLink("https://discord.gg/y2Jcu9rTMS")}>
+                  <i className="fa-brands fa-discord" aria-hidden="true" data-testid="social-icon-discord" />
                 </button>
-                <button className="social-item" aria-label="TikTok" onClick={() => window.open("https://www.tiktok.com", "_blank", "noopener,noreferrer")}>
-                  <i className="fa-brands fa-tiktok" />
+                <button type="button" className="social-item" aria-label="TikTok" title="TikTok — coming soon" onClick={() => setComingSoonSocial("TikTok")}>
+                  <i className="fa-brands fa-tiktok" aria-hidden="true" data-testid="social-icon-tiktok" />
                 </button>
               </div>
             </div>
@@ -275,6 +279,14 @@ const Sidebar = ({
           xrcService={xrcService}
           onOpenAdsCentre={onOpenAdsCentre}
           onOpenCollections={onOpenCollections}
+        />
+      )}
+      {comingSoonSocial && (
+        <ComingSoonModal
+          title={`${comingSoonSocial} is coming soon`}
+          description={`We’re preparing Xeevia’s official ${comingSoonSocial} presence.`}
+          feature={`Follow us on ${comingSoonSocial} soon.`}
+          onClose={() => setComingSoonSocial(null)}
         />
       )}
 
