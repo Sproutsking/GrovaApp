@@ -43,6 +43,7 @@ import InviteSection     from "./sections/InviteSection.jsx";
 import { FreezeSection, SystemSection } from "./sections/SystemSection.jsx";
 import TeamSection, { CEOPanel } from "./sections/TeamSection.jsx";
 import AmbassadorSection from "./sections/AmbassadorSection.jsx";
+import PremiumReferralAdmin from "./sections/PremiumReferralAdmin.jsx";
 import LiquiditySection  from "./sections/LiquiditySection.jsx";
 import FounderBriefingSection from "./sections/FounderBriefingSection.jsx";
 import SecurityCenterSection from "./sections/SecurityCenterSection.jsx";
@@ -68,6 +69,7 @@ const NAV_ITEMS = [
   { id: "liquidity",   label: "Liquidity",      icon: Droplets },
   { id: "team",        label: "Team",           icon: Users2 },
   { id: "ambassador",  label: "Ambassadors",    icon: Star },
+  { id: "referrals",   label: "Referrals",      icon: Sparkles },
   { id: "ceo",         label: "CEO Panel",      icon: Crown },
   { id: "founder",     label: "Founder Briefing", icon: BookOpen },
   { id: "models",      label: "Platform Models",  icon: Activity },
@@ -91,6 +93,7 @@ const NAV_GROUPS = {
   liquidity:     "Finance",
   team:          "Admin",
   ambassador:    null,
+  referrals:     null,
   ceo:           null,
   founder:       "Founder",
   models:        "Founder",
@@ -308,6 +311,7 @@ function DashboardOverview({
     { label: "Invites",        icon: Ticket,       nav: "invites",       color: "#8b5cf6"   },
     { label: "Analytics",      icon: BarChart3,    nav: "analytics",     color: C.success   },
     { label: "Ambassadors",    icon: Star,         nav: "ambassador",    color: "#f59e0b"   },
+    { label: "Referrals",      icon: Sparkles,     nav: "referrals",     color: "#a78bfa"   },
     { label: "Liquidity",      icon: Droplets,     nav: "liquidity",     color: "#38bdf8"   },
     { label: "Communities",    icon: Globe,        nav: "communities",   color: "#34d399"   },
     { label: "Transactions",   icon: CreditCard,   nav: "transactions",  color: "#a78bfa"   },
@@ -377,7 +381,7 @@ function DashboardOverview({
           </div>
           <div style={{ fontSize: 12, color: C.muted, marginBottom: 14 }}>Jump to any section instantly</div>
           <div style={{ display: "grid", gridTemplateColumns: quickActionCols, gap: 10 }}>
-            {QUICK_ACTIONS.filter((qa) => qa.nav !== "ambassador" || visibleSections.includes("ambassador")).map((qa) => (
+            {QUICK_ACTIONS.filter((qa) => !["ambassador", "referrals"].includes(qa.nav) || visibleSections.includes(qa.nav)).map((qa) => (
               <button key={qa.nav} onClick={() => onNavigate(qa.nav)}
                 style={{ padding: "14px 10px", background: `${qa.color}08`, border: `1px solid ${qa.color}20`, borderRadius: 12, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, transition: "all .15s", fontFamily: "inherit" }}
                 onMouseOver={(e) => { e.currentTarget.style.background = `${qa.color}16`; e.currentTarget.style.borderColor = `${qa.color}40`; }}
@@ -736,6 +740,9 @@ export default function AdminDashboard({ adminData, onClose }) {
 
       case "ambassador":
         return <AmbassadorSection adminData={adminData} />;
+
+      case "referrals":
+        return <PremiumReferralAdmin adminData={adminData} />;
 
       case "ceo":
         return <CEOPanel adminData={adminData} stats={stats} teamMgmt={teamMgmt} platformSettings={platformSettings} />;

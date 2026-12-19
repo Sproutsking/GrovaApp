@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../Auth/AuthContext";
 import ComingSoonModal from "../Shared/ComingSoonModal";
+import useAmbassadorProgramAvailability from "../Ambassador/useAmbassadorProgramAvailability";
 import { supabase } from "../../services/config/supabase";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import ProfileEditModal    from "./ProfileEditModal";
@@ -259,6 +260,10 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
   const [showAmbassadorComingSoon, setShowAmbassadorComingSoon] = useState(false);
 
   const { isAdmin: authIsAdmin, user: authUser } = useAuth() || {};
+  const {
+    enabled: ambassadorEnabled,
+    error: ambassadorAvailabilityError,
+  } = useAmbassadorProgramAvailability();
 
   const reconcileXRCConnections = async () => {
     setXrcNotice("");
@@ -741,6 +746,10 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
     },
   ];
 
+  if (!ambassadorEnabled) {
+    actionButtons = actionButtons.filter((button) => button.id !== "ambassador");
+  }
+
   // Admin quick-access button (mobile-friendly)
   if (isAdmin) {
     actionButtons.push({
@@ -1068,6 +1077,11 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
 
         {/* ACTION BUTTONS */}
         <div className="actions-card">
+          {ambassadorAvailabilityError && (
+            <p role="alert" style={{ color: "#fca5a5", fontSize: 12, margin: "0 0 12px" }}>
+              Ambassador availability could not be verified and is hidden for now: {ambassadorAvailabilityError}
+            </p>
+          )}
           <div className="actions-grid">
             {actionButtons.map(btn => (
               <button

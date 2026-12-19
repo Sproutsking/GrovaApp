@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import ComingSoonModal from "./ComingSoonModal";
 import MerchandiseShop from "./MerchandiseShop";
+import useAmbassadorProgramAvailability from "../Ambassador/useAmbassadorProgramAvailability";
 
 const OracleIcon = () => <span style={{ fontSize: 16, lineHeight: 1 }}>⛓</span>;
 
@@ -29,7 +30,8 @@ const ALL_SERVICES = [
   { id:"search",    Icon:Search,     label:"Explore",    color:"#60a5fa", bg:"rgba(96,165,250,0.12)",  section:"Navigate", desc:"Discover content"  },
   { id:"community", Icon:Users,      label:"Community",  color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Your communities"  },
   { id:"wallet",    Icon:Wallet,     label:"Wallet",     color:"#fbbf24", bg:"rgba(251,191,36,0.12)",  section:"Navigate", desc:"GT & EP balance"   },
-  { id:"ambassador", Icon:Star,      label:"Ambassador Program", color:"#f59e0b", bg:"rgba(245,158,11,0.12)", section:"Navigate", desc:"Manage referrals and rewards" },
+  { id:"referral",   Icon:Sparkles,  label:"Referral Program", color:"#a78bfa", bg:"rgba(167,139,250,0.12)", section:"Navigate", desc:"Earn premium boosts by inviting active members" },
+  { id:"ambassador", Icon:Star,      label:"Ambassador Program", color:"#f59e0b", bg:"rgba(245,158,11,0.12)", section:"Navigate", desc:"Earn commissions through referrals" },
   { id:"collections", Icon:WalletCards, label:"Collections", color:"#d5ff60", bg:"rgba(213,255,96,0.12)", section:"Discover", desc:"Digital collectibles" },
   { id:"marketplace", Icon:ShoppingBag, label:"Market", color:"#a3e635", bg:"rgba(163,230,53,0.12)", section:"Discover", desc:"Shop independent Xeevia sellers" },
   { id:"merchandise", Icon:ShoppingBag, label:"Merchandise", color:"#e9b97a", bg:"rgba(233,185,122,0.13)", section:"Discover", desc:"Xeevia goods, made for what’s next" },
@@ -55,7 +57,8 @@ const SECTIONS = ["Navigate", "Discover", "Account", "More"];
 const LENS_SERVICES = {
   gaming: [
     ["wallet", "Item Markets", "Trade game assets with escrow"],
-    ["ambassador", "Ambassador Program", "Manage referrals and rewards"],
+    ["referral", "Referral Program", "Earn premium boosts by inviting active members"],
+    ["ambassador", "Ambassador Program", "Earn commissions through referrals"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
@@ -65,7 +68,8 @@ const LENS_SERVICES = {
     ["rewards", "Tournaments", "Track rewards and competitions"],
   ],
   web3: [
-    ["ambassador", "Ambassador Program", "Manage referrals and rewards"],
+    ["referral", "Referral Program", "Earn premium boosts by inviting active members"],
+    ["ambassador", "Ambassador Program", "Earn commissions through referrals"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
@@ -76,7 +80,8 @@ const LENS_SERVICES = {
     ["oracle", "XRC Oracle", "On-chain data and protocol feeds"],
   ],
   streaming: [
-    ["ambassador", "Ambassador Program", "Manage referrals and rewards"],
+    ["referral", "Referral Program", "Earn premium boosts by inviting active members"],
+    ["ambassador", "Ambassador Program", "Earn commissions through referrals"],
     ["collections", "Collections", "Browse digital collectibles"],
     ["marketplace", "Market", "Shop independent Xeevia sellers"],
     ["merchandise", "Merchandise", "Shop Xeevia apparel, tech and everyday goods"],
@@ -94,6 +99,7 @@ function resolveTab(id) {
     news:"home", sports:"sports", trending:"trending", tags:"search",
     stream:"stream", analytics:"analytics", profile:"account",
     rewards:"rewards", upgrade:"upgrade", giftcards:"giftcards",
+    referral:"referral", ambassador:"ambassador",
     support:"support", settings:"account",
   };
   return map[id] || id;
@@ -105,6 +111,11 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
   const [hovered,    setHovered]    = useState(null);
   const [comingSoonFeature, setComingSoonFeature] = useState(null);
   const [showMerchandise, setShowMerchandise] = useState(false);
+  const {
+    enabled: ambassadorEnabled,
+    loading: programSettingsLoading,
+    error: programSettingsError,
+  } = useAmbassadorProgramAvailability();
   const inputRef = useRef(null);
   const panelRef = useRef(null);
   const resizeTimerRef = useRef(null);
@@ -156,16 +167,19 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
   }, []);
 
   const lensServices = useMemo(() => {
+    const services = ambassadorEnabled
+      ? ALL_SERVICES
+      : ALL_SERVICES.filter((service) => service.id !== "ambassador");
     const definitions = LENS_SERVICES[trinityLens];
-    if (!definitions) return ALL_SERVICES;
+    if (!definitions) return services;
     return definitions.map(([id, label, desc]) => ({
-      ...ALL_SERVICES.find(service => service.id === id),
+      ...services.find(service => service.id === id),
       id,
       label,
       desc,
       section: "Navigate",
-    })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [trinityLens]);
+    })).filter((service) => service.Icon).sort((a, b) => a.label.localeCompare(b.label));
+  }, [ambassadorEnabled, trinityLens]);
   const visibleSections = trinityLens === "everyday" ? SECTIONS : ["Navigate"];
 
   const filtered = useMemo(() => {
@@ -657,7 +671,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
       {!isMobile && (
         <>
           <div className={`dsm-bg${closing ? " out" : ""}`} onClick={close} />
-          <div className={`dsm-panel${closing ? " out" : ""}`} ref={panelRef}>
+          <div data-testid="services-panel" className={`dsm-panel${closing ? " out" : ""}`} ref={panelRef} aria-busy={programSettingsLoading}>
             <div className="dsm-top-accent" />
 
             {/* Header */}
@@ -685,6 +699,11 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
 
             {/* Body */}
             <div className="dsm-body">
+              {programSettingsError && (
+                <div role="alert" style={{ color: "#fca5a5", fontSize: 12, padding: "9px 11px", border: "1px solid rgba(248,113,113,.25)", borderRadius: 9, background: "#211414" }}>
+                  Ambassador availability could not be verified and is hidden for now: {programSettingsError}
+                </div>
+              )}
               {filtered ? (
                 <>
                   <p className="dsm-res-label">
@@ -720,7 +739,7 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
       {isMobile && (
         <>
           <div className={`sm-bg${closing ? " out" : ""}`} onClick={close} />
-          <div ref={panelRef} className={`sm-panel${closing ? " out" : ""}`}>
+          <div data-testid="services-panel" ref={panelRef} className={`sm-panel${closing ? " out" : ""}`} aria-busy={programSettingsLoading}>
             <div className="sm-handle"><div className="sm-handle-bar" /></div>
             <div className="sm-glow-line" />
             <div className="sm-hdr">

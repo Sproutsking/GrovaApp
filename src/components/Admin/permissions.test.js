@@ -23,4 +23,14 @@ describe("Community Premium admin access", () => {
     expect(getVisibleSections({ role: "super_admin", permissions: ["all"] })).not.toContain("boosts");
     expect(getVisibleSections({ role: "admin", permissions: ["manage_settings"] })).not.toContain("boosts");
   });
+
+  test("keeps referral and ambassador access independently permissioned", () => {
+    const referralManager = getVisibleSections({ role: "admin", permissions: ["manage_referrals"] });
+    const ambassadorManager = getVisibleSections({ role: "admin", permissions: ["manage_ambassador"] });
+
+    expect(referralManager).toContain("referrals");
+    expect(referralManager).not.toContain("ambassador");
+    expect(ambassadorManager).toContain("ambassador");
+    expect(ambassadorManager).not.toContain("referrals");
+  });
 });

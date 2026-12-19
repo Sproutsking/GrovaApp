@@ -38,6 +38,7 @@ import PostCard              from "../Home/PostCard";
 import ReelCard              from "../Home/ReelCard";
 import StoryCard             from "../Home/StoryCard";
 import { useUserBoostTier }  from "../../hooks/useUserBoostTier";
+import useAmbassadorProgramAvailability from "../Ambassador/useAmbassadorProgramAvailability";
 import { getBoostNameDesign } from "../../services/boost/boostThemes";
 import { buildProfileRecordSummary, getPublicProfileEvidenceItems } from "../../services/evidence/publicProfileDashboardModel";
 import { buildPublicXrdLink, getPublicXrdShare } from "../../services/evidence/xrdPublicShareService";
@@ -494,6 +495,10 @@ const FullProfileContent = ({ item, type, profile, currentUser }) => {
 // ══════════════════════════════════════════════════════════════════════════════
 
 const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboard = false, verificationRecord = null, presentation = "modal" }) => {
+  const {
+    enabled: ambassadorEnabled,
+    error: ambassadorAvailabilityError,
+  } = useAmbassadorProgramAvailability();
   const [profile,        setProfile]        = useState(null);
   const [loading,        setLoading]        = useState(true);
   const [profileLoadError, setProfileLoadError] = useState("");
@@ -1619,12 +1624,17 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                     isOpen={expandedSidebarCard === "shortcuts"}
                     onToggle={() => setExpandedSidebarCard((current) => current === "shortcuts" ? null : "shortcuts")}
                   >
+                  {ambassadorAvailabilityError && (
+                    <p className="upm-profile-notice" role="alert">
+                      Ambassador availability could not be verified and is hidden for now: {ambassadorAvailabilityError}
+                    </p>
+                  )}
                   <nav className="upm-sidebar-nav" aria-label="Your profile shortcuts">
                     <button type="button" onClick={() => handleOwnerShortcut("edit-profile")}><Settings size={15} /><span>Edit profile</span><ChevronRight size={13} /></button>
                     <button type="button" onClick={() => handleOwnerShortcut("saved")}><Bookmark size={15} /><span>Saved</span><ChevronRight size={13} /></button>
                     <button type="button" onClick={openXRCProfile}><GitBranch size={15} /><span>XRC</span><ChevronRight size={13} /></button>
                     <button type="button" onClick={() => { onClose?.(); window.dispatchEvent(new CustomEvent("xeevia:open-community")); }}><Globe2 size={15} /><span>Communities</span><b>{fmt(profileCommunities.length)}</b></button>
-                    <button type="button" onClick={() => handleOwnerShortcut("ambassador")}><Sparkles size={15} /><span>Ambassador</span><small>{ambassadorData ? `${ambassadorData.commission_pct}%` : "Explore"}</small></button>
+                    {ambassadorEnabled && <button type="button" onClick={() => handleOwnerShortcut("ambassador")}><Sparkles size={15} /><span>Ambassador</span><small>{ambassadorData ? `${ambassadorData.commission_pct}%` : "Explore"}</small></button>}
                     <button type="button" onClick={openXRCOracle}><ExternalLink size={15} /><span>XRC Oracle</span><ChevronRight size={13} /></button>
                   </nav>
                   </ProfileSidebarAccordion>
@@ -1971,7 +1981,7 @@ const UserProfileModal = ({ user, currentUser, onClose, openVerificationDashboar
                 [Globe2, "Communities", `${fmt(profileCommunities.length)} joined`, "#2dd4bf", () => { onClose?.(); window.dispatchEvent(new CustomEvent("xeevia:open-community")); }],
                 [Share2, "Share profile", "Send this profile", "#fb923c", () => setShowShareModal(true)],
                 [Sparkles, "XRC Oracle", "Ask about record history", "#a3e635", openXRCOracle],
-              ]).map(([Icon, title, subtitle, accent, action]) => (
+              ]).filter(([, title]) => title !== "Ambassador" || ambassadorEnabled).map(([Icon, title, subtitle, accent, action]) => (
                 <button type="button" key={title} className="upm-quick-action" style={{ "--upm-action-accent": accent }} onClick={action}>
                   <span className="upm-quick-icon"><Icon size={16} /></span>
                   <span className="upm-quick-copy"><strong>{title}</strong><small>{subtitle}</small></span>

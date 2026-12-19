@@ -20,14 +20,14 @@ function ActionButton({ children, onClick, disabled, quiet = false, type = "butt
   }}>{children}</button>;
 }
 
-export default function PremiumReferralAdmin() {
+export default function PremiumReferralAdmin({ adminData }) {
+  const isCEO = adminData?.role === "ceo_owner";
   const [config, setConfig] = useState(null);
   const [claims, setClaims] = useState([]);
   const [tierProofs, setTierProofs] = useState([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
-  const [model, setModel] = useState("premium_referral");
   const [tierRules, setTierRules] = useState({
     silver: { referrals: 3, days: 30 },
     gold: { referrals: 10, days: 30 },
@@ -41,26 +41,29 @@ export default function PremiumReferralAdmin() {
 
   const reload = useCallback(async () => {
     setError("");
-    const [configResult, claimResult, proofResult] = await Promise.all([
-      supabase.rpc("get_ambassador_program_config"),
-      supabase.from("ambassador_mission_claims")
-        .select("id,mission_id,user_id,proof_url,proof_note,status,created_at,ambassador_missions(title,reward_tier,reward_days)")
-        .order("created_at", { ascending: false }).limit(100),
-      supabase.from("premium_referral_proofs")
-        .select("id,user_id,shown_tier,next_tier,post_url,status,created_at")
-        .order("created_at", { ascending: false }).limit(100),
-    ]);
-    const firstError = configResult.error || claimResult.error || proofResult.error;
-    if (firstError) {
-      setError(firstError.message);
-      return;
+    try {
+      const [configResult, claimResult, proofResult] = await Promise.all([
+        supabase.rpc("get_ambassador_program_config"),
+        supabase.from("ambassador_mission_claims")
+          .select("id,mission_id,user_id,proof_url,proof_note,status,created_at,ambassador_missions(title,reward_tier,reward_days)")
+          .order("created_at", { ascending: false }).limit(100),
+        supabase.from("premium_referral_proofs")
+          .select("id,user_id,shown_tier,next_tier,post_url,status,created_at")
+          .order("created_at", { ascending: false }).limit(100),
+      ]);
+      const firstError = configResult.error || claimResult.error || proofResult.error;
+      if (firstError) {
+        setError(firstError.message);
+        return;
+      }
+      const nextConfig = configResult.data;
+      setConfig(nextConfig);
+      setTierRules(nextConfig.tier_settings);
+      setClaims(claimResult.data || []);
+      setTierProofs(proofResult.data || []);
+    } catch (loadError) {
+      setError(loadError.message || "Could not load premium referral settings.");
     }
-    const nextConfig = configResult.data;
-    setConfig(nextConfig);
-    setModel(nextConfig.active_model);
-    setTierRules(nextConfig.tier_settings);
-    setClaims(claimResult.data || []);
-    setTierProofs(proofResult.data || []);
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
@@ -70,17 +73,26 @@ export default function PremiumReferralAdmin() {
     setBusy("settings");
     setError("");
     setNotice("");
-    const { error: rpcError } = await supabase.rpc("admin_set_ambassador_program_settings", {
-      p_active_model: model,
-      p_tier_settings: tierRules,
-      p_ceo_ep_credit_limit: Number(creditLimit),
-    });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setNotice("Program model, referral milestones, and CEO credit ceiling saved.");
-      await reload();
+    try {
+      const { error: rpcError } = isCEO
+        ? await supabase.rpc("admin_set_ambassador_program_settings", {
+          p_active_model: "premium_referral",
+          p_tier_settings: tierRules,
+          p_ceo_ep_credit_limit: Number(creditLimit),
+        })
+        : await supabase.rpc("admin_set_premium_referral_tiers", {
+          p_tier_settings: tierRules,
+        });
+      if (rpcError) setError(rpcError.message);
+      else {
+        setNotice("Premium referral milestones saved.");
+        await reload();
+      }
+    } catch (saveError) {
+      setError(saveError.message || "Could not save premium referral milestones.");
+    } finally {
+      setBusy("");
     }
-    setBusy("");
   };
 
   const saveMission = async (event) => {
@@ -88,25 +100,30 @@ export default function PremiumReferralAdmin() {
     setBusy("mission");
     setError("");
     setNotice("");
-    const { error: rpcError } = await supabase.rpc("admin_save_ambassador_mission", {
-      p_id: mission.id,
-      p_title: mission.title,
-      p_description: mission.description,
-      p_proof_instructions: mission.proofInstructions,
-      p_reward_tier: mission.rewardTier,
-      p_reward_days: Number(mission.rewardDays),
-      p_is_active: mission.isActive,
-    });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setNotice(mission.id ? "Mission updated." : "Mission created.");
-      setMission({
-        id: null, title: "", description: "", proofInstructions: "",
-        rewardTier: "silver", rewardDays: 30, isActive: true,
+    try {
+      const { error: rpcError } = await supabase.rpc("admin_save_ambassador_mission", {
+        p_id: mission.id,
+        p_title: mission.title,
+        p_description: mission.description,
+        p_proof_instructions: mission.proofInstructions,
+        p_reward_tier: mission.rewardTier,
+        p_reward_days: Number(mission.rewardDays),
+        p_is_active: mission.isActive,
       });
-      await reload();
+      if (rpcError) setError(rpcError.message);
+      else {
+        setNotice(mission.id ? "Mission updated." : "Mission created.");
+        setMission({
+          id: null, title: "", description: "", proofInstructions: "",
+          rewardTier: "silver", rewardDays: 30, isActive: true,
+        });
+        await reload();
+      }
+    } catch (saveError) {
+      setError(saveError.message || "Could not save the referral mission.");
+    } finally {
+      setBusy("");
     }
-    setBusy("");
   };
 
   const review = async (kind, id, approve) => {
@@ -120,13 +137,18 @@ export default function PremiumReferralAdmin() {
     const params = kind === "mission"
       ? { p_claim_id: id, p_approve: approve, p_note: "" }
       : { p_proof_id: id, p_approve: approve, p_note: "" };
-    const { error: rpcError } = await supabase.rpc(rpc, params);
-    if (rpcError) setError(rpcError.message);
-    else {
-      setNotice(`${kind === "mission" ? "Mission submission" : "Tier proof"} ${approve ? "approved and funded" : "rejected"}.`);
-      await reload();
+    try {
+      const { error: rpcError } = await supabase.rpc(rpc, params);
+      if (rpcError) setError(rpcError.message);
+      else {
+        setNotice(`${kind === "mission" ? "Mission submission" : "Tier proof"} ${approve ? "approved and funded" : "rejected"}.`);
+        await reload();
+      }
+    } catch (reviewError) {
+      setError(reviewError.message || "Could not review the referral submission.");
+    } finally {
+      setBusy("");
     }
-    setBusy("");
   };
 
   const startEditingMission = (item) => setMission({
@@ -149,23 +171,19 @@ export default function PremiumReferralAdmin() {
       <section style={card}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h3 style={{ margin: "0 0 5px", color: C.text }}>Ambassador model controls</h3>
-            <div style={{ color: C.muted, fontSize: 12 }}>Switch between legacy commissions and CEO-funded premium referrals.</div>
+            <h3 style={{ margin: "0 0 5px", color: C.text }}>Premium referral milestones</h3>
+            <div style={{ color: C.muted, fontSize: 12 }}>Set the active referral counts and boost duration for each premium level.</div>
           </div>
           <ActionButton quiet onClick={reload}><RefreshCw size={13} /> Refresh</ActionButton>
         </div>
         <form onSubmit={saveSettings}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12, margin: "18px 0" }}>
-            <label style={{ color: C.muted, fontSize: 12 }}>Active user-facing model
-              <select value={model} onChange={(event) => setModel(event.target.value)} style={{ ...input, marginTop: 6 }}>
-                <option value="commission">Legacy commission program</option>
-                <option value="premium_referral">Premium referral + missions</option>
-              </select>
-            </label>
-            <label style={{ color: C.muted, fontSize: 12 }}>CEO-only EP credit ceiling (max debt)
-              <input type="number" min="0" max="25000" step="1" value={creditLimit}
-                onChange={(event) => setCreditLimit(event.target.value)} style={{ ...input, marginTop: 6 }} />
-            </label>
+            {isCEO && (
+              <label style={{ color: C.muted, fontSize: 12 }}>CEO-only EP credit ceiling (max debt)
+                <input type="number" min="0" max="25000" step="1" value={creditLimit}
+                  onChange={(event) => setCreditLimit(event.target.value)} style={{ ...input, marginTop: 6 }} />
+              </label>
+            )}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
             {tiers.map((tier) => (
@@ -186,10 +204,10 @@ export default function PremiumReferralAdmin() {
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
             <div style={{ color: C.muted, fontSize: 11 }}>
-              Current mode: <strong style={{ color: C.text }}>{config?.active_model === "premium_referral" ? "Premium referrals" : "Legacy commissions"}</strong>.
-              Rewards debit CEO EP at 100 EP per USD and stop at this credit ceiling (max 25,000 EP / $250).
+              Referral rewards remain separate from commissions and debit CEO EP at 100 EP per USD.
+              {isCEO && <> They stop at the credit ceiling (max 25,000 EP / $250).</>}
             </div>
-            <ActionButton type="submit" disabled={busy === "settings"}><Save size={13} /> {busy === "settings" ? "Saving…" : "Save controls"}</ActionButton>
+            <ActionButton type="submit" disabled={busy === "settings" || !config}><Save size={13} /> {busy === "settings" ? "Saving…" : "Save milestones"}</ActionButton>
           </div>
         </form>
       </section>

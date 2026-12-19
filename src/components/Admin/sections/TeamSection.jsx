@@ -84,6 +84,8 @@ const ALL_PERMISSIONS_LIST = [
   { id: "platform_freeze",     label: "Platform Freeze" },
   { id: "view_audit_logs",     label: "View Audit Logs" },
   { id: "manage_security",     label: "Manage Security" },
+  { id: "manage_ambassador",   label: "Manage Ambassadors" },
+  { id: "manage_referrals",    label: "Manage Premium Referrals" },
   { id: "send_notifications",  label: "Send Notifications" },
   { id: "view_support",        label: "View Support" },
   { id: "resolve_support",     label: "Resolve Support" },

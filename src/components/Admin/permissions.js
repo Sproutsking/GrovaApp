@@ -46,6 +46,7 @@ export const ALL_SECTIONS = [
   "liquidity",
   "team",
   "ambassador",  // ← ADDED
+  "referrals",
   "ceo",
   "founder",
   "models",
@@ -300,6 +301,7 @@ export const PERMISSIONS = {
 
   // Ambassador  ← ADDED
   MANAGE_AMBASSADOR:  "manage_ambassador",
+  MANAGE_REFERRALS:   "manage_referrals",
 
   // Special
   ALL:                "all",
@@ -332,8 +334,15 @@ export function getVisibleSections(adminData) {
     return ALL_SECTIONS.filter((section) => !["premium", "boosts", "foundersCards"].includes(section));
   }
 
-  // Role-based sections, fallback to support-level for unknown roles
-  return SECTION_MAP[role] ?? SECTION_MAP["support"];
+  const permissions = Array.isArray(adminData?.permissions) && adminData.permissions.length
+    ? adminData.permissions
+    : ROLE_PERMISSIONS[role] || [];
+  const sections = (SECTION_MAP[role] ?? SECTION_MAP["support"])
+    .filter((section) => section !== "ambassador" && section !== "referrals");
+
+  if (permissions.includes("manage_ambassador")) sections.push("ambassador");
+  if (permissions.includes("manage_referrals")) sections.push("referrals");
+  return sections;
 }
 
 /**

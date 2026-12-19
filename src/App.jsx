@@ -136,7 +136,7 @@ const AdsCentre = lazy(() => import("./components/Ads/AdsMarketplace"));
 
 // ── Overlay tab IDs ───────────────────────────────────────────────────────────
 const OVERLAY_TABS = new Set([
-  "analytics", "upgrade", "rewards", "stream", "giftcards", "ambassador", "oracle", "sports",
+  "analytics", "upgrade", "rewards", "stream", "giftcards", "ambassador", "referral", "oracle", "sports",
 ]);
 const PSEUDO_TABS = new Set(["support", "notifications", "trending"]); // eslint-disable-line
 
@@ -1353,6 +1353,54 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
   // ── Overlay views ────────────────────────────────────────────────────────
   const renderOverlay = () => {
+    const renderProgramOverlay = (program) => (
+      <Suspense fallback={null}>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9500,
+            background: "var(--bg-strong)",
+            overflowY: "auto",
+            fontFamily: "'DM Sans','Inter',system-ui,sans-serif",
+          }}
+        >
+          <div
+            style={{
+              position: "sticky",
+              top: 0,
+              zIndex: 10,
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: isMobile ? "12px 16px" : "14px 24px",
+              background: "#000",
+              borderBottom: "1px solid var(--surface-border)",
+            }}
+          >
+            <button
+              onClick={closeOverlayToAccount}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                background: "transparent",
+                border: "none",
+                color: "var(--accent)",
+                fontWeight: 700,
+                fontSize: 14,
+                cursor: "pointer",
+                fontFamily: "inherit",
+                padding: "6px 0",
+              }}
+            >
+              ← Back
+            </button>
+          </div>
+          <AmbassadorView program={program} />
+        </div>
+      </Suspense>
+    );
     const overlayViews = {
       analytics: (
         <Suspense fallback={null}>
@@ -1404,54 +1452,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           />
         </Suspense>
       ),
-      ambassador: (
-        <Suspense fallback={null}>
-          <div
-            style={{
-              position:   "fixed",
-              inset:      0,
-              zIndex:     9500,
-              background: "var(--bg-strong)",
-              overflowY:  "auto",
-              fontFamily: "'DM Sans','Inter',system-ui,sans-serif",
-            }}
-          >
-            <div
-              style={{
-                position:     "sticky",
-                top:          0,
-                zIndex:       10,
-                display:      "flex",
-                alignItems:   "center",
-                gap:          10,
-                padding:      isMobile ? "12px 16px" : "14px 24px",
-                background:   "#000",
-                borderBottom: "1px solid var(--surface-border)",
-              }}
-            >
-              <button
-                onClick={closeOverlayToAccount}
-                style={{
-                  display:    "flex",
-                  alignItems: "center",
-                  gap:        7,
-                  background: "transparent",
-                  border:     "none",
-                  color:      "var(--accent)",
-                  fontWeight: 700,
-                  fontSize:   14,
-                  cursor:     "pointer",
-                  fontFamily: "inherit",
-                  padding:    "6px 0",
-                }}
-              >
-                ← Back
-              </button>
-            </div>
-            <AmbassadorView userId={user.id} userProfile={currentUser} />
-          </div>
-        </Suspense>
-      ),
+      ambassador: renderProgramOverlay("ambassador"),
+      referral: renderProgramOverlay("referral"),
       oracle: (
         <Suspense fallback={<TabSkeleton />}>
           <XRCOracleExplorer

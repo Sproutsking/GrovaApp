@@ -61,7 +61,7 @@ const TIERS = {
     label: 'Silver', mark: '◈', fine: '925 sterling',
     designs: [
       { id: 'eclipse', name: 'Sterling Eclipse', tag: 'Corona ring, radiating rays, star dust', bg: 'radial-gradient(circle at 50% 40%,#050608 0 22%,#eef1f4 23% 26%,#4a525c 40%,#0a0c10 100%)' },
-      { id: 'mercury', name: 'Liquid Mercury', tag: 'Fluid metal, falling mercury droplets', bg: 'radial-gradient(ellipse 70% 60% at 25% 20%,#e8ecf0,#8a95a0 45%,#1b2024)' },
+      { id: 'mercury', name: 'Liquid Mercury', tag: 'Sculpted chrome pools and etched metallic contours', bg: 'linear-gradient(145deg,#080b10,#89949e 38%,#202831 56%,#d1d8de 72%,#080b10)' },
       { id: 'chrome', name: 'Moonlit Chrome', tag: 'Engraved crest, brushed steel, chrome sheen', bg: 'linear-gradient(155deg,#eef1f4 0%,#4a525c 45%,#0a0c10 100%)' },
     ],
     blends: [{ id: 'platinum', name: 'Platinum', hue: 0 }, { id: 'graphite', name: 'Graphite', hue: -25 }, { id: 'aurora', name: 'Aurora', hue: 195 }],
@@ -94,12 +94,12 @@ const TIERS = {
     label: 'Diamond', mark: '✦', fine: 'IF–VVS clarity',
     designs: [
       { id: 'brilliant', name: 'Brilliant Cut', tag: 'Faceted stone, engraved geometry, sparkle flares', bg: '#07121d' },
-      { id: 'nebula', name: 'Nebula Drift', tag: 'Star map, orbit lines, and distant stellar marks', bg: '#100b21' },
+      { id: 'nebula', name: 'Nebula Drift', tag: 'Deep-space star map with precise orbital arcs', bg: '#100b21' },
       { id: 'shard', name: 'Glacial Aurora', tag: 'Carved ice planes and crystalline shard fall', bg: '#07151e' },
-      { id: 'prism', name: 'Prism Array', tag: 'Precision-cut triangular glasswork', bg: '#11131a' },
+      { id: 'prism', name: 'Prism Array', tag: 'Broad precision-cut facets with restrained spectral light', bg: '#11131a' },
       { id: 'void', name: 'Void Lattice', tag: 'Quiet wireframe and sparse floating motes', bg: '#050607' },
       { id: 'quantum', name: 'Quantum Lattice', tag: 'Circuit engraving with traveling data pulses', bg: '#061319' },
-      { id: 'bloom', name: 'Celestial Bloom', tag: 'Etched mandala and a ring of sculpted petals', bg: '#140b1b' },
+      { id: 'bloom', name: 'Celestial Bloom', tag: 'Sculpted petal geometry around a luminous core', bg: '#140b1b' },
       { id: 'rift', name: 'Obsidian Rift', tag: 'Fractured obsidian with fine energy seams', bg: '#080b17' },
     ],
     blends: [{ id: 'prism', name: 'Prism', hue: 300 }, { id: 'cosmos', name: 'Cosmos', hue: 40 }, { id: 'glacier', name: 'Glacier', hue: 0 }, { id: 'emerald', name: 'Emerald', hue: 110 }, { id: 'rose', name: 'Rose', hue: 280 }, { id: 'void', name: 'Void', hue: 200 }],
@@ -387,6 +387,29 @@ export const SHOWCASE_STYLES = `
 .xvb-root .card[data-tier="diamond"] .card-frame{border:1px solid var(--diamond-accent);box-shadow:inset 0 0 0 1px rgba(0,0,0,.72),0 18px 36px rgba(0,0,0,.48);}
 .xvb-root .design-preview[data-tier="diamond"]::before{content:"";position:absolute;inset:0;background-image:var(--diamond-etch);background-size:var(--diamond-texture-size,auto);opacity:.68;}
 .xvb-root .design-preview[data-tier="diamond"]::after{display:none;}
+.xvb-root [data-tier="diamond"][data-design="nebula"]{--diamond-surface:radial-gradient(ellipse 52% 38% at 24% 26%,rgba(99,80,164,.36),transparent 72%),radial-gradient(ellipse 48% 42% at 78% 72%,rgba(52,91,157,.25),transparent 74%),linear-gradient(145deg,#070914 0%,#111024 54%,#070910 100%);--diamond-accent:#c4b5fd;--diamond-texture-size:160px 160px;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23c4b5fd' stroke-opacity='.34'%3E%3Cellipse cx='80' cy='80' rx='68' ry='34' transform='rotate(-28 80 80)'/%3E%3Cellipse cx='80' cy='80' rx='48' ry='22' transform='rotate(26 80 80)'/%3E%3Cpath d='M9 115Q47 27 151 44M18 54Q82 115 143 119'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='34' r='1.5'/%3E%3Ccircle cx='130' cy='25' r='1.2'/%3E%3Ccircle cx='111' cy='91' r='1.4'/%3E%3Ccircle cx='39' cy='131' r='1.1'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="prism"]{--diamond-surface:radial-gradient(ellipse 60% 48% at 50% 40%,rgba(91,106,147,.18),transparent 72%),linear-gradient(145deg,#080b14 0%,#151a27 46%,#080b13 100%);--diamond-accent:#d7e3ff;--diamond-texture-size:144px 124px;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='124' viewBox='0 0 144 124'%3E%3Cg fill='none' stroke='%23d7e3ff' stroke-opacity='.34' stroke-width='1'%3E%3Cpath d='M0 124 36 0 72 124 108 0 144 124M0 42 36 0 72 42 108 0 144 42M0 124 72 42 144 124M36 0 72 42 108 0'/%3E%3Cpath d='M0 82 36 42 72 82 108 42 144 82' stroke-opacity='.19'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="bloom"]{--diamond-surface:radial-gradient(ellipse 38% 30% at 50% 43%,rgba(148,95,170,.30),transparent 74%),radial-gradient(ellipse 72% 54% at 50% 48%,rgba(69,44,91,.25),transparent 76%),linear-gradient(160deg,#0c0714 0%,#1a1021 48%,#08060d 100%);--diamond-accent:#f0c3ff;--diamond-texture-size:176px 176px;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='176' height='176' viewBox='0 0 176 176'%3E%3Cg fill='none' stroke='%23f0c3ff' stroke-opacity='.38' stroke-width='1'%3E%3Ccircle cx='88' cy='88' r='19'/%3E%3Ccircle cx='88' cy='88' r='42'/%3E%3Cpath d='M88 7C112 27 116 49 88 68 60 49 64 27 88 7ZM169 88c-20 24-42 28-61 0 19-28 41-24 61 0ZM88 169c-24-20-28-42 0-61 28 19 24 41 0 61ZM7 88c20-24 42-28 61 0-19 28-41 24-61 0Z'/%3E%3Cpath d='M88 26 126 88 88 150 50 88Z' stroke-opacity='.24'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root .design-preview[data-tier="diamond"]{background:var(--diamond-surface)!important;}
+.xvb-root .card[data-tier="silver"][data-design="mercury"] .card-base{background:radial-gradient(ellipse 62% 16% at 48% 35%,rgba(238,243,247,.7),transparent 78%),radial-gradient(ellipse 76% 25% at 56% 59%,rgba(157,171,184,.42),transparent 76%),radial-gradient(ellipse 55% 18% at 30% 82%,rgba(218,225,231,.28),transparent 72%),linear-gradient(145deg,#080b10 0%,#252e37 22%,#080b10 43%,#8c98a3 56%,#18212a 70%,#07090d 100%);}
+.xvb-root .card[data-tier="silver"][data-design="mercury"] .card-texture{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='120' viewBox='0 0 180 120'%3E%3Cg fill='none' stroke='%23e4e9ee' stroke-opacity='.24'%3E%3Cpath d='M-10 38C25 8 50 8 78 38s53 30 112-4M-12 73c32-22 60-20 88 5s60 31 118-2M5 104c29-16 51-15 76 3s48 19 86-1'/%3E%3C/g%3E%3C/svg%3E");background-size:180px 120px;opacity:.72;mix-blend-mode:screen;}
+.xvb-root .design-preview[data-tier="silver"][data-design="mercury"]{background:linear-gradient(145deg,#080b10 0%,#89949e 38%,#202831 56%,#d1d8de 72%,#080b10 100%)!important;}
+@keyframes secondaryOrbit{0%,100%{transform:rotate(-18deg) scale(1);opacity:.38}50%{transform:rotate(-13deg) scale(1.035);opacity:.72}}
+@keyframes secondaryPoint{0%,100%{opacity:.35;transform:scale(.75)}50%{opacity:1;transform:scale(1.45)}}
+@keyframes secondaryFacet{0%,100%{opacity:.18;filter:brightness(.8)}50%{opacity:.75;filter:brightness(1.4)}}
+@keyframes secondarySweep{0%{transform:translateX(-70%) rotate(18deg);opacity:0}25%,72%{opacity:.55}100%{transform:translateX(70%) rotate(18deg);opacity:0}}
+@keyframes secondaryPetal{0%,100%{transform:translate(-50%,-50%) rotate(var(--angle)) scale(.82);opacity:.38}50%{transform:translate(-50%,-50%) rotate(var(--angle)) scale(1.12);opacity:.9}}
+.xvb-root .amb-orbit-arc{position:absolute;inset:19% 10%;border:1px solid rgba(196,181,253,.28);border-radius:50%;transform:rotate(-18deg);animation:secondaryOrbit 12s ease-in-out infinite;pointer-events:none}
+.xvb-root .amb-orbit-arc::after{content:"";position:absolute;inset:16% 9%;border:1px solid rgba(191,228,255,.2);border-radius:50%}
+.xvb-root .amb-orbit-arc.far{inset:28% 4%;transform:rotate(24deg);animation-delay:-5s;opacity:.55}
+.xvb-root .amb-orbit-point{position:absolute;width:3px;height:3px;border-radius:50%;background:#eef2ff;box-shadow:0 0 9px 3px rgba(196,181,253,.68);animation:secondaryPoint 3.2s ease-in-out var(--del,0s) infinite}
+.xvb-root .amb-facet-glint{position:absolute;width:8px;height:8px;background:linear-gradient(135deg,#fff,#bfe4ff 55%,#8b7bda);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);filter:drop-shadow(0 0 5px rgba(191,228,255,.75));animation:secondaryFacet 3.6s ease-in-out var(--del,0s) infinite}
+.xvb-root .amb-prismfacet{position:absolute;width:24%;height:1px;background:linear-gradient(90deg,transparent,rgba(218,230,255,.82),transparent);filter:drop-shadow(0 0 5px rgba(170,198,255,.5));transform:rotate(var(--angle));animation:secondaryFacet 4s ease-in-out var(--del,0s) infinite}
+.xvb-root .amb-prism-sweep{position:absolute;inset:-12% 35%;background:linear-gradient(90deg,transparent,rgba(192,210,255,.18),rgba(255,255,255,.48),rgba(181,206,255,.14),transparent);filter:blur(8px);animation:secondarySweep 8s ease-in-out infinite}
+.xvb-root .amb-bloom-petal{position:absolute;width:9px;height:22px;border:1px solid rgba(240,195,255,.74);border-radius:50% 50% 3px 3px;background:linear-gradient(180deg,rgba(255,255,255,.46),rgba(196,181,253,.08));transform-origin:center;animation:secondaryPetal 4.2s ease-in-out var(--del,0s) infinite}
+.xvb-root .amb-bloom-core{position:absolute;left:50%;top:41%;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 14px 5px rgba(240,195,255,.72);animation:secondaryPoint 3s ease-in-out infinite}
+.xvb-root .amb-rift-seam{position:absolute;width:1px;height:42px;background:linear-gradient(180deg,transparent,#dbeafe,transparent);transform:rotate(var(--angle));filter:drop-shadow(0 0 5px rgba(147,197,253,.9));animation:secondaryFacet 3.8s ease-in-out var(--del,0s) infinite}
+@media(prefers-reduced-motion:reduce){.xvb-root .amb-orbit-arc,.xvb-root .amb-orbit-point,.xvb-root .amb-facet-glint,.xvb-root .amb-prismfacet,.xvb-root .amb-prism-sweep,.xvb-root .amb-bloom-petal,.xvb-root .amb-bloom-core,.xvb-root .amb-rift-seam{animation:none!important;opacity:.55}}
 `;
 
 function spawnDots(container, count, sizeRange, opts = {}) {
@@ -495,8 +518,14 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
       container.appendChild(s);
     });
   } else if (key === 'diamond-nebula') {
-    spawnMeteors(container, 4, 'nebula');
-    spawnDots(container, 11, [1, 2.2], { boxShadow: '0 0 5px rgba(255,255,255,0.85)' });
+    const orbit = document.createElement('div'); orbit.className = 'amb-orbit-arc'; container.appendChild(orbit);
+    const orbitFar = document.createElement('div'); orbitFar.className = 'amb-orbit-arc far'; container.appendChild(orbitFar);
+    [[18, 22], [38, 15], [72, 26], [84, 48], [64, 69], [30, 78], [12, 57], [51, 42]].forEach(([left, top], index) => {
+      const point = document.createElement('div'); point.className = 'amb-orbit-point';
+      point.style.left = `${left}%`; point.style.top = `${top}%`;
+      point.style.setProperty('--del', `${-index * 0.45}s`);
+      container.appendChild(point);
+    });
   } else if (key === 'diamond-shard') {
     const aurora = document.createElement('div'); aurora.className = 'amb-aurora'; container.appendChild(aurora);
     for (let i = 0; i < 7; i++) {
@@ -506,47 +535,32 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
       g.style.setProperty('--del', (-rand(0, 4)).toFixed(2) + 's');
       container.appendChild(g);
     }
-    for (let i = 0; i < 6; i++) {
-      const s = document.createElement('div'); s.className = 'amb-shardbit far';
-      s.style.left = rand(5, 92) + '%'; s.style.top = rand(-20, 10) + '%';
-      s.style.setProperty('--dx', rand(-16, 16) + 'px');
-      s.style.setProperty('--dur', rand(5.5, 8).toFixed(2) + 's');
-      s.style.setProperty('--del', (-rand(0, 7)).toFixed(2) + 's');
-      container.appendChild(s);
-    }
-    for (let i = 0; i < 6; i++) {
-      const s = document.createElement('div'); s.className = 'amb-shardbit near';
-      s.style.left = rand(5, 92) + '%'; s.style.top = rand(-20, 10) + '%';
-      s.style.setProperty('--dx', rand(-26, 26) + 'px');
-      s.style.setProperty('--dur', rand(3, 4.6).toFixed(2) + 's');
-      s.style.setProperty('--del', (-rand(0, 6)).toFixed(2) + 's');
-      container.appendChild(s);
-    }
+    [[20, 25], [76, 20], [84, 62], [65, 80], [25, 72], [12, 48]].forEach(([left, top], index) => {
+      const facet = document.createElement('div'); facet.className = 'amb-facet-glint';
+      facet.style.left = `${left}%`; facet.style.top = `${top}%`;
+      facet.style.setProperty('--del', `${-index * 0.6}s`);
+      container.appendChild(facet);
+    });
     const refr = document.createElement('div'); refr.className = 'amb-refraction'; container.appendChild(refr);
   } else if (key === 'diamond-prism') {
-    const path = "path('M 50 -30 C 160 60, -20 170, 90 260 C 200 350, 20 430, 110 540')";
-    const hues = [0, 130, 250];
-    for (let i = 0; i < 3; i++) {
-      const ray = document.createElement('div'); ray.className = 'amb-prismray';
-      ray.style.offsetPath = path;
-      ray.style.filter = (ray.style.filter || '') + ` hue-rotate(${hues[i]}deg)`;
-      ray.style.animationDuration = (4.6 + i * 0.7).toFixed(2) + 's';
-      ray.style.animationDelay = (-i * 1.7).toFixed(2) + 's';
-      container.appendChild(ray);
-    }
-    spawnDots(container, 8, [1, 2], { boxShadow: '0 0 5px rgba(255,255,255,.75)' });
+    [[15, 20, -22], [78, 28, 18], [68, 72, -16], [24, 76, 24]].forEach(([left, top, angle], index) => {
+      const facet = document.createElement('div'); facet.className = 'amb-prismfacet';
+      facet.style.left = `${left}%`; facet.style.top = `${top}%`;
+      facet.style.setProperty('--angle', `${angle}deg`);
+      facet.style.setProperty('--del', `${-index * 0.9}s`);
+      container.appendChild(facet);
+    });
+    const sweep = document.createElement('div'); sweep.className = 'amb-prism-sweep'; container.appendChild(sweep);
   } else if (key === 'diamond-void') {
     const spark = document.createElement('div'); spark.className = 'amb-void-spark';
     spark.style.offsetPath = "path('M50 4 L96 29 L96 62 L50 84 L4 62 L4 29 Z')";
     container.appendChild(spark);
-    for (let i = 0; i < 6; i++) {
-      const m = document.createElement('div'); m.className = 'amb-mote voidmote';
-      m.style.left = rand(10, 85) + '%'; m.style.top = rand(20, 85) + '%';
-      m.style.setProperty('--dx', rand(-14, 14) + 'px');
-      m.style.setProperty('--dur', rand(6, 10).toFixed(2) + 's');
-      m.style.setProperty('--del', (-rand(0, 8)).toFixed(2) + 's');
-      container.appendChild(m);
-    }
+    [[16, 25], [78, 22], [86, 66], [56, 82], [20, 70], [42, 44]].forEach(([left, top], index) => {
+      const point = document.createElement('div'); point.className = 'amb-orbit-point';
+      point.style.left = `${left}%`; point.style.top = `${top}%`;
+      point.style.setProperty('--del', `${-index * 0.7}s`);
+      container.appendChild(point);
+    });
   } else if (key === 'diamond-quantum') {
     for (let i = 0; i < 6; i++) {
       const p = document.createElement('div'); p.className = 'amb-quantumpulse';
@@ -559,27 +573,25 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
     }
     spawnDots(container, 10, [1.2, 2], { boxShadow: '0 0 6px rgba(125,211,252,.85)' });
   } else if (key === 'diamond-bloom') {
-    const CX = 50, CY = 40;
-    [0, 60, 120, 180, 240, 300].forEach((ang, i) => {
-      const radn = ang * Math.PI / 180;
-      const s = document.createElement('div'); s.className = 'amb-star';
-      s.style.left = (CX + 34 * Math.cos(radn)) + '%'; s.style.top = (CY + 30 * Math.sin(radn)) + '%';
-      s.style.animationDelay = (-i * 0.5).toFixed(2) + 's'; s.style.animationDuration = '3s';
-      container.appendChild(s);
+    [0, 45, 90, 135, 180, 225, 270, 315].forEach((angle, index) => {
+      const radians = angle * Math.PI / 180;
+      const petal = document.createElement('div'); petal.className = 'amb-bloom-petal';
+      petal.style.left = `${50 + 25 * Math.cos(radians)}%`;
+      petal.style.top = `${41 + 22 * Math.sin(radians)}%`;
+      petal.style.setProperty('--angle', `${angle}deg`);
+      petal.style.setProperty('--del', `${-index * 0.35}s`);
+      container.appendChild(petal);
     });
-    spawnDots(container, 8, [1, 2], { boxShadow: '0 0 5px rgba(244,171,252,.8)' });
+    const core = document.createElement('div'); core.className = 'amb-bloom-core'; container.appendChild(core);
   } else if (key === 'diamond-rift') {
     const glow = document.createElement('div'); glow.className = 'amb-riftglow'; container.appendChild(glow);
-    for (let i = 0; i < 8; i++) {
-      const s = document.createElement('div'); s.className = 'amb-spark';
-      s.style.left = rand(20, 80) + '%'; s.style.top = 'auto'; s.style.bottom = rand(0, 20) + '%';
-      s.style.background = '#93c5fd'; s.style.boxShadow = '0 0 9px 3px rgba(147,197,253,.9)';
-      s.style.setProperty('--dx', rand(-50, 50) + 'px');
-      s.style.setProperty('--dy', -rand(70, 150) + 'px');
-      s.style.setProperty('--dur', rand(1.3, 2.2).toFixed(2) + 's');
-      s.style.setProperty('--del', (-rand(0, 3)).toFixed(2) + 's');
-      container.appendChild(s);
-    }
+    [[18, 35, -38], [65, 22, 32], [72, 72, -18], [30, 80, 20]].forEach(([left, top, angle], index) => {
+      const seam = document.createElement('div'); seam.className = 'amb-rift-seam';
+      seam.style.left = `${left}%`; seam.style.top = `${top}%`;
+      seam.style.setProperty('--angle', `${angle}deg`);
+      seam.style.setProperty('--del', `${-index * 0.8}s`);
+      container.appendChild(seam);
+    });
   }
 }
 
@@ -682,15 +694,14 @@ export function buildAvatarBorder(container, tier, designId, reduceMotion) {
       container.appendChild(dot);
     }
   } else if (key === 'diamond-shard') {
-    for (let i = 0; i < 4; i++) {
-      const sh = document.createElement('div'); sh.className = 'amb-shardbit';
-      sh.style.width = '4px'; sh.style.height = '10px';
-      sh.style.left = (20 + i * 22) + 'px'; sh.style.top = '-8px';
-      sh.style.setProperty('--dx', rand(-8, 8) + 'px');
-      sh.style.setProperty('--dur', rand(3, 5).toFixed(2) + 's');
-      sh.style.setProperty('--del', (-rand(0, 4)).toFixed(2) + 's');
-      container.appendChild(sh);
-    }
+    [15, 105, 195, 285].forEach((angle, index) => {
+      const facet = document.createElement('div'); facet.className = 'amb-facet-glint';
+      const radians = angle * Math.PI / 180;
+      facet.style.left = `${CX + 51 * Math.cos(radians)}px`;
+      facet.style.top = `${CY + 51 * Math.sin(radians)}px`;
+      facet.style.setProperty('--del', `${-index * 0.45}s`);
+      container.appendChild(facet);
+    });
   } else if (key === 'diamond-prism') {
     for (let i = 0; i < 3; i++) {
       const gem = document.createElement('div');

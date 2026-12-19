@@ -21,21 +21,32 @@ jest.mock("./PremiumReferralView", () => () => <div>Premium referral dashboard</
 describe("AmbassadorProgramRouter", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it("shows the premium referral experience when that model is active", async () => {
-    supabase.rpc.mockResolvedValueOnce({ data: { active_model: "premium_referral" }, error: null });
-
-    render(<AmbassadorProgramRouter />);
-
-    expect(await screen.findByText("Premium referral dashboard")).toBeTruthy();
-    expect(screen.queryByText("Legacy commission dashboard")).toBeNull();
-  });
-
-  it("preserves the legacy dashboard when commission mode is active", async () => {
-    supabase.rpc.mockResolvedValueOnce({ data: { active_model: "commission" }, error: null });
+  it("keeps Ambassador as a separate experience regardless of referral settings", async () => {
+    supabase.rpc.mockResolvedValueOnce({
+      data: { ambassador_enabled: true, active_model: "premium_referral" },
+      error: null,
+    });
 
     render(<AmbassadorProgramRouter />);
 
     expect(await screen.findByText("Legacy commission dashboard")).toBeTruthy();
+    expect(screen.queryByText("Premium referral dashboard")).toBeNull();
+  });
+
+  it("hides the user-facing Ambassador experience when disabled", async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: { ambassador_enabled: false }, error: null });
+
+    render(<AmbassadorProgramRouter />);
+
     await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith("get_ambassador_program_config"));
+    expect(screen.queryByText("Legacy commission dashboard")).toBeNull();
+    expect(screen.queryByText("Premium referral dashboard")).toBeNull();
+  });
+
+  it("keeps the Referral experience available independently", async () => {
+    render(<AmbassadorProgramRouter program="referral" />);
+
+    expect(await screen.findByText("Premium referral dashboard")).toBeTruthy();
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });

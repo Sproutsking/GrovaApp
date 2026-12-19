@@ -14,7 +14,6 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "../../../services/config/supabase";
 import { C } from "../AdminUI.jsx";
-import PremiumReferralAdmin from "./PremiumReferralAdmin.jsx";
 import {
   useAdminAmbassadors,
   useAdminAmbassadorStats,
@@ -75,6 +74,84 @@ function Pill({ label, color = C.accent }) {
   );
 }
 
+function AmbassadorAvailabilityControl({ adminData }) {
+  const [enabled, setEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data, error: loadError } = await supabase.rpc("get_ambassador_program_config");
+      if (loadError) setError(loadError.message);
+      else if (typeof data?.ambassador_enabled === "boolean") setEnabled(data.ambassador_enabled);
+      else setError("Ambassador availability is unavailable.");
+    } catch (loadError) {
+      setError(loadError.message || "Could not load Ambassador availability.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const toggle = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const { data, error: saveError } = await supabase.rpc("admin_set_ambassador_visibility", {
+        p_enabled: !enabled,
+      });
+      if (saveError) setError(saveError.message);
+      else if (typeof data?.ambassador_enabled === "boolean") setEnabled(data.ambassador_enabled);
+      else setError("The server did not confirm the Ambassador availability change.");
+    } catch (saveError) {
+      setError(saveError.message || "Could not update Ambassador availability.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (adminData?.role !== "ceo_owner") return null;
+
+  return (
+    <section style={{ background: "#111", border: "1px solid #292929", borderRadius: 14, padding: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+        <div>
+          <div style={{ color: C.text, fontSize: 14, fontWeight: 800 }}>User-facing Ambassador program</div>
+          <div style={{ color: C.muted, fontSize: 12, marginTop: 4 }}>
+            Turning this off hides the Ambassador entry point and program page. Existing ambassador and referral records remain unchanged.
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          disabled={loading || saving || !!error}
+          onClick={toggle}
+          style={{
+            minWidth: 112, padding: "9px 13px", borderRadius: 9,
+            border: `1px solid ${enabled ? "#84cc16" : "#444"}`,
+            background: enabled ? "#263510" : "#222",
+            color: enabled ? "#bef264" : C.muted,
+            fontSize: 12, fontWeight: 800, cursor: loading || saving ? "wait" : "pointer",
+          }}
+        >
+          {loading ? "Loading…" : saving ? "Saving…" : enabled ? "Enabled" : "Disabled"}
+        </button>
+      </div>
+      {error && <div role="alert" style={{ color: C.danger, fontSize: 12, marginTop: 12 }}>
+        {error}{" "}
+        <button type="button" onClick={load} disabled={loading} style={{ color: C.danger, background: "transparent", border: 0, textDecoration: "underline", cursor: "pointer" }}>
+          Retry
+        </button>
+      </div>}
+    </section>
+  );
+}
+
 // ─── Level Badge ──────────────────────────────────────────────────────────────
 function LevelBadge({ level }) {
   const cfg = getLevelConfig(level);
@@ -127,17 +204,11 @@ function StatCard({ icon: Icon, label, value, sub, color = C.accent, prefix = ""
       style={{
         background: hov ? "#141414" : "#0f0f0f",
         border: `1px solid ${hov ? color + "44" : "#1d1d1d"}`,
+        borderTop: `2px solid ${color}88`,
         borderRadius: 16, padding: "18px 18px 14px",
         transition: "all .2s", position: "relative", overflow: "hidden",
       }}
     >
-      <div style={{
-        position: "absolute", top: -30, right: -30,
-        width: 100, height: 100, borderRadius: "50%",
-        background: `radial-gradient(circle, ${color}18 0%, transparent 70%)`,
-        opacity: hov ? 1 : 0.5, transition: "opacity .3s",
-        pointerEvents: "none",
-      }} />
       <div style={{
         width: 32, height: 32, borderRadius: 9,
         background: `${color}12`, border: `1px solid ${color}22`,
@@ -741,7 +812,6 @@ export default function AmbassadorSection({ adminData }) {
     { id: "ambassadors", label: "Ambassadors", icon: "👥" },
     { id: "payouts", label: "Payouts", icon: "💸" },
     { id: "settings", label: "Settings", icon: "⚙️" },
-    { id: "premium", label: "Premium Referrals", icon: "💎" },
   ];
 
   return (
@@ -752,7 +822,7 @@ export default function AmbassadorSection({ adminData }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
             <div style={{
               width: 36, height: 36, borderRadius: 10,
-              background: `linear-gradient(135deg, ${C.accent}20, ${C.accent}08)`,
+              background: `${C.accent}14`,
               border: `1px solid ${C.accent}28`,
               display: "flex", alignItems: "center", justifyContent: "center",
               fontSize: 19,
@@ -965,12 +1035,10 @@ export default function AmbassadorSection({ adminData }) {
       {/* ── PAYOUTS TAB ──────────────────────────────────────────────────── */}
       {tab === "payouts" && <PayoutQueue />}
 
-      {/* ── PREMIUM REFERRAL CONTROLS ───────────────────────────────────── */}
-      {tab === "premium" && <PremiumReferralAdmin />}
-
       {/* ── SETTINGS TAB ─────────────────────────────────────────────────── */}
       {tab === "settings" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <AmbassadorAvailabilityControl adminData={adminData} />
           <div style={{
             background: "#0f0f0f", border: "1px solid #1d1d1d",
             borderRadius: 16, padding: 20,
