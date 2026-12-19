@@ -175,7 +175,7 @@ describe("CommunityMessageInput keyboard submission", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 
     await waitFor(() => expect(onSend).toHaveBeenCalledWith(undefined, [], {}));
-    expect(screen.getByRole("button", { name: "Send message" })).not.toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send message" })).not.toBeDisabled());
   });
 
   it("shows announcement styling and preview controls for announcement channels", () => {
