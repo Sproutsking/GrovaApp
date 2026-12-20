@@ -248,10 +248,11 @@ class RoleService {
       const channelOverrides = channelOverridesResult.data || [];
       const categoryOverrides = categoryOverridesResult.data || [];
       const categories = categoriesResult.data || [];
-      const verificationConfig = verificationResult.data?.configured
-        ? verificationResult.data.config || {}
-        : {};
+      const verificationConfig = verificationResult.data?.config || {};
       const rulesGate = verificationConfig.rulesGate || {};
+      const standaloneRulesChannelId = verificationConfig.rulesPanelEnabled
+        ? String(verificationConfig.rulesPanelChannelId || "")
+        : "";
       const verificationChannelIds = new Set([
         ...getVerificationChannelIds(verificationConfig, verificationSettingsResult.data?.channel_id),
         ...(allChannels || []).filter((channel) => channel.tool_type === "verification").map((channel) => channel.id),
@@ -262,6 +263,7 @@ class RoleService {
       return (allChannels || []).filter((channel) => {
         const categoryId = categoryIdOf(channel, categories);
         const verificationRoute = (verificationResult.data?.configured && verificationChannelIds.has(String(channel.id)))
+          || (standaloneRulesChannelId && String(channel.id) === standaloneRulesChannelId)
           || (rulesGate.enabled && String(channel.id) === String(rulesGate.rulesChannelId))
           || (
             rulesGate.enabled

@@ -170,4 +170,39 @@ describe("RoleService.reorderRoles", () => {
       { id: "channel-1", name: "general", category: "General", category_id: null, is_private: true },
     ]);
   });
+
+  it("keeps the standalone rules panel channel visible to members without viewChannels", async () => {
+    jest.spyOn(roleService, "getUserRole").mockResolvedValue({
+      id: "novice-role",
+      name: "Novice",
+      permissions: { viewChannels: false },
+    });
+    jest.spyOn(roleService, "getAccessRulesForCommunity").mockResolvedValue([]);
+
+    const queryFor = (data) => {
+      const query = {
+        select: jest.fn(() => query),
+        eq: jest.fn(() => query),
+        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+        then: (resolve, reject) => Promise.resolve({ data, error: null }).then(resolve, reject),
+      };
+      return query;
+    };
+    supabase.from.mockImplementation(() => queryFor([]));
+    supabase.rpc.mockResolvedValue({
+      data: {
+        configured: false,
+        config: {
+          rulesPanelEnabled: true,
+          rulesPanelChannelId: "rules-channel",
+        },
+        completions: [],
+      },
+      error: null,
+    });
+
+    const rulesChannel = { id: "rules-channel", name: "rules", is_private: true };
+    await expect(roleService.getVisibleChannels("community-1", "user-1", [rulesChannel]))
+      .resolves.toEqual([rulesChannel]);
+  });
 });
