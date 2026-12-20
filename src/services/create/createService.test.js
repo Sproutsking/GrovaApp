@@ -58,5 +58,8 @@ describe("createService.createPost audience", () => {
     expect(insertQuery.insert).toHaveBeenCalledWith(
       expect.objectContaining({ audience: "private", user_id: "owner-1" }),
     );
+    expect(profileQuery.select).toHaveBeenCalledWith(
+      expect.stringContaining("profiles!posts_user_id_fkey"),
+    );
   });
 });

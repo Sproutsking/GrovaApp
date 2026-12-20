@@ -21,9 +21,10 @@ import xrcService, { XRC_EVENTS, STREAM_TYPES } from "../xrc";
 class CreateService {
   // ── Helper: fetch created row with profile ────────────────────────────────
   async _withProfile(table, id) {
+    const profileRelation = table === "posts" ? "profiles!posts_user_id_fkey" : "profiles!inner";
     const { data, error } = await supabase
       .from(table)
-      .select(`*, profiles!inner(id, full_name, username, avatar_id, verified)`)
+      .select(`*, ${profileRelation}(id, full_name, username, avatar_id, verified)`)
       .eq("id", id)
       .single();
     if (error) throw error;

@@ -33,7 +33,7 @@ async function _getPostOwner(postId) {
   try {
     const { data } = await supabase
       .from("posts")
-      .select("user_id, profiles!inner(full_name, username)")
+      .select("user_id, profiles!posts_user_id_fkey(full_name, username)")
       .eq("id", postId)
       .single();
     return data;
@@ -67,7 +67,7 @@ class PostService {
              category, audience, likes, comments_count, shares, views, created_at,
              is_text_card, text_card_metadata, card_caption,
              ${includePollData ? "poll_data, " : ""}
-             profiles!inner(id, full_name, username, avatar_id, verified)`
+             profiles!posts_user_id_fkey(id, full_name, username, avatar_id, verified)`
           )
           .is("deleted_at", null)
           .order("created_at", { ascending: false })
@@ -110,7 +110,7 @@ class PostService {
 
       const { data, error } = await supabase
         .from("posts")
-        .select(`*, profiles!inner(id, full_name, username, avatar_id, verified)`)
+        .select(`*, profiles!posts_user_id_fkey(id, full_name, username, avatar_id, verified)`)
         .eq("id", postId)
         .is("deleted_at", null)
         .single();
@@ -159,7 +159,7 @@ class PostService {
       const { data, error } = await supabase
         .from("posts")
         .insert([newPost])
-        .select(`*, profiles!inner(id, full_name, username, avatar_id, verified)`)
+        .select(`*, profiles!posts_user_id_fkey(id, full_name, username, avatar_id, verified)`)
         .single();
 
       if (error) throw new Error(error.message || "Failed to create post");
