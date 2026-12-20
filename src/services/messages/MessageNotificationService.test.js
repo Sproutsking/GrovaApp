@@ -28,11 +28,15 @@ jest.mock("./dmMessageService", () => ({
 
 describe("MessageNotificationService delivery receipts", () => {
   let channel;
+  let originalVibrate;
+  let originalVisibilityState;
 
   beforeEach(() => {
     messageNotificationService.cleanup();
     dmMessageService.acknowledgeDelivered.mockReset().mockResolvedValue(true);
     conversationState.reset();
+    originalVibrate = Object.getOwnPropertyDescriptor(navigator, "vibrate");
+    originalVisibilityState = Object.getOwnPropertyDescriptor(document, "visibilityState");
     channel = {
       on: jest.fn().mockImplementation(function on() { return this; }),
       subscribe: jest.fn().mockReturnThis(),
@@ -45,6 +49,11 @@ describe("MessageNotificationService delivery receipts", () => {
     messageNotificationService.cleanup();
     jest.restoreAllMocks();
     jest.useRealTimers();
+    if (originalVibrate) Object.defineProperty(navigator, "vibrate", originalVibrate);
+    else delete navigator.vibrate;
+    if (originalVisibilityState) {
+      Object.defineProperty(document, "visibilityState", originalVisibilityState);
+    }
   });
 
   it("acknowledges a persisted incoming message even when its conversation is open", async () => {
@@ -143,5 +152,29 @@ describe("MessageNotificationService delivery receipts", () => {
       senderId: "sender-1",
       currentUserId: "recipient-1",
     }));
+  });
+
+  it("uses the Xeevia vibration pattern for focused foreground messages", async () => {
+    jest.useFakeTimers();
+    const vibrate = jest.fn();
+    Object.defineProperty(navigator, "vibrate", {
+      configurable: true,
+      value: vibrate,
+    });
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    jest.spyOn(document, "hasFocus").mockReturnValue(true);
+
+    await messageNotificationService.init("recipient-1", jest.fn());
+    messageNotificationService.triggerDmToast({
+      messageId: "message-2",
+      conversationId: "conversation-2",
+      senderId: "sender-1",
+      message: "Another message",
+    });
+
+    expect(vibrate).toHaveBeenCalledWith([120, 70, 120, 70, 280]);
   });
 });

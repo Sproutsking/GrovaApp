@@ -58,7 +58,10 @@ describe("service worker foreground push notifications", () => {
 
     expect(showNotification).toHaveBeenCalledWith(
       "Xeevia",
-      expect.objectContaining({ body: "A new message" }),
+      expect.objectContaining({
+        body: "A new message",
+        vibrate: [120, 70, 120, 70, 280],
+      }),
     );
   });
 

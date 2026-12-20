@@ -22,6 +22,8 @@ import pushService from "../notifications/pushService";
 import dmMessageService from "./dmMessageService";
 import conversationState from "./ConversationStateManager";
 
+const DM_VIBRATION_PATTERN = [120, 70, 120, 70, 280];
+
 // ── Simple event buses ────────────────────────────────────────────────────────
 class ToastBus {
   constructor() {
@@ -109,6 +111,17 @@ class MessageNotificationService {
     if (key) {
       this._seenMessageIds.add(key);
       setTimeout(() => this._seenMessageIds.delete(key), 60_000);
+    }
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.vibrate === "function" &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible" &&
+      typeof document.hasFocus === "function" &&
+      document.hasFocus()
+    ) {
+      navigator.vibrate(DM_VIBRATION_PATTERN);
     }
 
     const toast = {

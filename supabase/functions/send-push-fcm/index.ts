@@ -317,6 +317,8 @@ function getDedupTtlMs(type: string): number | null {
 //     "webpush": { "fcmOptions": { "link": "..." } }
 //   }
 // }
+const DM_VIBRATION_PATTERN = [120, 70, 120, 70, 280];
+
 function buildFcmMessage(params: {
   token: string;
   type: string;
@@ -408,6 +410,7 @@ function buildFcmMessage(params: {
           icon: "/notification-icon.png",
           badge: "/logo192.png",
           tag: `${type === "dm" ? "dm" : "notif"}_${notifId}`,
+          ...(type === "dm" ? { vibrate: DM_VIBRATION_PATTERN } : {}),
           click_action: `https://app.xeevia.com${deeplink}`,
         },
       },
@@ -1306,7 +1309,11 @@ serve(async (req: Request) => {
     tag: legacyTag,
     renotify: type !== "dm",
     requireInteraction: isCall,
-    vibrate: isCall ? [500, 100, 500, 100, 500] : [200, 100, 200],
+    vibrate: isCall
+      ? [500, 100, 500, 100, 500]
+      : type === "dm"
+        ? DM_VIBRATION_PATTERN
+        : [150],
     actions: isCall
       ? [{ action: "accept", title: "Answer" }, { action: "decline", title: "Decline" }]
       : type === "dm"

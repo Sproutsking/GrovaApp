@@ -41,6 +41,7 @@ const SHARE_DB_NAME = "xeevia-share-target-db";
 const SHARE_DB_VERSION = 1;
 const SHARE_STORE_NAME = "incoming-shares";
 const PUSH_ONLY = new URL(self.location.href).searchParams.has("push-only");
+const DM_VIBRATION_PATTERN = [120, 70, 120, 70, 280];
 
 const STATIC_ASSETS = [
   "/",
@@ -526,6 +527,7 @@ async function _showOsNotificationSafe(payload) {
         icon: "/notification-icon.png",
         badge: "/logo192.png",
         tag: `err_fallback_${Date.now()}`,
+        vibrate: payload?.data?.type === "dm" ? DM_VIBRATION_PATTERN : [150],
         data: {
           url: payload?.data?.url || "/",
           type: payload?.data?.type || "general",
@@ -569,7 +571,7 @@ function _showOsNotification(payload) {
     vibrate: isCall
       ? [500, 100, 500, 100, 500, 100, 500]
       : isDM
-        ? [200, 100, 200]
+        ? DM_VIBRATION_PATTERN
         : [150],
     actions: isCall
       ? [
