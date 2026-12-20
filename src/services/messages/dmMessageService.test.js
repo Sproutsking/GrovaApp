@@ -281,6 +281,7 @@ describe("direct message attachment sending", () => {
       read: false,
     });
 
+    expect(conversationState.getMessageStatus("message-1")).toBe("delivered");
     expect(conversationState.getMessages(conversationId)).toEqual([
       expect.objectContaining({
         id: "message-1",
@@ -571,6 +572,7 @@ describe("direct message attachment sending", () => {
       }),
     };
     supabase.channel.mockReturnValue(realtimeChannel);
+    supabase.rpc.mockResolvedValue({ data: null, error: null });
     dmMessageService.conversationChannels.clear();
     dmMessageService.conversationCallbacks.clear();
     dmMessageService.userId = recipientId;
@@ -609,6 +611,13 @@ describe("direct message attachment sending", () => {
       content: "Delivered once",
       _optimistic: false,
     });
+    expect(supabase.rpc).toHaveBeenCalledWith("mark_direct_message_delivered", {
+      p_message_id: persistedMessage.id,
+    });
+    expect(realtimeChannel.send).toHaveBeenCalledWith(expect.objectContaining({
+      event: "message_delivered",
+      payload: expect.objectContaining({ message_id: persistedMessage.id, recipient_id: recipientId }),
+    }));
     unsubscribe();
   });
 

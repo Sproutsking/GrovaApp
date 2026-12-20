@@ -152,7 +152,7 @@ class ConversationStateManager {
     this.state.messagesByConversation.set(conversationId, next);
     this.state.messageStatusById.set(
       message.id,
-      message.read ? "read" : message.delivered ? "delivered" : "sent",
+      confirmed.read ? "read" : confirmed.delivered ? "delivered" : "sent",
     );
     this.state.messageStatusById.delete(tempId);
 

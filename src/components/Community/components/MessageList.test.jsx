@@ -1,6 +1,6 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import MessageList from "./MessageList";
+import MessageList, { formatUnreadDividerLabel } from "./MessageList";
 
 jest.mock("../../../services/shared/mediaUrlService", () => ({
   resolveAvatarUrl: jest.fn(() => null),
@@ -53,7 +53,7 @@ const makeMessage = (overrides = {}) => ({
   ...overrides,
 });
 
-const renderList = (messages, messageMode = "community") => render(
+const renderList = (messages, messageMode = "community", extraProps = {}) => render(
   <MessageList
     messages={messages}
     pendingMessages={[]}
@@ -62,6 +62,7 @@ const renderList = (messages, messageMode = "community") => render(
     currentUser={{ id: "me", fullName: "Me" }}
     messagesEndRef={React.createRef()}
     messageMode={messageMode}
+    {...extraProps}
   />,
 );
 
@@ -78,6 +79,21 @@ describe("MessageList presentation", () => {
     expect(container.querySelectorAll(".msg-avatar")).toHaveLength(0);
     expect(container.querySelectorAll(".msg-avatar-spacer")).toHaveLength(0);
     expect(container.querySelectorAll(".msg-user-name")).toHaveLength(0);
+  });
+
+  it("uses a professional date and time label at the unread boundary", () => {
+    const now = new Date();
+    const timestamp = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 1, 29).toISOString();
+    const { getByRole } = renderList(
+      [makeMessage({ created_at: timestamp })],
+      "direct",
+      { newMessageId: "message-1" },
+    );
+
+    expect(formatUnreadDividerLabel(timestamp, now)).toBe("TODAY · 1:29 AM");
+    const separator = getByRole("separator");
+    expect(separator.textContent).toContain("TODAY · 1:29 AM");
+    expect(separator.getAttribute("aria-label")).toBe("Unread messages starting TODAY at 1:29 AM");
   });
 
   it("allows persisted messages to be selected and reports the selected message", () => {

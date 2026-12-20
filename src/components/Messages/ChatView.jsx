@@ -580,7 +580,7 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
           if(incoming)setNewMessageId((current)=>current||msg.id);
         }
       },
-      onDelivered:tempId=>{const m=msgsRef.current.find(x=>x.id===tempId||x._tempId===tempId);if(m?.id&&!m.id.startsWith("temp_"))patchStatus([m.id],"delivered");patchStatus([tempId],"delivered");},
+      onDelivered:messageId=>{const m=msgsRef.current.find(x=>x.id===messageId||x._tempId===messageId);patchStatus([messageId,m?.id],"delivered");},
       onRead:uid=>{if(uid!==currentUser.id)markOurRead();},
       onTyping:(uid,isTy,uname)=>{if(uid===otherUser?.id){setTyping({isTyping:isTy,userName:uname||otherUser?.full_name||"User"});if(isTy&&isAtBottom.current)setTimeout(scrollToBottom,100);}},
     });

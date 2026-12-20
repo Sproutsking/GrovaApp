@@ -498,6 +498,7 @@ class DMMessageService {
           tempId,
           realId: savedMessage.id,
           created_at: savedMessage.created_at,
+          sender_id: senderId,
         });
         this._triggerDmPush(conversationId, senderId, messageContent, savedMessage.id);
       }
@@ -571,6 +572,7 @@ class DMMessageService {
           tempId,
           realId: savedMessage.id,
           created_at: savedMessage.created_at,
+          sender_id: senderId,
         });
       }
 
@@ -625,29 +627,18 @@ class DMMessageService {
     }
   }
 
-  async markDelivered(messageId) {
-    try {
-      const { error } = await supabase
-        .from("messages")
-        .update({ delivered: true })
-        .eq("id", messageId)
-        .eq("delivered", false);
-      if (error) throw error;
-    } catch (err) {
-      console.warn("[DM] markDelivered:", err);
-    }
-  }
-
   async acknowledgeDelivered(messageId) {
     if (!messageId) return false;
-    const { error } = await supabase.rpc("mark_direct_message_delivered", {
-      p_message_id: messageId,
-    });
-    if (error) {
+    try {
+      const { error } = await supabase.rpc("mark_direct_message_delivered", {
+        p_message_id: messageId,
+      });
+      if (error) throw error;
+      return true;
+    } catch (error) {
       console.error("[DM] Could not acknowledge delivered message:", error);
       return false;
     }
-    return true;
   }
 
   async markRead(conversationId, userId) {
@@ -807,6 +798,18 @@ class DMMessageService {
           id: payload.realId,
           created_at: payload.created_at,
         });
+        const confirmedMessage = conversationState.getMessages(conversationId)
+          .find((message) => message.id === payload.realId);
+        const senderId = payload.sender_id || confirmedMessage?.sender_id;
+        if (payload.realId && senderId && senderId !== this.userId) {
+          this.acknowledgeDelivered(payload.realId);
+          this._sendBroadcast(channel, "message_delivered", {
+            tempId: payload.tempId,
+            message_id: payload.realId,
+            conversation_id: conversationId,
+            recipient_id: this.userId,
+          });
+        }
       })
       .on("broadcast", { event: "message_media_updated" }, ({ payload }) => {
         if (!payload?.messageId) return;
@@ -838,13 +841,15 @@ class DMMessageService {
         if (payload.recipient_id === this.userId) return;
         const msgs = conversationState.getMessages(conversationId);
         const msg = msgs.find(
-          (m) => m.id === payload.tempId || m._tempId === payload.tempId,
+          (m) =>
+            (payload.message_id && m.id === payload.message_id)
+            || m.id === payload.tempId
+            || m._tempId === payload.tempId,
         );
         if (msg?.id) {
-          if (!msg._tempId) this.markDelivered(msg.id);
           conversationState.updateMessage(msg.id, { delivered: true });
         }
-        notify("onDelivered", payload.tempId);
+        notify("onDelivered", payload.message_id || payload.tempId);
       })
       .on("broadcast", { event: "message_read" }, ({ payload }) => {
         if (payload.user_id !== this.userId) {

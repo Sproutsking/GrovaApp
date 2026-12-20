@@ -139,6 +139,21 @@ const MessageAttachments = ({ message, onImageClick }) => {
   );
 };
 
+export const formatUnreadDividerLabel = (timestamp, now = new Date()) => {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return "UNREAD MESSAGES";
+
+  const time = `${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, "0")} ${date.getHours() >= 12 ? "PM" : "AM"}`;
+  if (date.toDateString() === now.toDateString()) return `TODAY · ${time}`;
+
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return `YESTERDAY · ${time}`;
+
+  const options = { month: "short", day: "numeric" };
+  if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+  return `${date.toLocaleDateString(undefined, options).toUpperCase()} · ${time}`;
+};
+
 const MessageList = ({
   messages,
   pendingMessages,
@@ -179,12 +194,12 @@ const MessageList = ({
   olderMessagesError = "",
   onLoadOlderMessages,
 }) => {
-  const formatTime = (d) => {
-    if (!d) return "";
-    const date = new Date(d);
-    const h = date.getHours() % 12 || 12;
-    const m = date.getMinutes().toString().padStart(2, "0");
-    return `${h}:${m} ${date.getHours() >= 12 ? "PM" : "AM"}`;
+  const formatTime = (timestamp) => {
+    if (!timestamp) return "";
+    const date = new Date(timestamp);
+    const hours = date.getHours() % 12 || 12;
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    return `${hours}:${minutes} ${date.getHours() >= 12 ? "PM" : "AM"}`;
   };
 
   const getAvatar = (user) => {
@@ -405,11 +420,11 @@ const MessageList = ({
               <div
                 data-new-message-divider
                 role="separator"
-                aria-label={`New messages, ${formatTime(msg.created_at)}`}
+                aria-label={`Unread messages starting ${formatUnreadDividerLabel(msg.created_at).replace(" · ", " at ")}`}
                 style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 6px", color: "#fb7185", fontSize: 12, fontWeight: 800, letterSpacing: ".04em" }}
               >
                 <span style={{ height: 1, flex: 1, background: "rgba(251,113,133,.62)" }} />
-                <span>NEW MESSAGES · {formatTime(msg.created_at)}</span>
+                <span>{formatUnreadDividerLabel(msg.created_at)}</span>
                 <span style={{ height: 1, flex: 1, background: "rgba(251,113,133,.62)" }} />
               </div>
             )}
