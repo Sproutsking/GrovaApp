@@ -51,7 +51,13 @@ export const DirectMessagePoll = ({ messageId, poll, isPending = false }) => {
   const totalVotes = Number(results?.totalVotes || 0);
 
   return (
-    <section className="cv-poll-card" aria-label="Chat poll">
+    <section
+      className="cv-poll-card"
+      aria-label="Chat poll"
+      onClick={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+      onContextMenu={(event) => event.stopPropagation()}
+    >
       <div className="cv-poll-eyebrow"><BarChart3 size={15} /> Quick poll</div>
       <h3 className="cv-poll-question">{poll.question}</h3>
       <div className="cv-poll-options">

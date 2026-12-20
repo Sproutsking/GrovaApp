@@ -16,6 +16,7 @@ import groupDMService from "../../services/messages/groupDMService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import MessageStatusIcon from "./MessageStatusIcon";
 import { getDirectMessagePollPreview } from "../../services/messages/directMessagePoll";
+import { getStatusReplyPreview } from "../../services/messages/statusReplyMessage";
 
 const ConversationList = ({
   currentUserId,
@@ -239,7 +240,10 @@ const ConversationList = ({
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(content.trim()))
       return "Start a conversation";
     const isMe = lm.sender_id === currentUserId;
-    return `${isMe ? "You: " : ""}${(getDirectMessagePollPreview(content) || content).slice(0, 60)}`;
+    const preview = getStatusReplyPreview(content)
+      || getDirectMessagePollPreview(content)
+      || content;
+    return `${isMe ? "You: " : ""}${preview.slice(0, 60)}`;
   }, [typingMap, currentUserId]);
 
   const getLastMessageStatus = useCallback((conv) => {

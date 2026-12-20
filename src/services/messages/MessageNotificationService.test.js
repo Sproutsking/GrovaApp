@@ -2,6 +2,7 @@ import messageNotificationService from "./MessageNotificationService";
 import dmMessageService from "./dmMessageService";
 import conversationState from "./ConversationStateManager";
 import { supabase } from "../config/supabase";
+import { createDirectMessagePollContent } from "./directMessagePoll";
 
 jest.mock("../config/supabase", () => ({
   supabase: {
@@ -176,5 +177,21 @@ describe("MessageNotificationService delivery receipts", () => {
     });
 
     expect(vibrate).toHaveBeenCalledWith([120, 70, 120, 70, 280]);
+  });
+
+  it("uses a readable poll summary in DM notifications", async () => {
+    const addToast = jest.fn();
+    await messageNotificationService.init("recipient-1", addToast);
+
+    messageNotificationService.triggerDmToast({
+      messageId: "poll-message-1",
+      conversationId: "conversation-1",
+      senderId: "sender-1",
+      message: createDirectMessagePollContent("Pick a winner", ["A", "B"]),
+    });
+
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
+      message: "📊 Poll: Pick a winner",
+    }));
   });
 });

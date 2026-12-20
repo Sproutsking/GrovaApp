@@ -1,7 +1,16 @@
 export const DIRECT_MESSAGE_POLL_PREFIX = "__GROVA_DM_POLL_V1__:";
+const LEGACY_DIRECT_MESSAGE_POLL_PREFIX = "_GROVA_DM_POLL_V1_:";
 const MAX_QUESTION_LENGTH = 120;
 const MAX_OPTION_LENGTH = 80;
 const MAX_OPTIONS = 6;
+
+const getDirectMessagePollPrefix = (content) => {
+  if (typeof content !== "string") return null;
+  return [DIRECT_MESSAGE_POLL_PREFIX, LEGACY_DIRECT_MESSAGE_POLL_PREFIX]
+    .find((prefix) => content.startsWith(prefix)) || null;
+};
+
+export const isDirectMessagePollContent = (content) => Boolean(getDirectMessagePollPrefix(content));
 
 export const createDirectMessagePollContent = (question, options) => {
   const cleanQuestion = String(question || "").trim();
@@ -30,12 +39,11 @@ export const createDirectMessagePollContent = (question, options) => {
 };
 
 export const parseDirectMessagePoll = (content) => {
-  if (typeof content !== "string" || !content.startsWith(DIRECT_MESSAGE_POLL_PREFIX)) {
-    return null;
-  }
+  const prefix = getDirectMessagePollPrefix(content);
+  if (!prefix) return null;
 
   try {
-    const poll = JSON.parse(content.slice(DIRECT_MESSAGE_POLL_PREFIX.length));
+    const poll = JSON.parse(content.slice(prefix.length));
     if (poll?.version !== 1 || typeof poll.question !== "string" || !Array.isArray(poll.options)) {
       return null;
     }
@@ -46,9 +54,7 @@ export const parseDirectMessagePoll = (content) => {
 };
 
 export const getDirectMessagePollPreview = (content) => {
-  if (typeof content !== "string" || !content.startsWith(DIRECT_MESSAGE_POLL_PREFIX)) {
-    return null;
-  }
+  if (!isDirectMessagePollContent(content)) return null;
   const poll = parseDirectMessagePoll(content);
   return poll ? `📊 Poll: ${poll.question}` : "📊 Poll";
 };

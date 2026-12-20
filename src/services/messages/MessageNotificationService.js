@@ -21,6 +21,8 @@ import callService from "./callService";
 import pushService from "../notifications/pushService";
 import dmMessageService from "./dmMessageService";
 import conversationState from "./ConversationStateManager";
+import { getDirectMessagePollPreview } from "./directMessagePoll";
+import { getStatusReplyPreview } from "./statusReplyMessage";
 
 const DM_VIBRATION_PATTERN = [120, 70, 120, 70, 280];
 
@@ -124,6 +126,7 @@ class MessageNotificationService {
       navigator.vibrate(DM_VIBRATION_PATTERN);
     }
 
+    const message = data.message || data.content || "";
     const toast = {
       id: key || `toast_${Date.now()}`,
       conversationId: data.conversationId,
@@ -132,7 +135,9 @@ class MessageNotificationService {
       senderName: data.senderName || "Someone",
       senderAvatar: data.senderAvatar || null,
       senderAvatarId: data.senderAvatarId || null,
-      message: data.message || data.content || "",
+      message: getStatusReplyPreview(message)
+        || getDirectMessagePollPreview(message)
+        || message,
       messageType: data.messageType || "text",
       duration: 5000,
     };

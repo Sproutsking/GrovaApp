@@ -31,7 +31,10 @@ import MessageDeletionControls from "./MessageDeletionControls";
 import DirectMessagePoll, { DirectMessagePollModal } from "./DirectMessagePoll";
 import { VerifiedBadgeCircle } from "../Shared/VerifiedBadges";
 import { parseCommunityInviteMessage } from "../../utils/communityInviteMessage";
-import { DIRECT_MESSAGE_POLL_PREFIX, parseDirectMessagePoll } from "../../services/messages/directMessagePoll";
+import {
+  isDirectMessagePollContent,
+  parseDirectMessagePoll,
+} from "../../services/messages/directMessagePoll";
 
 // ─── GIF helpers ──────────────────────────────────────────────────────────────
 const FALLBACK_GIFS = [
@@ -260,7 +263,7 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
       return <span className="cv-bad">[message unavailable]</span>;
     if(c.startsWith("↩ Replying to status:")){const m=c.match(/↩ Replying to status: "(.+)"/);return(<span><span style={{color:"#84cc16",fontSize:12,display:"block",marginBottom:3}}>↩ Status reply</span>{m?<em style={{opacity:.7}}>{`"${m[1]}"`}</em>:c}</span>);}
     if(c.startsWith("↗ Forwarded message")){const lines=c.split("\n");return(<span className="cv-forwarded"><span className="cv-forwarded-label">↗ Forwarded message</span><span className="cv-forwarded-body">{lines.slice(1).join("\n")}</span></span>);}
-    if(c.startsWith(DIRECT_MESSAGE_POLL_PREFIX)){
+    if(isDirectMessagePollContent(c)){
       const poll = parseDirectMessagePoll(c);
       return poll
         ? <DirectMessagePoll messageId={opts.messageId} poll={poll} isPending={opts.pending}/>

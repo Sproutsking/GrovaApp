@@ -22,6 +22,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { supabase } from "../config/supabase";
+import { createStatusReplyMessage } from "./statusReplyMessage";
 
 // ── Lazy cache (avoids circular import) ──────────────────────────────────────
 let _cache = null;
@@ -568,11 +569,7 @@ class StatusUpdateService {
   // ══════════════════════════════════════════════════════════════════════════
 
   getReplyPayload(status, replyText) {
-    const author  = status?.profile?.username || status?.profile?.full_name || "someone";
-    const preview = status?.text
-      ? `"${status.text.slice(0, 60)}${status.text.length > 60 ? "…" : ""}"`
-      : status?.media_type === "video" ? "🎥 video status" : "📷 photo status";
-    return `↩ Replied to @${author}'s status ${preview}:\n\n${replyText}`;
+    return createStatusReplyMessage(status, replyText);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

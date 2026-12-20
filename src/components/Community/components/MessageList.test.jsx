@@ -1,6 +1,8 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import MessageList, { formatUnreadDividerLabel } from "./MessageList";
+import { createDirectMessagePollContent } from "../../../services/messages/directMessagePoll";
+import { createStatusReplyMessage } from "../../../services/messages/statusReplyMessage";
 
 jest.mock("../../../services/shared/mediaUrlService", () => ({
   resolveAvatarUrl: jest.fn(() => null),
@@ -94,6 +96,44 @@ describe("MessageList presentation", () => {
     const separator = getByRole("separator");
     expect(separator.textContent).toContain("TODAY · 1:29 AM");
     expect(separator.getAttribute("aria-label")).toBe("Unread messages starting TODAY at 1:29 AM");
+  });
+
+  it("renders direct-message polls as interactive cards instead of serialized text", () => {
+    const content = createDirectMessagePollContent(
+      "Who is the greatest football player?",
+      ["Messi", "Ronaldo"],
+    );
+    const { container } = renderList([
+      makeMessage({ content, _optimistic: true }),
+    ], "direct");
+
+    expect(screen.getByRole("region", { name: "Chat poll" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Who is the greatest football player?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Messi/ })).toBeTruthy();
+    expect(container.textContent).not.toContain("__GROVA_DM_POLL_V1__:");
+  });
+
+  it("renders older single-underscore polls in the same card", () => {
+    const content = '_GROVA_DM_POLL_V1_:{"version":1,"question":"Greatest player?","options":["Messi","Ronaldo"]}';
+    renderList([makeMessage({ content, _optimistic: true })], "direct");
+
+    expect(screen.getByRole("region", { name: "Chat poll" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Greatest player?" })).toBeTruthy();
+  });
+
+  it("renders status replies as dashed embeds above their reply text", () => {
+    const content = createStatusReplyMessage({
+      profile: { username: "sprouts_king" },
+      text: "The process",
+    }, "I will not forget.");
+    const { container } = renderList([
+      makeMessage({ content }),
+    ], "direct");
+    const statusReply = screen.getByRole("note", { name: "Reply to status by sprouts_king" });
+
+    expect(statusReply.classList.contains("status-reply-quote")).toBe(true);
+    expect(statusReply.querySelector("strong").textContent).toBe("The process");
+    expect(container.textContent).toContain("I will not forget.");
   });
 
   it("allows persisted messages to be selected and reports the selected message", () => {

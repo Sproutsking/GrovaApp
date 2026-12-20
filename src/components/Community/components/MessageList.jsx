@@ -11,6 +11,9 @@ import WelcomeMemberCard, { getWelcomeMemberId } from "../verification/WelcomeMe
 import { COMMUNITY_MENTION_PATTERN, resolveCommunityMention } from "../communityMentions";
 import MessageStatusIcon from "../../Messages/MessageStatusIcon";
 import { AudioMessagePlayer } from "../../Messages/VoiceNotePlayer";
+import DirectMessagePoll from "../../Messages/DirectMessagePoll";
+import { parseDirectMessagePoll } from "../../../services/messages/directMessagePoll";
+import { parseStatusReplyMessage } from "../../../services/messages/statusReplyMessage";
 
 const ANNOUNCEMENT_BORDER_STYLES = new Set(["solid", "double", "dashed", "glow"]);
 const ANNOUNCEMENT_COLORS = new Set(["#9cff00", "#38bdf8", "#f59e0b", "#f472b6", "#a78bfa"]);
@@ -366,6 +369,9 @@ const MessageList = ({
           const welcomeMemberId = getWelcomeMemberId(msg.content);
           const messageTitle = announcement?.title || "";
           const messageBody = announcementMatch?.[2] || postReplyMatch?.[2] || String(msg.content || "").replace(/^\[\[welcome-member:[^\]]+\]\]\n?/, "");
+          const directMessagePoll = isDirectMessage ? parseDirectMessagePoll(messageBody) : null;
+          const statusReply = isDirectMessage ? parseStatusReplyMessage(messageBody) : null;
+          const visibleMessageBody = statusReply ? statusReply.replyText : messageBody;
           const messageAttachments = getMessageAttachments(msg);
           const hasMessageMedia = messageAttachments.length > 0;
           const hasAttachments = hasMessageMedia;
@@ -374,8 +380,10 @@ const MessageList = ({
           const hasVisualAttachments = messageAttachments.some((attachment) => (
             attachment?.type === "image" || attachment?.type === "video"
           ));
-          const showMessageBody = !(hasMessageMedia && messageBody.trim().toLowerCase() === "attachment");
-          const externalUrls = getExternalUrls(messageBody);
+          const showMessageBody = Boolean(visibleMessageBody.trim())
+            && !(hasMessageMedia && visibleMessageBody.trim().toLowerCase() === "attachment");
+          const hasRenderableBody = Boolean(directMessagePoll || statusReply || showMessageBody);
+          const externalUrls = directMessagePoll ? [] : getExternalUrls(visibleMessageBody);
           const communityMember = communityMembers.find((member) => String(member.user_id || member.user?.id) === String(msg.user_id));
           const senderProfile = msg.user || communityMember?.user || (isMe ? currentUser : null);
           const senderName = senderProfile?.full_name
@@ -473,7 +481,7 @@ const MessageList = ({
                 </div>
               ) : null}>
                 {({ reactionRow }) => <>
-                  <div className={`msg-bubble ${isMe ? "me" : "them"} ${showTail ? `has-tail ${isDirectMessage ? "tail-bottom" : "tail-top"}` : ""}${hasAttachments ? " has-attachments" : ""}${hasImageOnlyAttachments && !showMessageBody ? " has-image-only" : ""}${hasVisualAttachments ? " has-visual-attachments" : ""}${showMessageBody ? " has-message-body" : ""}${externalUrls.length ? " has-external-preview" : ""}${announcement ? ` announcement-border-${announcement.borderStyle}` : ""}`} style={{ margin: 0, ...(announcement ? { "--announcement-color": announcement.borderColor } : {}) }}>
+                  <div className={`msg-bubble ${isMe ? "me" : "them"} ${showTail ? `has-tail ${isDirectMessage ? "tail-bottom" : "tail-top"}` : ""}${hasAttachments ? " has-attachments" : ""}${hasImageOnlyAttachments && !hasRenderableBody ? " has-image-only" : ""}${hasVisualAttachments ? " has-visual-attachments" : ""}${hasRenderableBody ? " has-message-body" : ""}${externalUrls.length ? " has-external-preview" : ""}${announcement ? ` announcement-border-${announcement.borderStyle}` : ""}`} style={{ margin: 0, ...(announcement ? { "--announcement-color": announcement.borderColor } : {}) }}>
                   {!isDirectMessage && <div className={`msg-card-header ${isMe ? "outgoing" : "incoming"}`}>
                     {showSenderHeader && (
                       <button className="msg-user-name" style={{ color: communityNameColor || undefined, fontFamily: nameDesign.font?.family, fontWeight: nameDesign.font?.weight, letterSpacing: nameDesign.font?.spacing }} onClick={() => onProfileClick?.(senderProfile)}>
@@ -512,8 +520,21 @@ const MessageList = ({
                       </div>
                     </button>
                   )}
+                  {statusReply && (
+                    <div className="msg-reply-quote status-reply-quote" role="note" aria-label={`Reply to status${statusReply.author ? ` by ${statusReply.author}` : ""}`}>
+                      <span>STATUS REPLY{statusReply.author ? ` · ${statusReply.author}` : ""}</span>
+                      <strong>{statusReply.text || (statusReply.mediaType === "video" ? "Video status" : statusReply.mediaType === "image" ? "Photo status" : "Status")}</strong>
+                    </div>
+                  )}
+                  {directMessagePoll && (
+                    <DirectMessagePoll
+                      messageId={msg.id}
+                      poll={directMessagePoll}
+                      isPending={Boolean(msg._optimistic || String(msg.id || "").startsWith("temp_"))}
+                    />
+                  )}
                   {messageTitle && <div className="announcement-title">{messageTitle}</div>}
-                  {showMessageBody && <div className="msg-content">{parseSharedContent(messageBody) ? <SharedContentMessage onNavigate={onNavigate}>{messageBody}</SharedContentMessage> : renderContent(messageBody)}</div>}
+                  {showMessageBody && !directMessagePoll && <div className="msg-content">{parseSharedContent(visibleMessageBody) ? <SharedContentMessage onNavigate={onNavigate}>{visibleMessageBody}</SharedContentMessage> : renderContent(visibleMessageBody)}</div>}
                   <MessageAttachments message={msg} onImageClick={(items, index) => openMessageImage(msg, items, index)} />
                   {msg._attachmentFailed && <div className="msg-attachment-failed" role="status">Attachment failed to upload</div>}
                   {externalUrls.map((url) => (
@@ -715,6 +736,8 @@ const MessageList = ({
         .msg-swipe-reply{position:absolute;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(156,255,0,.14);border:1px solid rgba(156,255,0,.4);color:#9cff00;font-size:calc((17px) + 1px);pointer-events:none}
         .msg-swipe-reply.incoming{left:-2px}.msg-swipe-reply.outgoing{right:-2px}
         .msg-reply-quote{display:flex;flex-direction:column;gap:2px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-bottom:4px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--reply-color,#9cff00) 28%, transparent);border-left:3px solid var(--reply-color,#9cff00);background:linear-gradient(135deg,color-mix(in srgb,var(--reply-color,#9cff00) 13%, transparent),rgba(255,255,255,.035));border-radius:8px;color:var(--text-secondary);font-size:calc((11px) + 1px);line-height:1.3;transition:transform .18s ease,box-shadow .18s ease,background .18s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden}
+        .msg-reply-quote.status-reply-quote{border:1px dashed color-mix(in srgb,var(--reply-color,#9cff00) 38%, transparent);border-left:3px dashed #9cff00;cursor:default;text-align:left}
+        .msg-reply-quote.status-reply-quote strong{overflow:hidden;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
         .msg-reply-quote.reply-tier-silver{border-left-color:#cbd5e1;background:linear-gradient(135deg,rgba(148,163,184,.13),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(148,163,184,.18)}
         .msg-reply-quote.reply-tier-gold{border-left-color:#fbbf24;background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(251,191,36,.18)}
         .msg-reply-quote.reply-tier-diamond{border-left-color:#7dd3fc;background:linear-gradient(135deg,rgba(125,211,252,.15),rgba(167,139,250,.09));box-shadow:inset 0 0 0 1px rgba(125,211,252,.2),0 0 12px rgba(125,211,252,.12)}

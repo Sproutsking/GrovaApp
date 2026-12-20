@@ -51,6 +51,7 @@ describe("direct message polls", () => {
   });
 
   it("submits a vote and renders poll counts", async () => {
+    const onMessageClick = jest.fn();
     pollService.getResults.mockResolvedValue({
       totalVotes: 1,
       selectedOption: null,
@@ -68,15 +69,18 @@ describe("direct message polls", () => {
       ],
     });
     render(
-      <DirectMessagePoll
-        messageId="message-1"
-        poll={{ question: "Join?", options: ["Yes", "No"] }}
-      />,
+      <div onClick={onMessageClick}>
+        <DirectMessagePoll
+          messageId="message-1"
+          poll={{ question: "Join?", options: ["Yes", "No"] }}
+        />
+      </div>,
     );
 
     fireEvent.click(await screen.findByRole("button", { name: /No/ }));
 
     await waitFor(() => expect(pollService.vote).toHaveBeenCalledWith("message-1", 1));
     expect(await screen.findByText("2 votes")).toBeInTheDocument();
+    expect(onMessageClick).not.toHaveBeenCalled();
   });
 });
