@@ -1,10 +1,11 @@
 import React from "react";
-import { Globe, ShieldCheck, UserRound } from "lucide-react";
+import { Globe, Lock, ShieldCheck, UserRound } from "lucide-react";
 
 export const POST_AUDIENCES = [
   { value: "public", label: "Public", detail: "Anyone can see this post", Icon: Globe },
   { value: "followers", label: "Followers", detail: "People who follow you", Icon: UserRound },
   { value: "verified", label: "Verified", detail: "Verified members only", Icon: ShieldCheck },
+  { value: "private", label: "Only me", detail: "Only you can see this post", Icon: Lock },
 ];
 
 export const getPostAudienceOption = (value) =>

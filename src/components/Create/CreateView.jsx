@@ -867,6 +867,11 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
 
         {/* ── HEADER ── */}
         <div className="studio-header">
+          <div className="studio-heading">
+            <div className="studio-kicker"><span className="studio-live-dot" /> XEEVIA / CREATOR STUDIO</div>
+            <h1 className="studio-title">Create something worth sharing</h1>
+            <p className="studio-subtitle">Posts · Reels · Culture · Stories</p>
+          </div>
           <div className="studio-header-actions">
             <button className="drafts-btn" onClick={() => setShowDrafts(true)}>
               <FileText size={14} /><span>My Drafts</span>
@@ -1087,7 +1092,11 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
             <div className="form-group">
               <label className="form-label"><Users size={12} /> Audience</label>
               <PostAudiencePicker value={postAudience} onChange={setPostAudience} disabled={loading} />
-              <small className="create-audience-note">This controls who can view the post in Grova. Linked platforms use their own account defaults.</small>
+              <small className="create-audience-note">
+                {postAudience === "private"
+                  ? "Only you can view this post on Grova. External platforms use their own privacy settings."
+                  : "This controls who can view the post in Grova. Linked platforms use their own account defaults."}
+              </small>
             </div>
 
             {/* [D2] Distribution — post tab */}

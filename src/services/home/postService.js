@@ -17,7 +17,7 @@ import cacheService from "../shared/cacheService";
 import pushService from "../notifications/pushService";
 import xrcService, { XRC_EVENTS, STREAM_TYPES } from "../xrc";
 
-const VALID_POST_AUDIENCES = new Set(["public", "followers", "verified"]);
+const VALID_POST_AUDIENCES = new Set(["public", "followers", "verified", "private"]);
 
 // ── Push helper — never throws ────────────────────────────────────────────────
 async function _sendPush(params) {
@@ -42,13 +42,20 @@ async function _getPostOwner(postId) {
   }
 }
 
+async function _getViewerId() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session?.user?.id || "anonymous";
+}
+
 class PostService {
   // ── getPosts ────────────────────────────────────────────────────────────
   async getPosts(filters = {}, offset = 0, limit = 20) {
     try {
       const { userId = null, category = null, includeCulture = false } = filters;
+      const viewerId = await _getViewerId();
 
-      const cacheKey = `posts:${userId || "all"}:${category || "all"}:${includeCulture ? "with-culture" : "without-culture"}:${offset}:${limit}`;
+      const cacheKey = `posts:${viewerId}:${userId || "all"}:${category || "all"}:${includeCulture ? "with-culture" : "without-culture"}:${offset}:${limit}`;
       const cached = cacheService.get(cacheKey);
       if (cached) return cached;
 
@@ -88,7 +95,8 @@ class PostService {
   // ── getPost ──────────────────────────────────────────────────────────────
   async getPost(postId) {
     try {
-      const cacheKey = `post:${postId}`;
+      const viewerId = await _getViewerId();
+      const cacheKey = `post:${viewerId}:${postId}`;
       const cached = cacheService.get(cacheKey);
       if (cached) return cached;
 

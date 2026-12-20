@@ -39,7 +39,7 @@ class CreateService {
         content, images, videos, category, isTextCard, textCardMetadata,
         cardCaption, linkDisplayMode, audience = "public",
       } = postData;
-      if (!["public", "followers", "verified"].includes(audience)) {
+      if (!["public", "followers", "verified", "private"].includes(audience)) {
         throw new Error("Choose a valid post audience.");
       }
 

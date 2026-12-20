@@ -5,7 +5,7 @@ import xrcService, { XRC_EVENTS } from "../xrc";
 jest.mock("../config/supabase", () => ({
   __esModule: true,
   supabase: {
-    auth: { getUser: jest.fn() },
+    auth: { getUser: jest.fn(), getSession: jest.fn() },
     rpc: jest.fn(),
     from: jest.fn(),
   },
@@ -66,6 +66,7 @@ describe("postService.getPosts", () => {
     });
     query.then = (resolve, reject) => Promise.resolve({ data: [], error: null }).then(resolve, reject);
     supabase.from.mockReturnValue(query);
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
     require("../shared/cacheService").default.get.mockReturnValue(null);
   });
 
@@ -84,6 +85,46 @@ describe("postService.getPosts", () => {
     const query = supabase.from.mock.results[0].value;
     expect(query.eq).toHaveBeenCalledWith("category", "Culture");
     expect(query.or).not.toHaveBeenCalled();
+  });
+
+  it("does not reuse another viewer's cached feed posts", async () => {
+    const cache = require("../shared/cacheService").default;
+    cache.get.mockImplementation((key) =>
+      key === "posts:all:all:without-culture:0:20" ? [{ id: "private-post" }] : null,
+    );
+    supabase.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: "viewer-2" } } },
+      error: null,
+    });
+
+    await postService.getPosts();
+
+    expect(cache.get).toHaveBeenCalledWith(
+      "posts:viewer-2:all:all:without-culture:0:20",
+    );
+    expect(supabase.from).toHaveBeenCalledWith("posts");
+  });
+
+  it("does not reuse another viewer's cached single post", async () => {
+    const cache = require("../shared/cacheService").default;
+    cache.get.mockImplementation((key) =>
+      key === "post:post-1" ? { id: "private-post" } : null,
+    );
+    supabase.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: "viewer-2" } } },
+      error: null,
+    });
+    const query = {};
+    ["select", "eq", "is"].forEach((method) => {
+      query[method] = jest.fn(() => query);
+    });
+    query.single = jest.fn().mockResolvedValue({ data: { id: "post-1" }, error: null });
+    supabase.from.mockReturnValue(query);
+
+    await postService.getPost("post-1");
+
+    expect(cache.get).toHaveBeenCalledWith("post:viewer-2:post-1");
+    expect(supabase.from).toHaveBeenCalledWith("posts");
   });
 });
 
@@ -104,14 +145,14 @@ describe("postService.updatePost audience", () => {
     });
     query.single = jest.fn()
       .mockResolvedValueOnce({ data: { user_id: "owner-1" }, error: null })
-      .mockResolvedValueOnce({ data: { id: "post-1", audience: "followers" }, error: null });
+      .mockResolvedValueOnce({ data: { id: "post-1", audience: "private" }, error: null });
     supabase.from.mockReturnValue(query);
 
-    await expect(postService.updatePost("post-1", { audience: "followers" }))
-      .resolves.toMatchObject({ audience: "followers" });
+    await expect(postService.updatePost("post-1", { audience: "private" }))
+      .resolves.toMatchObject({ audience: "private" });
 
     expect(query.update).toHaveBeenCalledWith({
-      audience: "followers",
+      audience: "private",
       updated_at: expect.any(String),
     });
     expect(XRC_EVENTS.postEdited).toHaveBeenCalledWith("post-1", "owner-1", ["audience"]);
@@ -123,7 +164,7 @@ describe("postService.updatePost audience", () => {
   });
 
   it("rejects unsupported audience values before attempting a database update", async () => {
-    await expect(postService.updatePost("post-1", { audience: "private" }))
+    await expect(postService.updatePost("post-1", { audience: "close_friends" }))
       .rejects.toThrow("Choose a valid post audience.");
 
     expect(supabase.from).not.toHaveBeenCalled();
