@@ -17,6 +17,7 @@ import pushService from "../notifications/pushService";
 import uploadService from "../upload/uploadService";
 import { validateMessageAttachments } from "./attachmentPolicy";
 import messageDeletionService from "./messageDeletionService";
+import { getDirectMessagePollPreview } from "./directMessagePoll";
 
 class DMMessageService {
   constructor() {
@@ -708,13 +709,14 @@ class DMMessageService {
       const notifId = messageId
         ? `dm_${messageId}`
         : `dm_${conversationId}_${Date.now()}`;
+      const messagePreview = getDirectMessagePollPreview(content) || content;
 
       await pushService.sendPushToUser({
         recipientUserId: recipientId,
         actorUserId: senderId, // [PUSH-1] was missing — caused self-notif misfires
         type: "dm",
         title: senderName,
-        message: content.slice(0, 200),
+        message: messagePreview.slice(0, 200),
         entityId: conversationId,
         metadata: {
           // [PUSH-2] flat — no nested data key

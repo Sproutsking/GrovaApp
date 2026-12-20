@@ -28,8 +28,10 @@ import UserProfileModal from "../Modals/UserProfileModal";
 import MessageList from "../Community/components/MessageList";
 import CommunityMessageInput from "../Community/components/CommunityMessageInput";
 import MessageDeletionControls from "./MessageDeletionControls";
+import DirectMessagePoll, { DirectMessagePollModal } from "./DirectMessagePoll";
 import { VerifiedBadgeCircle } from "../Shared/VerifiedBadges";
 import { parseCommunityInviteMessage } from "../../utils/communityInviteMessage";
+import { DIRECT_MESSAGE_POLL_PREFIX, parseDirectMessagePoll } from "../../services/messages/directMessagePoll";
 
 // ─── GIF helpers ──────────────────────────────────────────────────────────────
 const FALLBACK_GIFS = [
@@ -258,6 +260,12 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
       return <span className="cv-bad">[message unavailable]</span>;
     if(c.startsWith("↩ Replying to status:")){const m=c.match(/↩ Replying to status: "(.+)"/);return(<span><span style={{color:"#84cc16",fontSize:12,display:"block",marginBottom:3}}>↩ Status reply</span>{m?<em style={{opacity:.7}}>{`"${m[1]}"`}</em>:c}</span>);}
     if(c.startsWith("↗ Forwarded message")){const lines=c.split("\n");return(<span className="cv-forwarded"><span className="cv-forwarded-label">↗ Forwarded message</span><span className="cv-forwarded-body">{lines.slice(1).join("\n")}</span></span>);}
+    if(c.startsWith(DIRECT_MESSAGE_POLL_PREFIX)){
+      const poll = parseDirectMessagePoll(c);
+      return poll
+        ? <DirectMessagePoll messageId={opts.messageId} poll={poll} isPending={opts.pending}/>
+        : <span className="cv-bad">[poll unavailable]</span>;
+    }
     const communityInvite = parseCommunityInviteMessage(c);
     if (communityInvite) {
       const bannerUrl = communityInvite.bannerId
@@ -354,7 +362,7 @@ const MessageRow = memo(({ msg, isMe, showAv, showTail, avatarUrl, otherName, ot
           replyTier={replyTier}
           replyColor={replyColor}
         />}
-        <div className="cv-content">{renderContent(msg.content, { showSender: !!showAv || isMe })}</div>
+        <div className="cv-content">{renderContent(msg.content, { showSender: !!showAv || isMe, messageId: msg.id, pending: msg._optimistic })}</div>
         {msg.reactions && Object.keys(msg.reactions).length > 0 && <div className="cv-reactions">{Object.entries(msg.reactions).map(([emoji, data]) => <button key={emoji} className={`cv-reaction-pill${data.users?.includes(currentUserId) ? " cv-reaction-pill-on" : ""}`} onClick={() => onReaction?.(emoji)}>{emoji} {data.count}</button>)}</div>}
         <div className={`cv-meta${isMe?" cv-meta-me":""}`}>
           <span className="cv-time">{fmtTime(msg.created_at)}</span>
@@ -472,6 +480,7 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
   const [selectedMessageIds, setSelectedMessageIds] = useState([]);
   const [profileTarget, setProfileTarget] = useState(null);
   const [messageInput, setMessageInput] = useState("");
+  const [showPollComposer, setShowPollComposer] = useState(false);
 
   const endRef=useRef(null); const containerRef=useRef(null);
   const tyTO=useRef(null); const isAtBottom=useRef(true);
@@ -862,6 +871,11 @@ const ChatViewInner = ({ conversation, currentUser, focusComposer = false, onBac
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         members={[currentUser, otherUser]}
+        onCreatePoll={() => setShowPollComposer(true)}
+      />}
+      {showPollComposer && <DirectMessagePollModal
+        onClose={() => setShowPollComposer(false)}
+        onSubmit={(content) => handleSend(content)}
       />}
       {profileTarget && <UserProfileModal user={profileTarget} currentUser={currentUser} onClose={() => setProfileTarget(null)} />}
       <style>{CV_CSS}</style>
@@ -987,6 +1001,20 @@ export const CV_CSS = `
 .cv-forwarded{display:flex;flex-direction:column;gap:5px;padding:7px 9px;border-left:3px solid #84cc16;background:linear-gradient(135deg,rgba(132,204,22,.14),rgba(132,204,22,.04));border-radius:0 8px 8px 0;white-space:pre-wrap;box-shadow:inset 0 1px rgba(255,255,255,.05);}
 .cv-forwarded-label{font-size:calc((10px) + 1px);font-weight:800;color:#9cff00;letter-spacing:.2px;}
 .cv-forwarded-body{font-size:calc((13px) + 1px);color:inherit;}
+.cv-poll-card{width:min(360px,100%);box-sizing:border-box;padding:12px;border:1px solid rgba(156,255,0,.2);border-radius:12px;background:linear-gradient(145deg,rgba(8,19,10,.88),rgba(7,11,8,.96));text-align:left;box-shadow:inset 0 1px rgba(255,255,255,.04);}
+.cv-poll-eyebrow{display:flex;align-items:center;gap:6px;color:#a8e979;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;}
+.cv-poll-question{margin:8px 0 11px;color:#f3f8f0;font-size:14px;line-height:1.4;white-space:normal;}
+.cv-poll-options{display:flex;flex-direction:column;gap:7px;}
+.cv-poll-option{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:38px;overflow:hidden;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.045);color:#e5eee1;text-align:left;cursor:pointer;}
+.cv-poll-option:disabled{cursor:wait;}
+.cv-poll-option.selected{border-color:rgba(156,255,0,.48);background:rgba(156,255,0,.08);}
+.cv-poll-option-fill{position:absolute;inset:0 auto 0 0;background:rgba(156,255,0,.1);pointer-events:none;transition:width .25s ease;}
+.cv-poll-option-copy{position:relative;display:flex;flex:1;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:12px;}
+.cv-poll-option-copy span{overflow-wrap:anywhere;}
+.cv-poll-option-copy strong{color:#b9ff76;font-size:11px;}
+.cv-poll-option-votes{position:relative;color:#9aa596;font-size:10px;}
+.cv-poll-footer{margin-top:9px;color:#859081;font-size:10px;}
+.cv-poll-error{margin-top:6px;color:#fb7185;font-size:11px;}
 .cv-bad{font-size:calc((12px) + 1px);color:#444;font-style:italic;}
 .cv-meta{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:3px;}
 .cv-meta-me{justify-content:flex-start;}

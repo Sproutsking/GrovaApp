@@ -196,6 +196,45 @@ describe("CommunityMessageInput keyboard submission", () => {
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
+  it("does not submit while a mobile keyboard is composing text", () => {
+    const onSend = jest.fn();
+    render(<CommunityMessageInput value="Hello" onChange={jest.fn()} onSend={onSend} />);
+
+    fireEvent.keyDown(screen.getByPlaceholderText("Type a message..."), {
+      key: "Enter",
+      code: "Enter",
+      isComposing: true,
+    });
+
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("inserts a picked emoji into the message text before sending", async () => {
+    const onSend = jest.fn().mockResolvedValue(true);
+    const Composer = () => {
+      const [value, setValue] = React.useState("");
+      return <CommunityMessageInput value={value} onChange={setValue} onSend={onSend} />;
+    };
+
+    render(<Composer />);
+    fireEvent.click(screen.getByRole("button", { name: "Attachments" }));
+    fireEvent.click(screen.getByRole("button", { name: "Emoji" }));
+    fireEvent.click(screen.getByRole("button", { name: "😀" }));
+
+    expect(screen.getByPlaceholderText("Type a message...")).toHaveValue("😀");
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(undefined, [], {}));
+  });
+
+  it("sends native keyboard emojis unchanged", async () => {
+    const onSend = jest.fn().mockResolvedValue(true);
+    render(<CommunityMessageInput value="Hello 👋🏽" onChange={jest.fn()} onSend={onSend} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(undefined, [], {}));
+  });
+
   it("sends when the send button is clicked without passing the click event as files", async () => {
     const onSend = jest.fn().mockResolvedValue(true);
     render(<CommunityMessageInput value="Hello" onChange={jest.fn()} onSend={onSend} />);

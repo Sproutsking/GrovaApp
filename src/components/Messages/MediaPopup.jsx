@@ -1,15 +1,13 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import ReactDOM from "react-dom";
-import { Smile, Image, Film, Paperclip } from "lucide-react";
+import { BarChart3, Smile, Paperclip } from "lucide-react";
 import EmojiPanel from "./EmojiPanel";
-import GifPanel from "./GifPanel";
-import MemePanel from "./MemePanel";
 
 /**
  * MediaPopup
  *
- * Renders a small toolbar of 4 buttons (Emoji, GIF, Meme, File).
- * Clicking one opens the corresponding panel.
+ * Renders a vertical action menu for emoji, polls, and file attachments.
+ * The emoji action opens its picker; poll and file actions run immediately.
  *
  * POSITIONING LOGIC:
  *   The popup toolbar AND any open sub-panel are positioned so they
@@ -26,13 +24,13 @@ import MemePanel from "./MemePanel";
 
 const PANEL_WIDTH = 380;
 const PANEL_HEIGHT = 450;
-const TOOLBAR_HEIGHT = 52;
+const TOOLBAR_WIDTH = 208;
+const TOOLBAR_HEIGHT = 164;
 const TOOLBAR_GAP = 8; // gap between toolbar and panel
 
 const MediaPopup = ({
   onEmojiSelect,
-  onGifSelect,
-  onMemeSelect,
+  onCreatePoll,
   onFileSelect,
   onClose,
   triggerRect,
@@ -47,6 +45,7 @@ const MediaPopup = ({
     if (!triggerRect) return {};
 
     const vw = window.innerWidth;
+    const toolbarWidth = Math.min(TOOLBAR_WIDTH, vw - 16);
 
     // Place toolbar just above the trigger button (the + button)
     let top = triggerRect.top - TOOLBAR_HEIGHT - 4;
@@ -55,9 +54,9 @@ const MediaPopup = ({
     // Clamp
     if (top < 8) top = triggerRect.bottom + 4;
     if (left < 8) left = 8;
-    if (left + 220 > vw - 8) left = vw - 228;
+    if (left + toolbarWidth > vw - 8) left = vw - toolbarWidth - 8;
 
-    return { position: "fixed", top, left, zIndex: 200000 };
+    return { position: "fixed", top, left, width: toolbarWidth, zIndex: 200000 };
   }, [triggerRect]);
 
   // ─── SUB-PANEL POSITION ───────────────────────────────────────────
@@ -166,11 +165,11 @@ const MediaPopup = ({
   const toolbarStyle = getToolbarStyle();
   const panelStyle = getPanelStyle();
 
+  // GIF and meme actions are paused while we build first-party GIF and meme libraries.
   const buttons = [
+    { id: "file", icon: Paperclip, label: "Upload a file", color: "#74b9ff" },
+    ...(onCreatePoll ? [{ id: "poll", icon: BarChart3, label: "Create poll", color: "#9cff00" }] : []),
     { id: "emoji", icon: Smile, label: "Emoji", color: "#fdcb6e" },
-    { id: "gif", icon: Image, label: "GIF", color: "#00cec9" },
-    { id: "meme", icon: Film, label: "Meme", color: "#a29bfe" },
-    { id: "file", icon: Paperclip, label: "File", color: "#74b9ff" },
   ];
 
   return ReactDOM.createPortal((
@@ -195,6 +194,11 @@ const MediaPopup = ({
                 e.stopPropagation();
                 if (btn.id === "file") {
                   openFileDialog();
+                  return;
+                }
+                if (btn.id === "poll") {
+                  onCreatePoll();
+                  onClose();
                   return;
                 }
                 setActivePanel(isActive ? null : btn.id);
@@ -231,36 +235,13 @@ const MediaPopup = ({
         </div>
       )}
 
-      {activePanel === "gif" && (
-        <div ref={panelRef} style={panelStyle} onClick={(e) => e.stopPropagation()}>
-          <GifPanel
-            onSelect={(text) => {
-              onGifSelect(text);
-              setActivePanel(null);
-              onClose();
-            }}
-            onClose={() => setActivePanel(null)}
-          />
-        </div>
-      )}
-
-      {activePanel === "meme" && (
-        <div ref={panelRef} style={panelStyle} onClick={(e) => e.stopPropagation()}>
-          <MemePanel
-            onSelect={(text) => {
-              onMemeSelect(text);
-              setActivePanel(null);
-              onClose();
-            }}
-            onClose={() => setActivePanel(null)}
-          />
-        </div>
-      )}
-
       <style>{`
         .media-popup-toolbar {
           display: flex;
-          gap: 6px;
+          flex-direction: column;
+          gap: 5px;
+          width: ${TOOLBAR_WIDTH}px;
+          max-width: calc(100vw - 16px);
           padding: 8px;
           background: rgba(18,18,18,0.96);
           border: 1px solid rgba(156,255,0,0.22);
@@ -275,18 +256,19 @@ const MediaPopup = ({
         }
 
         .media-popup-btn {
-          width: 48px;
-          height: 48px;
-          border-radius: 10px;
+          width: 100%;
+          min-height: 44px;
+          border-radius: 9px;
           background: rgba(255,255,255,0.05);
           border: 1px solid rgba(255,255,255,0.1);
           color: #888;
           cursor: pointer;
           display: flex;
-          flex-direction: column;
+          flex-direction: row;
           align-items: center;
-          justify-content: center;
-          gap: 3px;
+          justify-content: flex-start;
+          gap: 12px;
+          padding: 0 12px;
           transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
           position: relative;
         }
@@ -307,10 +289,10 @@ const MediaPopup = ({
         }
 
         .media-popup-btn-label {
-          font-size: calc((8px) + 1px);
+          font-size: 13px;
           font-weight: 700;
-          letter-spacing: 0.3px;
-          text-transform: uppercase;
+          letter-spacing: 0;
+          text-transform: none;
         }
       `}</style>
     </>

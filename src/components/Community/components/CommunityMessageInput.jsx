@@ -19,6 +19,7 @@ const CommunityMessageInput = ({
   value, 
   onChange, 
   onSend, 
+  onCreatePoll = null,
   disabled = false,
   placeholder = "Type a message...",
   editingMessage = null,
@@ -38,9 +39,6 @@ const CommunityMessageInput = ({
 }) => {
   const [showMediaPopup, setShowMediaPopup] = useState(false);
   const [triggerRect, setTriggerRect] = useState(null);
-  const [selectedEmojis, setSelectedEmojis] = useState([]);
-  const [selectedGif, setSelectedGif] = useState(null);
-  const [selectedMeme, setSelectedMeme] = useState(null);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementBorderStyle, setAnnouncementBorderStyle] = useState("solid");
@@ -82,7 +80,7 @@ const CommunityMessageInput = ({
   const handleSend = useCallback(async (filesOverride = null, sendOptions = {}) => {
     const trimmed = sendOptions.voiceOnly ? "" : value.trim();
     const filesToSend = filesOverride || selectedFiles;
-    const hasContent = trimmed || selectedEmojis.length > 0 || selectedGif || selectedMeme || filesToSend.length > 0;
+    const hasContent = trimmed || filesToSend.length > 0;
     const isAnnouncementLocked = channelType === "announcement" && !canManageAnnouncement && !replyTo;
 
     if (!hasContent || disabled || sendingRef.current || isAnnouncementLocked
@@ -93,9 +91,6 @@ const CommunityMessageInput = ({
     setIsSending(true);
     const sentFiles = [...filesToSend];
     const sentFileIds = new Set(sentFiles.map((item) => item.id));
-    const sentEmojiIds = new Set(selectedEmojis.map((item) => item.id));
-    const sentGifId = selectedGif?.id;
-    const sentMemeId = selectedMeme?.id;
     const sentAnnouncementTitle = announcementTitle.trim();
 
     try {
@@ -107,11 +102,6 @@ const CommunityMessageInput = ({
       if (sent === false) return false;
 
       sentFiles.forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
-      if (!sendOptions.voiceOnly) {
-        setSelectedEmojis((items) => items.filter((item) => !sentEmojiIds.has(item.id)));
-        setSelectedGif((item) => item?.id === sentGifId ? null : item);
-        setSelectedMeme((item) => item?.id === sentMemeId ? null : item);
-      }
       setSelectedFiles((items) => items.filter((item) => !sentFileIds.has(item.id)));
       if (channelType === "announcement" && !sendOptions.voiceOnly) {
         setAnnouncementTitle((title) => title === sentAnnouncementTitle ? "" : title);
@@ -123,9 +113,10 @@ const CommunityMessageInput = ({
       sendingRef.current = false;
       setIsSending(false);
     }
-  }, [value, selectedEmojis, selectedGif, selectedMeme, selectedFiles, announcementTitle, announcementBorderStyle, announcementBorderColor, channelType, disabled, canManageAnnouncement, canAttachFiles, canSendVoiceNotes, replyTo, onSend]);
+  }, [value, selectedFiles, announcementTitle, announcementBorderStyle, announcementBorderColor, channelType, disabled, canManageAnnouncement, canAttachFiles, canSendVoiceNotes, replyTo, onSend]);
 
   const handleKeyDown = useCallback((e) => {
+    if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
     if (mentionQuery && mentionOptionsRef.current.length) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -193,23 +184,22 @@ const CommunityMessageInput = ({
   };
 
   const handleEmojiSelect = (emoji) => {
-    setSelectedEmojis(prev => [...prev, { id: Date.now() + Math.random(), emoji }]);
-  };
-
-  const handleGifSelect = (gif) => {
-    setSelectedGif({
-      id: Date.now(),
-      emoji: gif.emoji || "🎬",
-      title: gif.category || gif.title || "GIF"
+    const textarea = inputRef.current;
+    const start = textarea?.selectionStart ?? value.length;
+    const end = textarea?.selectionEnd ?? start;
+    const nextValue = `${value.slice(0, start)}${emoji}${value.slice(end)}`;
+    onChange(nextValue);
+    setShowMediaPopup(false);
+    requestAnimationFrame(() => {
+      textarea?.focus({ preventScroll: true });
+      const cursor = start + emoji.length;
+      textarea?.setSelectionRange(cursor, cursor);
     });
   };
 
-  const handleMemeSelect = (meme) => {
-    setSelectedMeme({
-      id: Date.now(),
-      emoji: meme.emoji,
-      title: meme.text
-    });
+  const handleCreatePoll = () => {
+    setShowMediaPopup(false);
+    onCreatePoll?.();
   };
 
   const handleFileSelect = (selection) => {
@@ -273,13 +263,6 @@ const CommunityMessageInput = ({
     appendPastedFiles(files);
   }, [appendPastedFiles]);
 
-  const removeEmoji = (id) => {
-    setSelectedEmojis(prev => prev.filter(e => e.id !== id));
-  };
-
-  const removeGif = () => setSelectedGif(null);
-  const removeMeme = () => setSelectedMeme(null);
-  
   const removeFile = (id) => {
     setSelectedFiles(prev => {
       const removed = prev.find((file) => file.id === id);
@@ -301,7 +284,7 @@ const CommunityMessageInput = ({
   };
 
   const typingText = formatTypingText();
-  const allMedia = [...selectedEmojis, selectedGif, selectedMeme, ...selectedFiles].filter(Boolean);
+  const allMedia = selectedFiles;
   const isAnnouncementLocked = channelType === "announcement" && !canManageAnnouncement && !replyTo;
 
   return (
@@ -309,8 +292,7 @@ const CommunityMessageInput = ({
       {showMediaPopup && triggerRect && (
         <MediaPopup
           onEmojiSelect={handleEmojiSelect}
-          onGifSelect={handleGifSelect}
-          onMemeSelect={handleMemeSelect}
+          onCreatePoll={onCreatePoll ? handleCreatePoll : undefined}
           onFileSelect={handleFileSelect}
           onClose={() => setShowMediaPopup(false)}
           triggerRect={triggerRect}
@@ -345,38 +327,9 @@ const CommunityMessageInput = ({
         </div>
       )}
 
-      {/* PREVIEW CARDS - Above input */}
+      {/* Attachment previews appear above the input. */}
       {allMedia.length > 0 && (
         <div className="comm-media-preview-bar">
-          {selectedEmojis.map(item => (
-            <div key={item.id} className="comm-preview-card emoji">
-              <span className="comm-preview-emoji">{item.emoji}</span>
-              <button className="comm-preview-remove" onClick={() => removeEmoji(item.id)}>
-                <X size={12} />
-              </button>
-            </div>
-          ))}
-          
-          {selectedGif && (
-            <div className="comm-preview-card">
-              <div className="comm-preview-icon">{selectedGif.emoji}</div>
-              <div className="comm-preview-title">{selectedGif.title}</div>
-              <button className="comm-preview-remove" onClick={removeGif}>
-                <X size={12} />
-              </button>
-            </div>
-          )}
-          
-          {selectedMeme && (
-            <div className="comm-preview-card">
-              <div className="comm-preview-icon">{selectedMeme.emoji}</div>
-              <div className="comm-preview-title">{selectedMeme.title}</div>
-              <button className="comm-preview-remove" onClick={removeMeme}>
-                <X size={12} />
-              </button>
-            </div>
-          )}
-          
           {selectedFiles.map(file => (
             <div key={file.id} className="comm-preview-card">
               {file.previewUrl && file.file.type?.startsWith("image/") ? <img className="comm-preview-thumb" src={file.previewUrl} alt="" /> : file.previewUrl && file.file.type?.startsWith("video/") ? <video className="comm-preview-thumb" src={file.previewUrl} muted /> : <div className="comm-preview-icon">📎</div>}
@@ -410,6 +363,8 @@ const CommunityMessageInput = ({
           className={`comm-plus-btn ${showMediaPopup ? "active" : ""}`}
             onClick={handlePlusClick}
             disabled={!canAttachFiles || disabled || isAnnouncementLocked}
+            aria-label="Attachments"
+            type="button"
         >
           <Plus size={20} />
         </button>
@@ -449,6 +404,7 @@ const CommunityMessageInput = ({
           onClick={() => handleSend()}
           disabled={(!value.trim() && allMedia.length === 0) || disabled || isSending || isAnnouncementLocked}
           aria-label="Send message"
+          type="button"
         >
           <Send size={18} />
         </button>
