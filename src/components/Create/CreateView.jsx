@@ -26,7 +26,7 @@ import draftsService      from "../../services/drafts/draftsService";
 import MediaUploader      from "../MediaUploader/MediaUploader";
 import Drafts             from "../Drafts/Drafts";
 import CustomCardMaker    from "../MediaUploader/CustomCardMaker";
-import { getAutoTypo, getLockedTypo } from "../MediaUploader/textCardLayout";
+import { getAutoFontSize, getAutoPadding, getAutoTypo, getLockedTypo } from "../MediaUploader/textCardLayout";
 import TemplateLibrary    from "../MediaUploader/TemplateLibrary";
 import SmartTextarea      from "../SmartTextarea/SmartTextarea";
 import PostPollComposer   from "./PostPollComposer";
@@ -119,12 +119,13 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const processedShareRef = useRef(null);
 
   const [showCustomColorPicker, setShowCustomColorPicker] = useState(false);
-  const [customCardColor1,      setCustomCardColor1]      = useState("#10170b");
-  const [customCardColor2,      setCustomCardColor2]      = useState("#10170b");
+  const [customCardColor1,      setCustomCardColor1]      = useState("#07110d");
+  const [customCardColor2,      setCustomCardColor2]      = useState("#10251d");
   const [customTextColor,       setCustomTextColor]       = useState("#ffffff");
   const [gradientAngle,         setGradientAngle]         = useState(135);
   const [textAlign,             setTextAlign]             = useState("center");
   const [cardFontSize,          setCardFontSize]          = useState(null);
+  const [cardVisualStyle,       setCardVisualStyle]       = useState("signal");
 
   const postCaptionRef  = useRef(null);
   const postContentRef  = useRef(null);
@@ -485,6 +486,9 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       setPostCategory("General"); setPostAudience("public"); setUseTextCard(false);
       setLinkDisplayMode("embed");
       setTextAlign("center"); setCardFontSize(null);
+      setCustomCardColor1("#07110d"); setCustomCardColor2("#10251d");
+      setCustomTextColor("#ffffff"); setGradientAngle(135);
+      setCardVisualStyle("signal");
     } else if (activeTab === "reel") {
       setReelCaption(""); setReelMedia(null); setReelCategory("Entertainment"); setReelSound(null);
     } else if (activeTab === "story") {
@@ -552,6 +556,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           textCardMetadata: {
             gradient:  `linear-gradient(${gradientAngle}deg, ${customCardColor1} 0%, ${customCardColor2} 100%)`,
             textColor: customTextColor, edgeStyle: "none", align: textAlign, fontSize: cardFontSize,
+            visualStyle: cardVisualStyle,
           },
           cardCaption: postCaption.trim() || null,
           linkDisplayMode,
@@ -944,9 +949,16 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                 </div>
 
                 <div className="form-group">
-                  <div className="text-card-preview-studio" style={{ background: cardGradient }}>
+                  <div
+                    className={`text-card-preview-studio${cardVisualStyle === "signal" ? " text-card-preview-studio--signal" : ""}`}
+                    style={{ background: cardGradient, "--cp-auto-padding": getAutoPadding(postContent) }}
+                  >
+                    {cardVisualStyle === "signal" && <div className="text-card-preview-atmosphere" aria-hidden="true" />}
+                    {cardVisualStyle === "signal" && <div className="text-card-preview-frame" aria-hidden="true" />}
                     <p style={{
-                      fontSize:    `calc(${previewTypo.fontSize}px + 1px)`,
+                      fontSize:    cardFontSize === null ? undefined : `calc(${previewTypo.fontSize}px + 1px)`,
+                      "--cp-auto-font-size": getAutoFontSize(postContent),
+                      "--cp-auto-font-fallback": `${previewTypo.fontSize + 1}px`,
                       textAlign,
                       color:       customTextColor,
                       fontWeight:  previewTypo.fontWeight,
@@ -1533,6 +1545,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
             setCustomCardColor1(config.color1); setCustomCardColor2(config.color2);
             setCustomTextColor(config.textColor); setGradientAngle(config.angle);
             setTextAlign(config.align); setCardFontSize(config.fontSize);
+            setCardVisualStyle("custom");
             if (config.cardText) setPostContent(config.cardText);
             setShowCustomColorPicker(false);
           }}

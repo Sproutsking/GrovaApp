@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import CardDesignLibrary from "./CardDesignLibrary";
 import "./CustomCardMaker.css";
+import { getAutoFontSize, getAutoTypo } from "./textCardLayout";
 
 const QUICK_MESSAGES = {
   crypto: [
@@ -70,19 +71,6 @@ const FONT_SIZE_PRESETS = [
   { label: "XXL", value: 68 },
 ];
 
-// Smart default for preview
-const getAutoSize = (text = "") => {
-  const chars = text.trim().length;
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  if (words <= 2 && chars <= 10) return 56;
-  if (words <= 3 && chars <= 22) return 42;
-  if (words <= 6 && chars <= 40) return 32;
-  if (words <= 10 && chars <= 65) return 26;
-  if (chars <= 100) return 21;
-  if (chars <= 160) return 18;
-  return 15;
-};
-
 const CustomCardMaker = ({
   onApply,
   onClose,
@@ -111,7 +99,8 @@ const CustomCardMaker = ({
   const previewRef = useRef(null);
 
   const gradient = `linear-gradient(${angle}deg, ${color1} 0%, ${color2} 100%)`;
-  const previewSize = fontSize !== null ? fontSize : getAutoSize(cardText);
+  const previewTypo = getAutoTypo(cardText);
+  const previewSize = fontSize !== null ? fontSize : previewTypo.fontSize + 1;
 
   const alignItems =
     textAlign === "left"
@@ -235,7 +224,9 @@ const CustomCardMaker = ({
                   <p
                     style={{
                       color: textColor,
-                      fontSize: previewSize,
+                      fontSize: fontSize === null ? undefined : previewSize,
+                      "--cp-auto-font-size": getAutoFontSize(cardText),
+                      "--cp-auto-font-fallback": `${previewSize}px`,
                       transition: "font-size 0.2s ease",
                     }}
                   >

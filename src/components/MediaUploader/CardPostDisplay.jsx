@@ -1,6 +1,6 @@
 import React from "react";
 import LinkifiedText from "../Shared/LinkifiedText";
-import { getAutoPadding, getAutoTypo, getLockedTypo } from "./textCardLayout";
+import { getAutoFontSize, getAutoPadding, getAutoTypo, getLockedTypo } from "./textCardLayout";
 import "./CardPost.css";
 
 // ─── EDGE OVERLAYS ────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ const EDGE_STYLES = {
 const CardPostDisplay = ({ post }) => {
   // Extract metadata from the post
   const meta = post?.text_card_metadata || {};
-  const background = meta.gradient || "#10170b";
+  const background = meta.gradient || "linear-gradient(135deg, #07110d 0%, #10251d 58%, #101a2b 100%)";
   const textColor = meta.textColor || "#ffffff";
   const edgeStyle = meta.edgeStyle || "none";
   const align = meta.align || "center";
@@ -33,10 +33,12 @@ const CardPostDisplay = ({ post }) => {
 
   // cardHeight: user's custom height or auto-calculated
   const userCardHeight = meta.cardHeight;
+  const isSignalDesign = meta.visualStyle === "signal" || !meta.gradient;
+  const isAutoFont = userFontSize == null;
 
   const edgeOverlay = EDGE_STYLES[edgeStyle] ?? EDGE_STYLES.none;
   const isAutoLayout = !userCardHeight;
-  const padding = isAutoLayout ? getAutoPadding(cardText) : "30px 28px";
+  const paddingStyle = isAutoLayout ? { "--cp-auto-padding": getAutoPadding(cardText) } : { padding: "30px 28px" };
 
   // Build the final text style
   let textStyle;
@@ -54,7 +56,6 @@ const CardPostDisplay = ({ post }) => {
     // Auto — smart responsive scale
     const auto = getAutoTypo(cardText);
     textStyle = {
-      fontSize: `calc(${auto.fontSize}px + 1px)`,
       lineHeight: auto.lineHeight,
       letterSpacing: auto.letterSpacing,
       fontWeight: auto.fontWeight,
@@ -74,8 +75,13 @@ const CardPostDisplay = ({ post }) => {
       className={`cp-wrapper${isAutoLayout ? " cp-wrapper-auto" : " cp-wrapper-fixed"}`}
       style={isAutoLayout ? undefined : { height: userCardHeight }}
     >
-      <div className="cp-card" style={{ background }}>
+      <div
+        className={`cp-card${isSignalDesign ? " cp-card--signal" : ""}`}
+        style={{ background }}
+      >
+        {isSignalDesign && <div className="cp-atmosphere" aria-hidden="true" />}
         <div className="cp-pattern" aria-hidden="true" />
+        {isSignalDesign && <div className="cp-frame" aria-hidden="true" />}
 
         {/* Vignette edge */}
         {edgeOverlay && (
@@ -88,10 +94,17 @@ const CardPostDisplay = ({ post }) => {
 
         {/* Text */}
         <div
-          className="cp-text-layer"
-          style={{ padding, textAlign: resolvedAlign, alignItems }}
+          className={`cp-text-layer${isAutoLayout ? " cp-text-layer--auto" : ""}`}
+          style={{ ...paddingStyle, textAlign: resolvedAlign, alignItems }}
         >
-          <div className="cp-copy" style={textStyle}>
+          <div
+            className={`cp-copy${isAutoFont ? " cp-copy-auto" : ""}`}
+            style={isAutoFont ? {
+              ...textStyle,
+              "--cp-auto-font-size": getAutoFontSize(cardText),
+              "--cp-auto-font-fallback": `${getAutoTypo(cardText).fontSize + 1}px`,
+            } : textStyle}
+          >
             <LinkifiedText>{cardText}</LinkifiedText>
           </div>
         </div>

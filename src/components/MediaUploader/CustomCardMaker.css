@@ -131,6 +131,7 @@
 }
 
 .ccm-preview {
+  container-type: inline-size;
   width: 100%;
   border-radius: 16px;
   overflow: hidden;
@@ -174,6 +175,7 @@
 }
 
 .ccm-preview-text p {
+  font-size: var(--cp-auto-font-fallback, 21px);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -183,6 +185,12 @@
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   font-family:
     -apple-system, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+}
+
+@supports (width: 1cqi) {
+  .ccm-preview-text p {
+    font-size: var(--cp-auto-font-size);
+  }
 }
 
 /* ── DRAG HANDLES ───────────────────────────────────────────────────────────── */

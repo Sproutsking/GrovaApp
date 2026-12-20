@@ -1,7 +1,7 @@
 import React from "react";
 import { render } from "@testing-library/react";
 import CardPostDisplay from "./CardPostDisplay";
-import { getAutoPadding, getAutoTypo } from "./textCardLayout";
+import { getAutoFontSize, getAutoPadding, getAutoTypo } from "./textCardLayout";
 
 describe("text-card layout", () => {
   test("scales typography down across longer content ranges", () => {
@@ -10,9 +10,11 @@ describe("text-card layout", () => {
     expect(getAutoTypo("A ".repeat(130)).fontSize).toBe(15);
   });
 
-  test("keeps exactly 30px vertical padding at every content length", () => {
-    expect(getAutoPadding("Hello there")).toBe("30px 40px");
-    expect(getAutoPadding("one two three four five six seven eight nine")).toBe("30px 28px");
+  test("uses fluid type and padding so auto cards adapt to their available width", () => {
+    expect(getAutoFontSize("A balanced post with a little more detail")).toBe("clamp(17px, 4.5cqi, 29px)");
+    expect(getAutoFontSize("A ".repeat(80))).toBe("clamp(16px, 3.9cqi, 22px)");
+    expect(getAutoPadding("Hello there")).toBe("clamp(18px, 5cqi, 30px) clamp(20px, 7cqi, 40px)");
+    expect(getAutoPadding("one two three four five six seven eight nine")).toBe("clamp(16px, 4cqi, 24px) clamp(16px, 5cqi, 30px)");
   });
 
   test("uses natural auto height, adaptive type, and content-fit padding", () => {
@@ -22,8 +24,9 @@ describe("text-card layout", () => {
 
     expect(wrapper.classList.contains("cp-wrapper-auto")).toBe(true);
     expect(wrapper.style.height).toBe("");
-    expect(container.querySelector(".cp-text-layer").style.padding).toBe("30px 28px");
-    expect(container.querySelector(".cp-copy").style.fontSize).toBe("calc(15px + 1px)");
+    expect(container.querySelector(".cp-text-layer").style.getPropertyValue("--cp-auto-padding")).toBe("clamp(16px, 4cqi, 24px) clamp(16px, 5cqi, 30px)");
+    expect(container.querySelector(".cp-copy").style.getPropertyValue("--cp-auto-font-size")).toBe("clamp(15px, 3.4cqi, 18px)");
+    expect(container.querySelector(".cp-card--signal")).not.toBeNull();
   });
 
   test("preserves explicitly selected card height and font size", () => {
@@ -41,5 +44,18 @@ describe("text-card layout", () => {
     expect(wrapper.style.height).toBe("240px");
     expect(container.querySelector(".cp-copy").style.fontSize).toBe("calc(18px + 1px)");
     expect(container.querySelector(".cp-text-layer").style.padding).toBe("30px 28px");
+    expect(container.querySelector(".cp-card--signal")).toBeNull();
+  });
+
+  test("keeps the signal background on an explicitly selected default design", () => {
+    const { container } = render(
+      <CardPostDisplay
+        post={{ content: "A composed default", text_card_metadata: { visualStyle: "signal" } }}
+      />,
+    );
+
+    expect(container.querySelector(".cp-card--signal")).not.toBeNull();
+    expect(container.querySelector(".cp-atmosphere")).not.toBeNull();
+    expect(container.querySelector(".cp-frame")).not.toBeNull();
   });
 });
