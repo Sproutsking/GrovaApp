@@ -206,9 +206,9 @@ const PostPollCard = ({ postId, poll, currentUser, creatorId }) => {
 };
 
 const CARD_CSS = `
-.post-poll-card{position:relative;isolation:isolate;box-sizing:border-box;margin:14px 14px 16px;padding:19px;border:1px solid rgba(190,242,100,.17);border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 92% -12%,rgba(163,230,53,.14),transparent 44%),radial-gradient(ellipse at 0% 100%,rgba(132,204,22,.055),transparent 40%),linear-gradient(145deg,#141812 0%,#10120f 52%,#0d0f0d 100%);box-shadow:0 14px 34px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045);color:#f3f6ef;font-family:inherit}
+.post-poll-card{position:relative;isolation:isolate;box-sizing:border-box;margin:14px 14px 16px;padding:19px;border:1px solid #30392b;border-radius:20px;overflow:hidden;background:#11140f;box-shadow:0 12px 28px rgba(0,0,0,.24);color:#f3f6ef;font-family:inherit}
 .post-poll-card-topline{display:flex;align-items:center;gap:10px}
-.post-poll-card-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(190,242,100,.24);border-radius:12px;background:linear-gradient(145deg,rgba(163,230,53,.18),rgba(132,204,22,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 12px rgba(0,0,0,.15);color:#bef264}
+.post-poll-card-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #425431;border-radius:12px;background:#20291a;box-shadow:0 4px 12px rgba(0,0,0,.15);color:#bef264}
 .post-poll-card-label{display:grid;gap:3px}
 .post-poll-card-label strong{color:#c3ef79;font-size:9px;font-weight:850;letter-spacing:.15em}
 .post-poll-card-label small{color:#737e6c;font-size:8px;font-weight:650;letter-spacing:.08em}
@@ -217,22 +217,22 @@ const CARD_CSS = `
 .post-poll-card-status.ended{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.035);color:#899187}
 .post-poll-card-status.ended i{background:#6b7280;box-shadow:none}
 .post-poll-card-question{margin:16px 0 10px;font-size:17px;line-height:1.48;font-weight:720;letter-spacing:-.025em;white-space:pre-wrap;overflow-wrap:anywhere}
-.post-poll-card-price{display:inline-flex;align-items:center;min-height:23px;margin:0 0 13px;padding:0 8px;border:1px solid rgba(190,242,100,.12);border-radius:7px;background:rgba(132,204,22,.055);color:#b4d987;font-size:10px;font-weight:650}
+.post-poll-card-price{display:inline-flex;align-items:center;min-height:23px;margin:0 0 13px;padding:0 8px;border:1px solid #38472c;border-radius:7px;background:#1a2115;color:#b4d987;font-size:10px;font-weight:650}
 .post-poll-card-price span{color:#7f8a78;font-weight:500}
 .post-poll-card-instruction{margin:0 0 8px;color:#7f8978;font-size:10px;font-weight:600;letter-spacing:.025em}
 .post-poll-card-options{display:grid;gap:8px}
-.post-poll-card-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:48px;width:100%;padding:0 13px;overflow:hidden;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));color:#e2e8dd;text-align:left;font-family:inherit;font-size:13px;font-weight:550;cursor:default;isolation:isolate;transition:border-color .18s,background .18s,transform .18s,box-shadow .18s}
-.post-poll-card-option.results:before{content:"";position:absolute;inset:3px;border-radius:9px;background:rgba(4,8,4,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.025);z-index:0}
+.post-poll-card-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:48px;width:100%;padding:0 13px;overflow:hidden;border:1px solid #333a31;border-radius:13px;background:#1a1e19;color:#e2e8dd;text-align:left;font-family:inherit;font-size:13px;font-weight:550;cursor:default;isolation:isolate;transition:border-color .18s,background .18s,transform .18s,box-shadow .18s}
+.post-poll-card-option.results:before{content:"";position:absolute;inset:3px;border-radius:9px;background:#121610;box-shadow:inset 0 1px 0 rgba(255,255,255,.025);z-index:0}
 .post-poll-card-option.interactive{cursor:pointer}
-.post-poll-card-option.interactive:hover:not(:disabled){transform:translateY(-1px);border-color:rgba(190,242,100,.42);background:linear-gradient(110deg,rgba(132,204,22,.09),rgba(255,255,255,.025));box-shadow:0 5px 15px rgba(0,0,0,.16)}
+.post-poll-card-option.interactive:hover:not(:disabled){transform:translateY(-1px);border-color:#718d4a;background:#20281b;box-shadow:0 5px 15px rgba(0,0,0,.16)}
 .post-poll-card-option:disabled{opacity:1}
-.post-poll-card-option.selected{border-color:rgba(190,242,100,.5);box-shadow:0 0 0 1px rgba(190,242,100,.06),0 0 20px rgba(132,204,22,.08)}
+.post-poll-card-option.selected{border-color:#81a846;box-shadow:0 0 0 1px rgba(190,242,100,.06),0 0 16px rgba(132,204,22,.07)}
 .post-poll-card-option-copy{position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
 .post-poll-card-choice-mark{display:grid;place-items:center;flex:0 0 19px;width:19px;height:19px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(0,0,0,.12);color:#11160c;transition:background .18s,border-color .18s}
 .post-poll-card-option.selected .post-poll-card-choice-mark{border-color:#c3ef79;background:#c3ef79;box-shadow:0 0 12px rgba(163,230,53,.18)}
-.post-poll-card-bar{position:absolute;inset:0 auto 0 0;z-index:0;max-width:100%;border-radius:12px;background:linear-gradient(100deg,rgba(101,163,13,.34) 0%,rgba(132,204,22,.25) 54%,rgba(190,242,100,.17) 100%);box-shadow:inset 0 1px 0 rgba(217,249,157,.14),inset 0 -1px 0 rgba(101,163,13,.16),0 0 18px rgba(132,204,22,.06);transition:width .5s cubic-bezier(.2,.8,.2,1)}
-.post-poll-card-option.selected .post-poll-card-bar{background:linear-gradient(100deg,rgba(101,163,13,.4) 0%,rgba(132,204,22,.3) 54%,rgba(190,242,100,.2) 100%)}
-.post-poll-card-percentage{position:relative;z-index:1;flex:0 0 auto;min-width:38px;padding:4px 7px;border:1px solid rgba(190,242,100,.15);border-radius:99px;background:rgba(8,12,7,.55);color:#d9f99d;font-size:11px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums}
+.post-poll-card-bar{position:absolute;inset:0 auto 0 0;z-index:0;max-width:100%;border-radius:12px;background:#354f21;box-shadow:inset 0 1px 0 rgba(217,249,157,.12);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.post-poll-card-option.selected .post-poll-card-bar{background:#43672a}
+.post-poll-card-percentage{position:relative;z-index:1;flex:0 0 auto;min-width:38px;padding:4px 7px;border:1px solid #4a6035;border-radius:99px;background:#171d13;color:#d9f99d;font-size:11px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums}
 .post-poll-card-vote-count{position:absolute;right:12px;bottom:4px;z-index:1;color:#85917c;font-size:8px;font-weight:550;opacity:0;transition:opacity .15s}
 .post-poll-card-option.results{min-height:55px;padding-bottom:5px}
 .post-poll-card-option.results .post-poll-card-vote-count{opacity:1}
@@ -240,10 +240,10 @@ const CARD_CSS = `
 .post-poll-card-option.selected .post-poll-card-vote-count{right:70px}
 .post-poll-card-option.selected .post-poll-card-percentage{align-self:flex-start;margin-top:8px}
 .post-poll-card-option.selected .post-poll-card-your-vote{bottom:5px}
-.post-poll-vote-confirm{margin-top:11px;padding:13px;border:1px solid rgba(190,242,100,.32);border-radius:12px;background:rgba(132,204,22,.075)}
+.post-poll-vote-confirm{margin-top:11px;padding:13px;border:1px solid #465d32;border-radius:12px;background:#1b2316}
 .post-poll-vote-confirm>strong{font-size:13px}
 .post-poll-vote-confirm>p{margin:6px 0 9px;color:#dce6d5;font-size:12px}
-.post-poll-vote-breakdown{display:grid;gap:5px;padding:9px 10px;border-radius:8px;background:rgba(0,0,0,.24);color:#aab5a2;font-size:10px}
+.post-poll-vote-breakdown{display:grid;gap:5px;padding:9px 10px;border-radius:8px;background:#11150f;color:#aab5a2;font-size:10px}
 .post-poll-vote-breakdown span,.post-poll-vote-breakdown>strong{display:flex;justify-content:space-between;gap:10px}
 .post-poll-vote-breakdown b{color:#ecf4e4;font-weight:700}
 .post-poll-vote-breakdown>strong{padding-top:5px;border-top:1px solid rgba(255,255,255,.09);color:#bef264;font-size:11px}

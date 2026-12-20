@@ -189,28 +189,28 @@ export const DirectMessagePollModal = ({ onClose, onSubmit }) => {
         </footer>
       </form>
       <style>{`
-        .dm-poll-overlay{position:fixed;inset:0;z-index:100300;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px)}
-        .dm-poll-modal{width:min(440px,100%);max-height:min(90dvh,720px);overflow-y:auto;padding:22px;border:1px solid rgba(156,255,0,.24);border-radius:18px;background:linear-gradient(150deg,#111811,#080b09);color:#eff7eb;box-shadow:0 24px 80px rgba(0,0,0,.7),0 0 36px rgba(156,255,0,.08)}
+        .dm-poll-overlay{position:fixed;inset:0;z-index:100300;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.82)}
+        .dm-poll-modal{width:min(440px,100%);max-height:min(90dvh,720px);overflow-y:auto;padding:22px;border:1px solid #394731;border-radius:18px;background:#10130f;color:#eff7eb;box-shadow:0 24px 80px rgba(0,0,0,.7)}
         .dm-poll-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px}
         .dm-poll-header span{color:#9cff00;font-size:10px;font-weight:900;letter-spacing:.14em}
         .dm-poll-header h2{margin:4px 0 0;font-size:22px}
-        .dm-poll-close,.dm-poll-remove-option{display:grid;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:rgba(255,255,255,.05);color:#abb8a6;cursor:pointer}
+        .dm-poll-close,.dm-poll-remove-option{display:grid;place-items:center;border:1px solid #343a32;border-radius:9px;background:#1a1e19;color:#abb8a6;cursor:pointer}
         .dm-poll-close{width:34px;height:34px}
         .dm-poll-label,.dm-poll-options-heading{display:flex;justify-content:space-between;margin-bottom:8px;color:#d9e3d5;font-size:12px;font-weight:800}
         .dm-poll-options-heading{margin-top:20px}
         .dm-poll-options-heading span+span{color:#72806e;font-weight:600}
-        .dm-poll-input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;outline:none;background:rgba(255,255,255,.045);color:#fff;font:inherit;font-size:14px}
+        .dm-poll-input{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid #363d34;border-radius:10px;outline:none;background:#191d18;color:#fff;font:inherit;font-size:14px}
         .dm-poll-input:focus{border-color:rgba(156,255,0,.48);box-shadow:0 0 0 3px rgba(156,255,0,.08)}
         .dm-poll-option-fields{display:flex;flex-direction:column;gap:8px}
         .dm-poll-option-field{display:flex;align-items:center;gap:8px}
-        .dm-poll-option-field>span{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:rgba(156,255,0,.1);color:#b9ff76;font-size:11px;font-weight:900}
+        .dm-poll-option-field>span{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:#27331d;color:#b9ff76;font-size:11px;font-weight:900}
         .dm-poll-remove-option{width:30px;height:30px;flex:0 0 30px}
         .dm-poll-add-option{display:flex;align-items:center;gap:6px;margin-top:12px;padding:7px 0;border:0;background:none;color:#b9ff76;font-weight:700;cursor:pointer}
         .dm-poll-form-error{margin-top:12px;color:#fb7185;font-size:12px}
         .dm-poll-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08)}
         .dm-poll-cancel,.dm-poll-submit{min-height:40px;padding:0 15px;border-radius:9px;font-weight:800;cursor:pointer}
         .dm-poll-cancel{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#c3ccc0}
-        .dm-poll-submit{border:1px solid transparent;background:linear-gradient(135deg,#9cff00,#65a30d);color:#111}
+        .dm-poll-submit{border:1px solid #84cc16;background:#9cff00;color:#111}
         .dm-poll-cancel:disabled,.dm-poll-submit:disabled{opacity:.55;cursor:wait}
         @media(max-width:480px){.dm-poll-overlay{padding:10px;align-items:end}.dm-poll-modal{padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 12px 12px;max-height:88dvh}}
       `}</style>

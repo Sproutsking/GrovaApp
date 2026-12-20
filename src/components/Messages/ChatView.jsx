@@ -1004,14 +1004,14 @@ export const CV_CSS = `
 .cv-forwarded{display:flex;flex-direction:column;gap:5px;padding:7px 9px;border-left:3px solid #84cc16;background:linear-gradient(135deg,rgba(132,204,22,.14),rgba(132,204,22,.04));border-radius:0 8px 8px 0;white-space:pre-wrap;box-shadow:inset 0 1px rgba(255,255,255,.05);}
 .cv-forwarded-label{font-size:calc((10px) + 1px);font-weight:800;color:#9cff00;letter-spacing:.2px;}
 .cv-forwarded-body{font-size:calc((13px) + 1px);color:inherit;}
-.cv-poll-card{width:min(360px,100%);box-sizing:border-box;padding:12px;border:1px solid rgba(156,255,0,.2);border-radius:12px;background:linear-gradient(145deg,rgba(8,19,10,.88),rgba(7,11,8,.96));text-align:left;box-shadow:inset 0 1px rgba(255,255,255,.04);}
+.cv-poll-card{width:min(360px,100%);box-sizing:border-box;padding:12px;border:1px solid #33523a;border-radius:12px;background:#0d1712;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.24);}
 .cv-poll-eyebrow{display:flex;align-items:center;gap:6px;color:#a8e979;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;}
 .cv-poll-question{margin:8px 0 11px;color:#f3f8f0;font-size:14px;line-height:1.4;white-space:normal;}
 .cv-poll-options{display:flex;flex-direction:column;gap:7px;}
-.cv-poll-option{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:38px;overflow:hidden;padding:0 10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.045);color:#e5eee1;text-align:left;cursor:pointer;}
+.cv-poll-option{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:38px;overflow:hidden;padding:0 10px;border:1px solid #344038;border-radius:8px;background:#17211b;color:#e5eee1;text-align:left;cursor:pointer;}
 .cv-poll-option:disabled{cursor:wait;}
-.cv-poll-option.selected{border-color:rgba(156,255,0,.48);background:rgba(156,255,0,.08);}
-.cv-poll-option-fill{position:absolute;inset:0 auto 0 0;background:rgba(156,255,0,.1);pointer-events:none;transition:width .25s ease;}
+.cv-poll-option.selected{border-color:#6b913f;background:#202d1a;}
+.cv-poll-option-fill{position:absolute;inset:0 auto 0 0;background:#2d4823;pointer-events:none;transition:width .25s ease;}
 .cv-poll-option-copy{position:relative;display:flex;flex:1;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:12px;}
 .cv-poll-option-copy span{overflow-wrap:anywhere;}
 .cv-poll-option-copy strong{color:#b9ff76;font-size:11px;}
