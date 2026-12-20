@@ -17,6 +17,8 @@ import cacheService from "../shared/cacheService";
 import pushService from "../notifications/pushService";
 import xrcService, { XRC_EVENTS, STREAM_TYPES } from "../xrc";
 
+const VALID_POST_AUDIENCES = new Set(["public", "followers", "verified"]);
+
 // ── Push helper — never throws ────────────────────────────────────────────────
 async function _sendPush(params) {
   try {
@@ -54,7 +56,7 @@ class PostService {
         .from("posts")
         .select(
           `id, user_id, content, image_ids, image_metadata, video_ids, video_metadata,
-           category, likes, comments_count, shares, views, created_at,
+           category, audience, likes, comments_count, shares, views, created_at,
            is_text_card, text_card_metadata, card_caption,
            profiles!inner(id, full_name, username, avatar_id, verified)`
         )
@@ -156,6 +158,10 @@ class PostService {
   // ── updatePost ───────────────────────────────────────────────────────────
   async updatePost(postId, updates) {
     try {
+      if (updates.audience !== undefined && !VALID_POST_AUDIENCES.has(updates.audience)) {
+        throw new Error("Choose a valid post audience.");
+      }
+
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw new Error("You must be logged in to update a post");
 

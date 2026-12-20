@@ -1,5 +1,6 @@
 import postService from "./postService";
 import { supabase } from "../config/supabase";
+import xrcService, { XRC_EVENTS } from "../xrc";
 
 jest.mock("../config/supabase", () => ({
   __esModule: true,
@@ -23,7 +24,10 @@ jest.mock("../notifications/pushService", () => ({
 jest.mock("../xrc", () => ({
   __esModule: true,
   default: { writeRecord: jest.fn(() => Promise.resolve()) },
-  XRC_EVENTS: { postDeleted: jest.fn(() => ({})) },
+  XRC_EVENTS: {
+    postDeleted: jest.fn(() => ({})),
+    postEdited: jest.fn((postId, userId, fields) => ({ event: "post_edited", postId, userId, fields })),
+  },
   STREAM_TYPES: { XCRC: "xrc" },
 }));
 
@@ -69,7 +73,9 @@ describe("postService.getPosts", () => {
     await postService.getPosts();
 
     expect(supabase.from).toHaveBeenCalledWith("posts");
-    expect(supabase.from.mock.results[0].value.or).toHaveBeenCalledWith("category.is.null,category.neq.Culture");
+    const query = supabase.from.mock.results[0].value;
+    expect(query.or).toHaveBeenCalledWith("category.is.null,category.neq.Culture");
+    expect(query.select.mock.calls[0][0]).toContain("category, audience, likes");
   });
 
   it("allows explicit culture-category queries to include culture posts", async () => {
@@ -78,5 +84,49 @@ describe("postService.getPosts", () => {
     const query = supabase.from.mock.results[0].value;
     expect(query.eq).toHaveBeenCalledWith("category", "Culture");
     expect(query.or).not.toHaveBeenCalled();
+  });
+});
+
+describe("postService.updatePost audience", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: "owner-1" } }, error: null });
+    xrcService.writeRecord.mockResolvedValue({ success: true });
+    XRC_EVENTS.postEdited.mockImplementation(
+      (postId, userId, fields) => ({ event: "post_edited", postId, userId, fields }),
+    );
+  });
+
+  it("persists valid audience changes and records the edited field in XRC", async () => {
+    const query = {};
+    ["select", "eq", "update"].forEach((method) => {
+      query[method] = jest.fn(() => query);
+    });
+    query.single = jest.fn()
+      .mockResolvedValueOnce({ data: { user_id: "owner-1" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "post-1", audience: "followers" }, error: null });
+    supabase.from.mockReturnValue(query);
+
+    await expect(postService.updatePost("post-1", { audience: "followers" }))
+      .resolves.toMatchObject({ audience: "followers" });
+
+    expect(query.update).toHaveBeenCalledWith({
+      audience: "followers",
+      updated_at: expect.any(String),
+    });
+    expect(XRC_EVENTS.postEdited).toHaveBeenCalledWith("post-1", "owner-1", ["audience"]);
+    expect(xrcService.writeRecord).toHaveBeenCalledWith(
+      "xrc",
+      { event: "post_edited", postId: "post-1", userId: "owner-1", fields: ["audience"] },
+      "owner-1",
+    );
+  });
+
+  it("rejects unsupported audience values before attempting a database update", async () => {
+    await expect(postService.updatePost("post-1", { audience: "private" }))
+      .rejects.toThrow("Choose a valid post audience.");
+
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(xrcService.writeRecord).not.toHaveBeenCalled();
   });
 });

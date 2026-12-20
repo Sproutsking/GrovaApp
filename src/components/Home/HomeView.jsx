@@ -86,7 +86,7 @@ function swrSet(key, val) { _swr.set(key, { val, ts: Date.now() }); }
 function swrFresh(key)    { const e = _swr.get(key); return !!e && Date.now() - e.ts < SWR_TTL; }
 function swrVal(key)      { return _swr.get(key)?.val || null; }
 
-const HOME_CACHE_PREFIX = "xv_home_cache_v1:";
+const HOME_CACHE_PREFIX = "xv_home_cache_v2:";
 const HOME_CACHE_TTL = 120_000;
 const HOME_CACHE_STALE_TTL = 24 * 60 * 60 * 1000;
 function scopedHomeKey(key, userId) {
@@ -909,6 +909,19 @@ const HomeView = ({
     finally { setTimeout(() => setRefreshing(false), 300); }
   }, [feedFilter, loadContent, resetPagination]);
 
+  const handlePostUpdate = useCallback((updatedPost) => {
+    if (!updatedPost?.id) return;
+    setPosts((previousPosts) => {
+      const nextPosts = previousPosts.map((post) =>
+        post.id === updatedPost.id ? { ...post, ...updatedPost } : post,
+      );
+      const key = scopedHomeKey("posts", userId);
+      swrSet(key, nextPosts);
+      writeHomeCache(key, nextPosts);
+      return nextPosts;
+    });
+  }, [userId]);
+
   const syncCommentCount = useCallback((contentId, type, delta = 1) => {
     const patch = (list, setter) =>
       setter(list.map(x => x.id===contentId ? { ...x, comments_count:Math.max(0,(x.comments_count||0)+delta) } : x));
@@ -1135,6 +1148,7 @@ const HomeView = ({
                   onActionMenu={handleActionMenu}
                   onComment={handleComment}
                   onProfileClick={handleAuthorClick}
+                  onPostUpdate={handlePostUpdate}
                   onOpenFullScreen={(contentOrId) => {
                     const content = typeof contentOrId === "object"
                       ? contentOrId

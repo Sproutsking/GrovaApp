@@ -333,7 +333,7 @@ const ScrollFAB = () => {
 // ═══════════════════════════════════════════════════════════════════════════════
 const VirtualFeed = React.memo(({
   items, currentUser, onAuthorClick, onActionMenu, onComment, onOpenFullScreen, onProfileClick,
-  onAnchorChange, onPipelineNavigate, injections, isLoadingMore, onItemSeen, isActive,
+  onAnchorChange, onPipelineNavigate, injections, isLoadingMore, onItemSeen, isActive, onPostUpdate,
 }) => {
   const [anchorIndex, setAnchorIndex] = useState(0);
   const heightMap  = useRef({});
@@ -413,7 +413,7 @@ const VirtualFeed = React.memo(({
               {item.type === "reel" ? (
                 <ReelCard reel={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} index={index} />
               ) : (
-                <PostCard post={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} feedIndex={index} />
+                <PostCard post={item} currentUser={currentUser} onAuthorClick={onAuthorClick} onActionMenu={onActionMenu} onComment={onComment} onPostUpdate={onPostUpdate} onOpenFullScreen={onOpenFullScreen} onProfileClick={onProfileClick} feedIndex={index} />
               )}
             </FeedSeenObserver>
           </div>
@@ -460,6 +460,7 @@ const FeedTab = React.forwardRef(function FeedTab(
     setActiveHomeTab,
     onItemsChange,
     onItemSeen,
+    onPostUpdate,
   },
   ref,
 ) {
@@ -606,6 +607,7 @@ const FeedTab = React.forwardRef(function FeedTab(
         onPipelineNavigate={handlePipelineNavigate}
         onItemSeen={onItemSeen}
         isActive={isActive}
+        onPostUpdate={onPostUpdate}
         injections={injections}
         isLoadingMore={isLoadingMore && hasMore}
       />

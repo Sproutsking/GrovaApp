@@ -741,6 +741,11 @@ const PostCard = ({
     if (onPostUpdate) onPostUpdate(updated);
   };
 
+  const doChangeAudience = async (audience) => {
+    const updated = await postService.updatePost(post.id, { audience });
+    doUpdate(updated);
+  };
+
   const doDelete = async (id) => {
     delRef.current = post;
     setVisible(false);
@@ -943,6 +948,7 @@ const PostCard = ({
           currentUser={currentUser} onClose={() => setMenuOpen(false)}
           onEdit={() => { setMenuOpen(false); setEditModal(true); }}
           onShare={() => { setMenuOpen(false); setShareModal(true); }}
+          onChangeAudience={doChangeAudience}
           onDelete={doDelete} onSave={() => {}} onReport={() => {}}
         />
       )}

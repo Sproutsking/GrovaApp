@@ -6,9 +6,11 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import ReactDOM from "react-dom";
 import {
   Edit3, Flag, Trash2, Share2, X, Copy, BookmarkPlus,
-  ThumbsDown, ThumbsUp, Check, AlertTriangle, FolderPlus,
+  ThumbsDown, ThumbsUp, Check, AlertTriangle, FolderPlus, Globe,
 } from "lucide-react";
 import ShareModal from "../Modals/ShareModal";
+import PostAudienceDialog from "./PostAudienceDialog";
+import { getPostAudienceOption } from "./PostAudiencePicker";
 import { buildContentShareUrl } from "../../utils/shareLinks";
 
 // ─── TOAST ───────────────────────────────────────────────────────────────────
@@ -385,12 +387,13 @@ const SaveFolderPicker = ({ contentType, contentId, onClose, onSaved }) => {
 // ─── MAIN ACTION MENU ─────────────────────────────────────────────────────────
 const ActionMenu = ({
   position, isOwnPost, content, contentType = "post",
-  currentUser, onClose, onEdit, onDelete, onShare, onSave, onReport,
+  currentUser, onClose, onEdit, onDelete, onShare, onSave, onReport, onChangeAudience,
 }) => {
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [showReport,        setShowReport]        = useState(false);
   const [showInterested,    setShowInterested]    = useState(null);
   const [showSavePicker,    setShowSavePicker]    = useState(false);
+  const [showAudienceDialog, setShowAudienceDialog] = useState(false);
 
   // ── KEY FIX: ShareModal is now managed inside ActionMenu itself,
   // rendered via ReactDOM.createPortal into document.body — exactly
@@ -410,10 +413,12 @@ const ActionMenu = ({
   }, []);
 
   useEffect(() => {
-    const handler = (e) => { if (e.key === "Escape") onClose(); };
+    const handler = (e) => {
+      if (e.key === "Escape" && !showAudienceDialog) onClose();
+    };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [onClose, showAudienceDialog]);
 
   const showToast = (message, type = "success") => setToast({ message, type });
 
@@ -468,6 +473,14 @@ const ActionMenu = ({
       setShowConfirmDelete(false);
     }
   }, [content, onDelete, onClose]);
+
+  const handleAudienceSave = useCallback(async (audience) => {
+    if (!onChangeAudience) throw new Error("Audience updates are unavailable.");
+    await onChangeAudience(audience);
+    setShowAudienceDialog(false);
+    showToast("Post audience updated and recorded in XRC.");
+    window.setTimeout(onClose, 2200);
+  }, [onChangeAudience, onClose]);
 
   const handleReportSubmit = useCallback((reason) => {
     if (onReport) onReport(content?.id, reason);
@@ -534,6 +547,16 @@ const ActionMenu = ({
             {isOwnPost ? (
               <>
                 <Item icon={Edit3}      label={`Edit ${typeLabel}`}   desc="Update content"   iconBg="rgba(132,204,22,0.1)"   iconColor="#84cc16"  onClick={handleEdit} />
+                {contentType === "post" && onChangeAudience && (
+                  <Item
+                    icon={Globe}
+                    label="Change Audience"
+                    desc={`Currently ${getPostAudienceOption(content?.audience).label}`}
+                    iconBg="rgba(132,204,22,0.1)"
+                    iconColor="#84cc16"
+                    onClick={(event) => { event.stopPropagation(); setShowAudienceDialog(true); }}
+                  />
+                )}
                 <Item icon={Copy}       label="Copy Link"             desc="Share link"        iconBg="rgba(99,102,241,0.1)"   iconColor="#818cf8"  onClick={handleCopyLink} />
                 <Item icon={Share2}     label="Share"                 desc="Share to profile"  iconBg="rgba(14,165,233,0.1)"   iconColor="#38bdf8"  onClick={handleShare} />
                 <div className="am-divider" />
@@ -672,6 +695,14 @@ const ActionMenu = ({
           contentId={content?.id}
           onClose={() => setShowSavePicker(false)}
           onSaved={(folder) => { if (onSave) onSave(folder); }}
+        />
+      )}
+
+      {showAudienceDialog && (
+        <PostAudienceDialog
+          audience={content?.audience}
+          onSave={handleAudienceSave}
+          onClose={() => setShowAudienceDialog(false)}
         />
       )}
 

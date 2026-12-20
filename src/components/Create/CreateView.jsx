@@ -15,7 +15,7 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   Image, Film, BookOpen, Sparkles, DollarSign, Users, Plus, Minus, Loader,
   Infinity, Palette, Save, FileText, CheckCircle, Eye, Lock, Wand2, Type, Music,
-  Send, Compass, Upload, ChevronDown, Globe, ShieldCheck, UserRound,
+  Send, Compass, Upload, ChevronDown,
 } from "lucide-react";
 import { supabase }       from "../../services/config/supabase";
 import createService      from "../../services/create/createService";
@@ -30,6 +30,7 @@ import TemplateLibrary    from "../MediaUploader/TemplateLibrary";
 import SmartTextarea      from "../SmartTextarea/SmartTextarea";
 import { SoundGalleryProvider, AddSoundButton } from "../Shared/SoundGallery";
 import LinkifiedText, { getExternalUrls } from "../Shared/LinkifiedText";
+import PostAudiencePicker from "../Shared/PostAudiencePicker";
 import useDistribution    from "../../hooks/useDistribution";          // [D4]
 import PlatformSelector   from "../Distribution/PlatformSelector";
 import DistributionStatus from "../Distribution/DistributionStatus";
@@ -89,34 +90,6 @@ const MediaPickerPanel = ({ open, onToggle, children, title = "Add media from yo
     )}
   </section>
 );
-
-const PostAudiencePicker = ({ value, onChange, disabled }) => {
-  const audiences = [
-    { value: "public", label: "Public", detail: "Anyone can see this post", Icon: Globe },
-    { value: "followers", label: "Followers", detail: "People who follow you", Icon: UserRound },
-    { value: "verified", label: "Verified", detail: "Verified members only", Icon: ShieldCheck },
-  ];
-
-  return (
-    <div className="create-audience-picker" role="radiogroup" aria-label="Post audience">
-      {audiences.map(({ value: audience, label, detail, Icon }) => (
-        <button
-          key={audience}
-          type="button"
-          role="radio"
-          aria-checked={value === audience}
-          className={`create-audience-option${value === audience ? " active" : ""}`}
-          onClick={() => onChange(audience)}
-          disabled={disabled}
-        >
-          <Icon size={16} />
-          <span><strong>{label}</strong><small>{detail}</small></span>
-          <i aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  );
-};
 
 const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUserId, onPublishSuccess, onClose }) => {
   const { showToast } = useToast();
