@@ -1,3 +1,4 @@
+-- 175: Allow private (owner-only) post and draft audiences.
 alter table public.posts
   drop constraint if exists posts_audience_check;
 
