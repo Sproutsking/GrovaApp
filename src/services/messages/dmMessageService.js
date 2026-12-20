@@ -291,7 +291,7 @@ class DMMessageService {
     const reconciledMessages = conversationState.getMessages(conversationId);
     const lastMessage = reconciledMessages[reconciledMessages.length - 1] || null;
     conversationState.updateConversation(conversationId, { lastMessage });
-    return messages;
+    return reconciledMessages;
   }
 
   async deleteMessage(messageId, userId, conversationId) {

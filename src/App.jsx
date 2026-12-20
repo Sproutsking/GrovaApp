@@ -789,27 +789,13 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       }
     });
 
-    // ── [PUSH-FIX-3] General push_received → in-app toast ─────────────────
-    // Ensures non-call push notifications show an in-app toast when the app
-    // is open. InAppNotificationToast also subscribes to this via pushService
-    // directly, so dedup in that component prevents double-toasts.
+    // ── Route DM pushes to the reply-capable toast ─────────────────────────
+    // InAppNotificationToast owns the single in-app route for other pushes.
     const unsubPushReceived = pushService.on("push_received", (payload) => {
       if (!payload) return;
       const type = payload?.data?.type || "general";
-      // incoming_call handled by IncomingCallToast, not a toast
-      if (type === "incoming_call" || type === "call_cancelled") return;
       if (type === "dm") {
         MessageNotificationService.handleDmPush(payload);
-        return;
-      }
-      // All other types: forward to InAppNotificationToast via addToastRef
-      if (addToastRef.current) {
-        addToastRef.current({
-          type,
-          title:   payload.title  || null,
-          message: payload.body   || payload?.data?.message || "",
-          data:    payload.data   || {},
-        });
       }
     });
 

@@ -320,9 +320,11 @@ const InAppNotificationToast = ({ navigate, addToastRef }) => {
       if (!row?.type || !row?.message) return;
       if (row.type === "dm") return;
 
+      const notificationId =
+        row.metadata?.notification_id || row.metadata?.event_id || row.id;
       addToast({
-        id:         `notif_${row.id}`,
-        contentKey: `notif_${row.id}`,
+        id:         `notif_${notificationId}`,
+        contentKey: `notification:${notificationId}`,
         type:       row.type,
         title:      null,
         message:    row.message,
@@ -346,12 +348,11 @@ const InAppNotificationToast = ({ navigate, addToastRef }) => {
       if (type === "incoming_call") return; // handled by IncomingCallToast
       if (type === "dm") return; // realtime DM events provide the reply-capable toast
 
-      const id         = data.notification_id || `push_${Date.now()}`;
-      const contentKey = `push_${id}`;
+      const id = data.notification_id || `push_${Date.now()}`;
 
       addToast({
         id,
-        contentKey,
+        contentKey: `notification:${id}`,
         type,
         title:   payload.title || null,
         message: payload.body  || data.message || "",

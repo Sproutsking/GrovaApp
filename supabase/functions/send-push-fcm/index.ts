@@ -401,6 +401,9 @@ function buildFcmMessage(params: {
       },
       // Web push options (for web version if any)
       webpush: {
+        headers: {
+          Urgency: isCall || type === "dm" ? "high" : "normal",
+        },
         fcmOptions: {
           link: `https://app.xeevia.com${deeplink}`,
         },

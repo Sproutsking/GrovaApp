@@ -567,7 +567,7 @@ function _showOsNotification(payload) {
     tag,
     renotify: !isDM,
     silent: false,
-    requireInteraction: isCall,
+    requireInteraction: isCall || isDM,
     vibrate: isCall
       ? [500, 100, 500, 100, 500, 100, 500]
       : isDM

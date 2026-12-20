@@ -689,7 +689,7 @@ describe("direct message attachment sending", () => {
     };
     conversationState.addMessage(conversationId, arrivingMessage);
     resolveMessages({ data: [], error: null });
-    await expect(loading).resolves.toEqual([]);
+    await expect(loading).resolves.toEqual([arrivingMessage]);
 
     expect(conversationState.getMessages(conversationId)).toEqual([arrivingMessage]);
   });

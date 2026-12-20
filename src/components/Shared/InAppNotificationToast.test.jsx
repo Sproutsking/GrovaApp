@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import "@testing-library/jest-dom";
 import InAppNotificationToast from "./InAppNotificationToast";
 import dmMessageService from "../../services/messages/dmMessageService";
+import notificationService from "../../services/notifications/notificationService";
+import { pushService } from "../../services/notifications/pushService";
 
 jest.mock("../../services/notifications/notificationService", () => ({
   __esModule: true,
@@ -142,5 +144,32 @@ describe("DM notification quick reply", () => {
     });
 
     expect(screen.getByRole("textbox", { name: "Reply to Ada" })).toBeInTheDocument();
+  });
+
+  it("shows a matching database and push notification only once", () => {
+    render(<InAppNotificationToast navigate={jest.fn()} />);
+    const notificationHandler = notificationService.on.mock.calls.find(
+      ([event]) => event === "new_notification",
+    )[1];
+    const pushHandler = pushService.on.mock.calls.find(
+      ([event]) => event === "push_received",
+    )[1];
+
+    act(() => {
+      notificationHandler({
+        id: "notification-row-1",
+        type: "follow",
+        message: "Ada started following you",
+        metadata: { notification_id: "follow-event-1" },
+      });
+      pushHandler({
+        title: "New follower",
+        body: "Ada started following you",
+        data: { type: "follow", notification_id: "follow-event-1" },
+      });
+    });
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByText("Ada started following you")).toBeInTheDocument();
   });
 });
