@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import CommentModal from "../Modals/CommentModal";
+import CardPostDisplay from "../MediaUploader/CardPostDisplay";
 import { buildContentShareUrl } from "../../utils/shareLinks";
 
 function getCloudinaryName() {
@@ -350,9 +351,7 @@ const FullScreenPost = ({
               onClick={togglePlay}
             />
           ) : (
-            <div className="fs-text-card" style={post.text_card_metadata?.bgStyle}>
-              <p className="fs-text-content">{post.content}</p>
-            </div>
+            <CardPostDisplay post={post} />
           )}
         </div>
 
@@ -453,6 +452,13 @@ const FullScreenPost = ({
           align-items: center;
           justify-content: center;
           background: #000;
+        }
+
+        .fs-text-card-container {
+          display: block;
+          overflow-y: auto;
+          padding: 24px 0;
+          box-sizing: border-box;
         }
 
         .fs-video, .fs-image {

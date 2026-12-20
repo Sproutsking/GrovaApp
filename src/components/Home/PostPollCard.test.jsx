@@ -106,4 +106,28 @@ describe("PostPollCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm · 30 EP" }));
     await waitFor(() => expect(postPollService.vote).toHaveBeenCalledWith("paid-post", 0));
   });
+
+  it("shows the proportional split after multiple users vote", async () => {
+    postPollService.getResults.mockResolvedValue({
+      question: "Which feature next?",
+      options: [
+        { index: 0, text: "Messages", votes: 1 },
+        { index: 1, text: "Groups", votes: 1 },
+      ],
+      totalVotes: 2,
+      selectedOption: 0,
+      endsAt: null,
+    });
+
+    render(
+      <PostPollCard
+        postId="post-1"
+        poll={{ question: "Which feature next?", options: ["Messages", "Groups"] }}
+        currentUser={{ id: "user-1" }}
+      />,
+    );
+
+    expect(await screen.findByRole("button", { name: "Messages, 50 percent, 1 votes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Groups, 50 percent, 1 votes" })).toBeTruthy();
+  });
 });

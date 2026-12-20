@@ -52,6 +52,15 @@ jest.mock("../MediaUploader/CardPostDisplay", () => ({
   default: () => null,
 }));
 
+jest.mock("./PostPollCard", () => ({
+  __esModule: true,
+  default: ({ poll }) => require("react").createElement(
+    "section",
+    { "data-testid": "fullscreen-poll" },
+    poll.question,
+  ),
+}));
+
 jest.mock("../../services/shared/mediaUrlService", () => ({
   __esModule: true,
   default: {
@@ -139,5 +148,27 @@ describe("FullScreenPostView post threads", () => {
     expect(detail).toContainElement(thread);
     expect(postContent).toContainElement(document.body.querySelector(".fspv-post-meta"));
     expect(thread.querySelector(".comment-modal-inline-thread")).toBeInTheDocument();
+  });
+
+  it("embeds a post poll in the fullscreen post content", () => {
+    render(
+      <FullScreenPostView
+        post={{
+          id: "post-poll",
+          content: "Post body",
+          image_ids: [],
+          video_ids: [],
+          poll_data: { question: "Which design?", options: ["A", "B"] },
+        }}
+        profile={{ id: "author-1" }}
+        currentUser={{ id: "voter-1" }}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("fullscreen-poll")).toHaveTextContent("Which design?");
+    expect(document.body.querySelector(".fspv-body")).toContainElement(
+      screen.getByTestId("fullscreen-poll"),
+    );
   });
 });

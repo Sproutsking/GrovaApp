@@ -26,6 +26,7 @@ import draftsService      from "../../services/drafts/draftsService";
 import MediaUploader      from "../MediaUploader/MediaUploader";
 import Drafts             from "../Drafts/Drafts";
 import CustomCardMaker    from "../MediaUploader/CustomCardMaker";
+import { getAutoTypo, getLockedTypo } from "../MediaUploader/textCardLayout";
 import TemplateLibrary    from "../MediaUploader/TemplateLibrary";
 import SmartTextarea      from "../SmartTextarea/SmartTextarea";
 import PostPollComposer   from "./PostPollComposer";
@@ -118,8 +119,8 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const processedShareRef = useRef(null);
 
   const [showCustomColorPicker, setShowCustomColorPicker] = useState(false);
-  const [customCardColor1,      setCustomCardColor1]      = useState("#84cc16");
-  const [customCardColor2,      setCustomCardColor2]      = useState("#65a30d");
+  const [customCardColor1,      setCustomCardColor1]      = useState("#10170b");
+  const [customCardColor2,      setCustomCardColor2]      = useState("#10170b");
   const [customTextColor,       setCustomTextColor]       = useState("#ffffff");
   const [gradientAngle,         setGradientAngle]         = useState(135);
   const [textAlign,             setTextAlign]             = useState("center");
@@ -530,18 +531,9 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const hasPostLink = /https?:\/\/[^\s]+/i.test(postLinkSource);
   const cardPreviewUrl = useTextCard ? getExternalUrls(postContent)[0] || "" : "";
 
-  const getPreviewFontSize = () => {
-    if (cardFontSize !== null) return cardFontSize;
-    const chars = postContent.trim().length;
-    const words = postContent.trim().split(/\s+/).filter(Boolean).length;
-    if (words <= 2  && chars <= 10)  return 48;
-    if (words <= 3  && chars <= 22)  return 36;
-    if (words <= 6  && chars <= 40)  return 28;
-    if (words <= 10 && chars <= 65)  return 22;
-    if (chars <= 100) return 18;
-    if (chars <= 160) return 15;
-    return 13;
-  };
+  const previewTypo = cardFontSize !== null
+    ? { fontSize: cardFontSize, ...getLockedTypo(cardFontSize) }
+    : getAutoTypo(postContent);
 
   // ── PUBLISH: POST ─────────────────────────────────────────────────────────
   const handlePublishPost = async () => {
@@ -559,7 +551,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           category: postCategory, isTextCard: true,
           textCardMetadata: {
             gradient:  `linear-gradient(${gradientAngle}deg, ${customCardColor1} 0%, ${customCardColor2} 100%)`,
-            textColor: customTextColor, edgeStyle: "medium", align: textAlign, fontSize: cardFontSize,
+            textColor: customTextColor, edgeStyle: "none", align: textAlign, fontSize: cardFontSize,
           },
           cardCaption: postCaption.trim() || null,
           linkDisplayMode,
@@ -869,8 +861,6 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   };
 
   const cardGradient  = `linear-gradient(${gradientAngle}deg, ${customCardColor1} 0%, ${customCardColor2} 100%)`;
-  const previewFontPx = getPreviewFontSize();
-
   return (
     <>
       <div className="create-studio-wrapper">
@@ -956,12 +946,12 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
                 <div className="form-group">
                   <div className="text-card-preview-studio" style={{ background: cardGradient }}>
                     <p style={{
-                      fontSize:    `calc(${previewFontPx}px + 1px)`,
+                      fontSize:    `calc(${previewTypo.fontSize}px + 1px)`,
                       textAlign,
                       color:       customTextColor,
-                      fontWeight:  800,
-                      lineHeight:  1.25,
-                      letterSpacing: "-0.02em",
+                      fontWeight:  previewTypo.fontWeight,
+                      lineHeight:  previewTypo.lineHeight,
+                      letterSpacing: previewTypo.letterSpacing,
                       margin:      0,
                       wordBreak:   "break-word",
                       textShadow:  "0 2px 10px rgba(0,0,0,0.3)",

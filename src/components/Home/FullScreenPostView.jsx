@@ -18,6 +18,7 @@ import ShareModal     from "../Modals/ShareModal";
 import ParsedText     from "../Shared/ParsedText";
 import LinkifiedText, { getExternalUrls } from "../Shared/LinkifiedText";
 import CardPostDisplay from "../MediaUploader/CardPostDisplay";
+import PostPollCard from "./PostPollCard";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 
 // ── Breakpoint ────────────────────────────────────────────────────────────────
@@ -153,6 +154,11 @@ const FullScreenPostView = ({
               </div>
             ))}
             <ParsedText text={post.content} showEmbeddedPreview={false} />
+          </div>
+        )}
+        {post.poll_data && (
+          <div className="fspv-poll">
+            <PostPollCard postId={post.id} poll={post.poll_data} currentUser={currentUser} />
           </div>
         )}
       </div>
@@ -388,6 +394,8 @@ const CSS = `
 }
 .fspv-card-post { width:100%; margin-bottom:4px; }
 .fspv-card-post .cp-wrapper { width:100%; }
+.fspv-poll { width:100%; }
+.fspv-poll .post-poll-card { margin:14px 0 16px; }
 .fspv-post-comments { flex:1 1 0; min-width:0; width:100%; min-height:0; display:flex; flex-direction:column; border-top:1px solid rgba(255,255,255,0.1); background:#0a0a0a; }
 .fspv-body::-webkit-scrollbar { width:5px; }
 .fspv-body::-webkit-scrollbar-track { background:rgba(255,255,255,0.02); }
