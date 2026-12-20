@@ -129,6 +129,12 @@ class ConversationStateManager {
       _tempId: undefined,
       _optimistic: false,
     };
+    const previousStatus = this.state.messageStatusById.get(tempId)
+      || this.state.messageStatusById.get(message.id);
+    confirmed.read = Boolean(confirmed.read || previousStatus === "read");
+    confirmed.delivered = Boolean(
+      confirmed.delivered || confirmed.read || previousStatus === "delivered",
+    );
 
     if (!confirmed.attachments?.length && temporary?.attachments?.length) {
       confirmed.attachments = temporary.attachments;
@@ -148,6 +154,7 @@ class ConversationStateManager {
       message.id,
       message.read ? "read" : message.delivered ? "delivered" : "sent",
     );
+    this.state.messageStatusById.delete(tempId);
 
     const conversation = this.state.conversations.get(conversationId);
     if (conversation) {

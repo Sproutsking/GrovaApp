@@ -1,0 +1,110 @@
+import messageNotificationService from "./MessageNotificationService";
+import dmMessageService from "./dmMessageService";
+import conversationState from "./ConversationStateManager";
+import { supabase } from "../config/supabase";
+
+jest.mock("../config/supabase", () => ({
+  supabase: {
+    channel: jest.fn(),
+    removeChannel: jest.fn(),
+    from: jest.fn(),
+  },
+}));
+
+jest.mock("./callService", () => ({
+  __esModule: true,
+  default: { on: jest.fn(() => jest.fn()) },
+}));
+
+jest.mock("../notifications/pushService", () => ({
+  __esModule: true,
+  default: {},
+}));
+
+jest.mock("./dmMessageService", () => ({
+  __esModule: true,
+  default: { acknowledgeDelivered: jest.fn().mockResolvedValue(true) },
+}));
+
+describe("MessageNotificationService delivery receipts", () => {
+  let channel;
+
+  beforeEach(() => {
+    messageNotificationService.cleanup();
+    dmMessageService.acknowledgeDelivered.mockReset().mockResolvedValue(true);
+    conversationState.reset();
+    channel = {
+      on: jest.fn().mockImplementation(function on() { return this; }),
+      subscribe: jest.fn().mockReturnThis(),
+    };
+    supabase.channel.mockReturnValue(channel);
+    jest.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    messageNotificationService.cleanup();
+    jest.restoreAllMocks();
+  });
+
+  it("acknowledges a persisted incoming message even when its conversation is open", async () => {
+    await messageNotificationService.init("recipient-1", jest.fn());
+    messageNotificationService.setActiveConversation("conversation-1");
+
+    const insertHandler = channel.on.mock.calls.find(
+      ([, filter]) => filter?.event === "INSERT",
+    )?.[2];
+    expect(insertHandler).toBeDefined();
+
+    await insertHandler({
+      new: {
+        id: "message-1",
+        sender_id: "sender-1",
+        conversation_id: "conversation-1",
+      },
+    });
+
+    expect(dmMessageService.acknowledgeDelivered).toHaveBeenCalledWith("message-1");
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("updates the inbox preview and unread count when the recipient is not in that chat", async () => {
+    conversationState.initConversations([{
+      id: "conversation-1",
+      user1_id: "recipient-1",
+      user2_id: "sender-1",
+      user1: { id: "recipient-1" },
+      user2: { id: "sender-1" },
+      unreadCount: 0,
+    }]);
+    conversationState.initMessages("conversation-1", []);
+
+    const makeQuery = (data) => ({
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      single: jest.fn().mockResolvedValue({ data, error: null }),
+    });
+    supabase.from.mockImplementation((table) => table === "conversations"
+      ? makeQuery({ user1_id: "recipient-1", user2_id: "sender-1" })
+      : makeQuery({ id: "sender-1", full_name: "Sender", avatar_id: null }));
+
+    await messageNotificationService.init("recipient-1", jest.fn());
+    const insertHandler = channel.on.mock.calls.find(
+      ([, filter]) => filter?.event === "INSERT",
+    )?.[2];
+
+    await insertHandler({
+      new: {
+        id: "message-1",
+        sender_id: "sender-1",
+        conversation_id: "conversation-1",
+        content: "Hello",
+        created_at: new Date().toISOString(),
+      },
+    });
+
+    expect(conversationState.getConversation("conversation-1")).toMatchObject({
+      lastMessage: expect.objectContaining({ id: "message-1", content: "Hello" }),
+      unreadCount: 1,
+    });
+  });
+});

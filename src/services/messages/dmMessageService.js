@@ -626,14 +626,27 @@ class DMMessageService {
 
   async markDelivered(messageId) {
     try {
-      await supabase
+      const { error } = await supabase
         .from("messages")
         .update({ delivered: true })
         .eq("id", messageId)
         .eq("delivered", false);
+      if (error) throw error;
     } catch (err) {
       console.warn("[DM] markDelivered:", err);
     }
+  }
+
+  async acknowledgeDelivered(messageId) {
+    if (!messageId) return false;
+    const { error } = await supabase.rpc("mark_direct_message_delivered", {
+      p_message_id: messageId,
+    });
+    if (error) {
+      console.error("[DM] Could not acknowledge delivered message:", error);
+      return false;
+    }
+    return true;
   }
 
   async markRead(conversationId, userId) {
@@ -823,8 +836,8 @@ class DMMessageService {
         const msg = msgs.find(
           (m) => m.id === payload.tempId || m._tempId === payload.tempId,
         );
-        if (msg?.id && !msg._tempId) {
-          this.markDelivered(msg.id);
+        if (msg?.id) {
+          if (!msg._tempId) this.markDelivered(msg.id);
           conversationState.updateMessage(msg.id, { delivered: true });
         }
         notify("onDelivered", payload.tempId);

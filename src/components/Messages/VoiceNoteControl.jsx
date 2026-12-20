@@ -42,6 +42,7 @@ const VoiceNoteControl = ({
   const [waveform, setWaveform] = useState([]);
   const [error, setError] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
+  const [sendPending, setSendPending] = useState(false);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const audioContextRef = useRef(null);
@@ -54,6 +55,7 @@ const VoiceNoteControl = ({
   const cancelledRef = useRef(false);
   const disposedRef = useRef(false);
   const sendAfterStopRef = useRef(false);
+  const sendPendingRef = useRef(false);
 
   useEffect(() => {
     onModeChange?.(state !== "idle");
@@ -245,9 +247,11 @@ const VoiceNoteControl = ({
   }, [maxDuration, releaseCapture, stopRecording]);
 
   const sendRecording = useCallback(async () => {
-    if (!recordedFile || elapsed < 1 || disabled) return;
+    if (!recordedFile || elapsed < 1 || disabled || sendPendingRef.current) return;
     setError("");
-    setState("sending");
+    sendPendingRef.current = true;
+    setSendPending(true);
+    setState("idle");
     try {
       const sent = await onSend({
         id: `voice-${Date.now()}`,
@@ -270,6 +274,9 @@ const VoiceNoteControl = ({
       if (disposedRef.current) return;
       setState("review");
       setError(sendError?.message || "Voice note could not be sent. Please try again.");
+    } finally {
+      sendPendingRef.current = false;
+      if (!disposedRef.current) setSendPending(false);
     }
   }, [disabled, elapsed, onSend, recordedFile, waveform]);
 
@@ -293,7 +300,7 @@ const VoiceNoteControl = ({
           type="button"
           className="voice-note-mic"
           onClick={startRecording}
-          disabled={disabled}
+          disabled={disabled || sendPending}
           aria-label="Record voice note"
           title={permissionDenied ? "Your community role cannot send voice notes in this channel." : "Record voice note"}
         >
@@ -328,18 +335,17 @@ const VoiceNoteControl = ({
         </div>
       )}
 
-      {(state === "review" || state === "sending") && (
+      {state === "review" && (
         <div className="voice-note-review">
           <AudioMessagePlayer src={previewUrl} waveform={waveform} duration={elapsed} />
-          <button type="button" className="voice-note-action discard" onClick={reset} disabled={state === "sending"} aria-label="Discard voice note"><Trash2 size={17} /></button>
-          <button type="button" className="voice-note-action send" onClick={sendRecording} disabled={disabled || state === "sending" || elapsed < 1} aria-label="Send voice note">
+          <button type="button" className="voice-note-action discard" onClick={reset} aria-label="Discard voice note"><Trash2 size={17} /></button>
+          <button type="button" className="voice-note-action send" onClick={sendRecording} disabled={disabled || sendPending || elapsed < 1} aria-label="Send voice note">
             <Send size={16} />
           </button>
         </div>
       )}
 
       {state === "review" && elapsed < 1 && <span className="voice-note-hint">Record at least one second to send.</span>}
-      {state === "sending" && <span className="voice-note-sending" role="status">Sending voice note…</span>}
       {error && <span className="voice-note-error" role="alert">{error}</span>}
     </div>
   );

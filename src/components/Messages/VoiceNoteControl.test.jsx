@@ -73,8 +73,11 @@ describe("VoiceNoteControl", () => {
     }
     Object.defineProperty(global, "MediaRecorder", { configurable: true, value: MockMediaRecorder });
 
+    let resolveFirstSend;
     const onSend = jest.fn()
-      .mockResolvedValueOnce(false)
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveFirstSend = resolve;
+      }))
       .mockResolvedValueOnce(true);
     const onModeChange = jest.fn();
     render(<VoiceNoteControl onSend={onSend} onModeChange={onModeChange} />);
@@ -88,10 +91,19 @@ describe("VoiceNoteControl", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
     await screen.findByRole("button", { name: "Send voice note" });
     fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
+    expect(screen.getByRole("button", { name: "Record voice note" })).toBeVisible();
+    expect(screen.queryByText("Sending voice note…")).not.toBeInTheDocument();
+    await act(async () => {
+      resolveFirstSend(false);
+      await Promise.resolve();
+    });
     expect(await screen.findByRole("alert")).toHaveTextContent("Voice note wasn't sent");
     expect(screen.getByRole("button", { name: "Send voice note" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
-    await screen.findByRole("button", { name: "Record voice note" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send voice note" }));
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("button", { name: "Record voice note" })).toBeVisible();
     expect(onSend).toHaveBeenCalledTimes(2);
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({
       voiceNote: true,

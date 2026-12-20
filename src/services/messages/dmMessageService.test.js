@@ -255,6 +255,40 @@ describe("direct message attachment sending", () => {
     }));
   });
 
+  it("uses the recipient-authorized RPC to persist a delivered receipt", async () => {
+    supabase.rpc.mockResolvedValue({ data: null, error: null });
+
+    await expect(dmMessageService.acknowledgeDelivered("message-1")).resolves.toBe(true);
+
+    expect(supabase.rpc).toHaveBeenCalledWith("mark_direct_message_delivered", {
+      p_message_id: "message-1",
+    });
+  });
+
+  it("preserves an early delivery receipt when a temporary message is confirmed", () => {
+    conversationState.addMessage(conversationId, {
+      id: "temp-message-1",
+      _tempId: "temp-message-1",
+      _optimistic: true,
+      delivered: false,
+      read: false,
+    });
+    conversationState.updateMessage("temp-message-1", { delivered: true });
+
+    conversationState.confirmMessage(conversationId, "temp-message-1", {
+      id: "message-1",
+      delivered: false,
+      read: false,
+    });
+
+    expect(conversationState.getMessages(conversationId)).toEqual([
+      expect.objectContaining({
+        id: "message-1",
+        delivered: true,
+      }),
+    ]);
+  });
+
   it("marks the immediate message failed and releases its preview when upload fails", async () => {
     const uploadError = new Error("Upload failed");
     mockUploadMessageAttachment.mockRejectedValue(uploadError);

@@ -19,6 +19,8 @@
 import { supabase } from "../config/supabase";
 import callService from "./callService";
 import pushService from "../notifications/pushService";
+import dmMessageService from "./dmMessageService";
+import conversationState from "./ConversationStateManager";
 
 // ── Simple event buses ────────────────────────────────────────────────────────
 class ToastBus {
@@ -178,6 +180,11 @@ class MessageNotificationService {
           if (!msg || msg.sender_id === this._userId) return;
           const convId = msg.conversation_id;
           if (!convId) return;
+
+          dmMessageService.acknowledgeDelivered(msg.id).catch((error) => {
+            console.error("[MsgNotif] Could not acknowledge delivered message:", error);
+          });
+
           if (this._activeConvId === convId) return;
 
           try {
@@ -202,6 +209,17 @@ class MessageNotificationService {
               conv.user2_id !== this._userId
             )
               return;
+
+            const knownConversation = conversationState.getConversation(convId);
+            if (knownConversation && !conversationState.isActive(convId)) {
+              const alreadyReceived = conversationState
+                .getMessages(convId)
+                .some((message) => message.id === msg.id);
+              if (!alreadyReceived) {
+                conversationState.addMessage(convId, { ...msg, _realtime: true });
+                conversationState.incrementUnread(convId, msg.sender_id);
+              }
+            }
 
             this.triggerDmToast({
               messageId: msg.id,
