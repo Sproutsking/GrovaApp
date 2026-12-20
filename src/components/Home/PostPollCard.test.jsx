@@ -53,7 +53,7 @@ describe("PostPollCard", () => {
     });
     const votedOption = await screen.findByRole("button", { name: "Messages, 100 percent, 1 votes" });
     expect(votedOption.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("1 vote")).toBeTruthy();
+    expect(screen.getByText("1 vote cast")).toBeTruthy();
   });
 
   it("confirms the EP price and protocol fee before a paid vote", async () => {
