@@ -59,31 +59,39 @@ class PostService {
       const cached = cacheService.get(cacheKey);
       if (cached) return cached;
 
-      let query = supabase
-        .from("posts")
-        .select(
-          `id, user_id, content, image_ids, image_metadata, video_ids, video_metadata,
-           category, audience, likes, comments_count, shares, views, created_at,
-           is_text_card, text_card_metadata, card_caption,
-           profiles!inner(id, full_name, username, avatar_id, verified)`
-        )
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(offset, offset + limit - 1);
+      const buildQuery = (includePollData) => {
+        let query = supabase
+          .from("posts")
+          .select(
+            `id, user_id, content, image_ids, image_metadata, video_ids, video_metadata,
+             category, audience, likes, comments_count, shares, views, created_at,
+             is_text_card, text_card_metadata, card_caption,
+             ${includePollData ? "poll_data, " : ""}
+             profiles!inner(id, full_name, username, avatar_id, verified)`
+          )
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(offset, offset + limit - 1);
 
-      if (userId && typeof userId === "string") query = query.eq("user_id", userId);
-      if (category) query = query.eq("category", category);
-      else if (!includeCulture) query = query.or("category.is.null,category.neq.Culture");
+        if (userId && typeof userId === "string") query = query.eq("user_id", userId);
+        if (category) query = query.eq("category", category);
+        else if (!includeCulture) query = query.or("category.is.null,category.neq.Culture");
+        return query;
+      };
 
-      const { data, error } = await query;
+      let { data, error } = await buildQuery(true);
+      if (error && /poll_data/i.test(error.message || "")) {
+        console.warn("[PostService] poll_data is unavailable; apply migration 176_post_polls.sql to enable post polls.");
+        ({ data, error } = await buildQuery(false));
+      }
 
       if (error) {
         console.error("[PostService] getPosts error:", error.message);
         return [];
       }
 
-      const result = data || [];
+      const result = (data || []).map((post) => ({ ...post, poll_data: post.poll_data || null }));
       cacheService.set(cacheKey, result, 300000);
       return result;
     } catch (error) {

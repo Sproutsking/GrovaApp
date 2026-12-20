@@ -28,6 +28,8 @@ import Drafts             from "../Drafts/Drafts";
 import CustomCardMaker    from "../MediaUploader/CustomCardMaker";
 import TemplateLibrary    from "../MediaUploader/TemplateLibrary";
 import SmartTextarea      from "../SmartTextarea/SmartTextarea";
+import PostPollComposer   from "./PostPollComposer";
+import { createPostPollData, validatePostPollDraft } from "../../services/home/postPoll";
 import { SoundGalleryProvider, AddSoundButton } from "../Shared/SoundGallery";
 import LinkifiedText, { getExternalUrls } from "../Shared/LinkifiedText";
 import PostAudiencePicker from "../Shared/PostAudiencePicker";
@@ -132,6 +134,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const [postContent,  setPostContent]  = useState("");
   const [postCaption,  setPostCaption]  = useState("");
   const [postMedia,    setPostMedia]    = useState([]);
+  const [postPollDraft, setPostPollDraft] = useState(null);
   const [sharedFiles,  setSharedFiles]  = useState(null);
   const [postCategory, setPostCategory] = useState("General");
   const [postAudience, setPostAudience] = useState("public");
@@ -329,7 +332,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
 
   useEffect(() => {
     const hasContent =
-      (activeTab === "post" && (postContent.trim() || postCaption.trim() || postMedia.length > 0)) ||
+      (activeTab === "post" && (postContent.trim() || postCaption.trim() || postMedia.length > 0 || postPollDraft)) ||
       (activeTab === "reel" && (reelCaption.trim() || reelMedia)) ||
       (activeTab === "story" && (storyTitle.trim() || storyPreview.trim() || storyContent.trim())) ||
       (activeTab === "culture" && (cultureCaption.trim() || cultureMedia));
@@ -339,7 +342,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       autoSaveTimer.current = setTimeout(() => handleAutoSave(), 5000);
     }
   }, [ // eslint-disable-line
-    activeTab, postContent, postCaption, postMedia,
+    activeTab, postContent, postCaption, postMedia, postPollDraft,
     reelCaption, reelMedia, storyTitle, storyPreview, storyContent,
     cultureCaption, cultureMedia,
     postCategory, reelCategory, storyCategory, cultureCategory,
@@ -373,6 +376,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
         draftData.postAudience = postAudience;
         draftData.isTextCard = useTextCard;
         draftData.caption = postCaption;
+        draftData.postPollData = postPollDraft;
       } else if (activeTab === "reel") {
         draftData.caption  = reelCaption;
         draftData.category = reelCategory;
@@ -408,6 +412,8 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
     if (activeTab === "culture" && cultureCaption) return cultureCaption.substring(0, 50) || "Untitled Culture";
     if (activeTab === "post"  && (postContent || postCaption))
       return (useTextCard ? postContent : postCaption).substring(0, 50) || "Untitled Post";
+    if (activeTab === "post" && postPollDraft?.question?.trim())
+      return postPollDraft.question.trim().substring(0, 50);
     return `Untitled ${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}`;
   };
 
@@ -474,6 +480,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const clearForm = () => {
     if (activeTab === "post") {
       setPostContent(""); setPostCaption(""); setPostMedia([]);
+      setPostPollDraft(null);
       setPostCategory("General"); setPostAudience("public"); setUseTextCard(false);
       setLinkDisplayMode("embed");
       setTextAlign("center"); setCardFontSize(null);
@@ -558,8 +565,9 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           linkDisplayMode,
         };
       } else {
-        if (!postCaption.trim() && postMedia.length === 0)
-          throw new Error("Post must have a caption or media");
+        const validPoll = validatePostPollDraft(postPollDraft).valid && Boolean(postPollDraft);
+        if (!postCaption.trim() && postMedia.length === 0 && !validPoll)
+          throw new Error("Add a caption, media, or a complete poll to publish.");
         const imagesToUpload = postMedia.filter((m) => m.type === "image").map((m) => m.file);
         const videosToUpload = postMedia.filter((m) => m.type === "video").map((m) => m.file);
         postData = {
@@ -569,6 +577,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
         };
       }
 
+      if (postPollDraft) postData.pollData = createPostPollData(postPollDraft);
       const newPost = await createService.createPost({ ...postData, audience: postAudience }, currentUser.id);
       dispatchPublish(newPost, "post");
       if (onPublishSuccess) onPublishSuccess(newPost, "post");
@@ -801,6 +810,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       setUseTextCard(Boolean(draft.post_is_text_card));
       setPostCategory(draft.post_category || "General");
       setPostAudience(draft.post_audience || "public");
+      setPostPollDraft(draft.post_poll_data || null);
     } else if (draft.content_type === "reel") {
       setReelCaption(draft.reel_caption   || "");
       setReelCategory(draft.reel_category || "Entertainment");
@@ -1054,6 +1064,10 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
               </>
             )}
 
+            <div className="form-group">
+              <PostPollComposer value={postPollDraft} onChange={setPostPollDraft} disabled={loading} />
+            </div>
+
             {hasPostLink && (
               <div className="form-group">
                 <label className="form-label"><Sparkles size={12} /> Link presentation</label>
@@ -1104,7 +1118,12 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
 
             <div className="publish-btn-wrapper">
               <button className="publish-btn" onClick={handlePublishPost}
-                disabled={isPublishing || (!useTextCard && !postCaption.trim() && postMedia.length === 0) || (useTextCard && !postContent.trim()) || !currentUser}>
+                disabled={isPublishing
+                  || (!useTextCard && !postCaption.trim() && postMedia.length === 0
+                    && !(postPollDraft && validatePostPollDraft(postPollDraft).valid))
+                  || (useTextCard && !postContent.trim())
+                  || (postPollDraft && !validatePostPollDraft(postPollDraft).valid)
+                  || !currentUser}>
                 {loading
                   ? <><Loader size={15} className="spinner" /> Publishing…</>
                   : <><Send size={15} /> Publish Post</>}

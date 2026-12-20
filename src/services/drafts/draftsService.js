@@ -25,6 +25,7 @@ class DraftsService {
           post_audience: draftData.postAudience || "public",
           post_is_text_card: Boolean(draftData.isTextCard),
           post_caption: draftData.caption || null,
+          post_poll_data: draftData.postPollData || null,
         };
       } else if (contentType === "reel") {
         draftPayload = {

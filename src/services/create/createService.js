@@ -37,7 +37,7 @@ class CreateService {
 
       const {
         content, images, videos, category, isTextCard, textCardMetadata,
-        cardCaption, linkDisplayMode, audience = "public",
+        cardCaption, linkDisplayMode, audience = "public", pollData,
       } = postData;
       if (!["public", "followers", "verified", "private"].includes(audience)) {
         throw new Error("Choose a valid post audience.");
@@ -47,30 +47,33 @@ class CreateService {
       if (isTextCard) {
         if (!content?.trim()) throw new Error("Text card requires content");
 
+        const textCardInsert = {
+          user_id: userId,
+          content: content.trim(),
+          image_ids: [],
+          image_metadata: [],
+          video_ids: [],
+          video_metadata: [],
+          category: category || "General",
+          audience,
+          is_text_card: true,
+          text_card_metadata: {
+            gradient:  textCardMetadata?.gradient  || "linear-gradient(135deg, #84cc16 0%, #65a30d 100%)",
+            textColor: textCardMetadata?.textColor || "#ffffff",
+            edgeStyle: textCardMetadata?.edgeStyle || "medium",
+            align:     textCardMetadata?.align     || "center",
+            fontSize:  textCardMetadata?.fontSize  ?? null,
+            cardHeight:textCardMetadata?.cardHeight || null,
+            link_display_mode: linkDisplayMode === "embed" ? "embed" : "string",
+          },
+          card_caption: cardCaption?.trim() || null,
+          likes: 0, comments_count: 0, shares: 0, views: 0,
+        };
+        if (pollData) textCardInsert.poll_data = pollData;
+
         const { data, error } = await supabase
           .from("posts")
-          .insert({
-            user_id: userId,
-            content: content.trim(),
-            image_ids: [],
-            image_metadata: [],
-            video_ids: [],
-            video_metadata: [],
-            category: category || "General",
-            audience,
-            is_text_card: true,
-            text_card_metadata: {
-              gradient:  textCardMetadata?.gradient  || "linear-gradient(135deg, #84cc16 0%, #65a30d 100%)",
-              textColor: textCardMetadata?.textColor || "#ffffff",
-              edgeStyle: textCardMetadata?.edgeStyle || "medium",
-              align:     textCardMetadata?.align     || "center",
-              fontSize:  textCardMetadata?.fontSize  ?? null,
-              cardHeight:textCardMetadata?.cardHeight || null,
-              link_display_mode: linkDisplayMode === "embed" ? "embed" : "string",
-            },
-            card_caption: cardCaption?.trim() || null,
-            likes: 0, comments_count: 0, shares: 0, views: 0,
-          })
+          .insert(textCardInsert)
           .select("id")
           .single();
 
@@ -83,8 +86,8 @@ class CreateService {
       }
 
       // ── REGULAR POST ─────────────────────────────────────────────────────
-      if (!content && (!images?.length) && (!videos?.length)) {
-        throw new Error("Post must have content, images, or videos");
+      if (!content && (!images?.length) && (!videos?.length) && !pollData) {
+        throw new Error("Post must have content, media, or a poll");
       }
 
       let imageIds = [], imageMetadata = [], videoIds = [], videoMetadata = [];
@@ -129,22 +132,25 @@ class CreateService {
         }));
       }
 
+      const regularPostInsert = {
+        user_id:        userId,
+        content:        content || null,
+        image_ids:      imageIds,
+        image_metadata: imageMetadata,
+        video_ids:      videoIds,
+        video_metadata: videoMetadata,
+        category:       category || "General",
+        audience,
+        is_text_card:   false,
+        text_card_metadata: { link_display_mode: linkDisplayMode === "embed" ? "embed" : "string" },
+        card_caption:   null,
+        likes: 0, comments_count: 0, shares: 0, views: 0,
+      };
+      if (pollData) regularPostInsert.poll_data = pollData;
+
       const { data, error } = await supabase
         .from("posts")
-        .insert({
-          user_id:        userId,
-          content:        content || null,
-          image_ids:      imageIds,
-          image_metadata: imageMetadata,
-          video_ids:      videoIds,
-          video_metadata: videoMetadata,
-          category:       category || "General",
-          audience,
-          is_text_card:   false,
-          text_card_metadata: { link_display_mode: linkDisplayMode === "embed" ? "embed" : "string" },
-          card_caption:   null,
-          likes: 0, comments_count: 0, shares: 0, views: 0,
-        })
+        .insert(regularPostInsert)
         .select("id")
         .single();
 
@@ -153,7 +159,7 @@ class CreateService {
       const full = await this._withProfile("posts", data.id);
       xrcService.writeRecord(
         STREAM_TYPES.XCRC,
-        XRC_EVENTS.postCreated(full.id, userId, full.content || full.card_caption || ""),
+        XRC_EVENTS.postCreated(full.id, userId, full.content || full.card_caption || full.poll_data?.question || ""),
         userId,
       ).catch((err) => console.error("[XRC] postCreated record failed:", err));
       cacheService.invalidate("posts");
