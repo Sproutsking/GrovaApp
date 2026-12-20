@@ -29,13 +29,9 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 
   INTEGRATION NOTES (same 5-place rule as the original file)
   ────────────────────────────────────────────────────────────────────────
-  Adding or editing a design still touches exactly 5 places, all keyed by
-  the same `tier + '-' + designId` string:
-    1. `TIERS[tier].designs[]`      — id, display name, tag line, preview swatch
-    2. CSS `.card[data-tier=X][data-design=Y] .card-base`     (in STYLES below)
-    3. CSS `.card[data-tier=X][data-design=Y] .card-texture`  (in STYLES below)
-    4. CSS `.card[data-tier=X][data-design=Y] .avatar-ring`   (in STYLES below)
-    5. `buildAmbient()` and `buildAvatarBorder()` — keyed on `key === '<tier>-<id>'`
+  Keep the design ID aligned across this catalog, boostThemes.js showcase
+  metadata/materials, scoped card and ring styles, and the keyed ambient
+  builders below. IDs are persisted, so redesigns must not rename them.
 
   PERSISTING A USER'S SELECTION
   ────────────────────────────────────────────────────────────────────────
@@ -93,14 +89,14 @@ const TIERS = {
   diamond: {
     label: 'Diamond', mark: '✦', fine: 'IF–VVS clarity',
     designs: [
-      { id: 'brilliant', name: 'Brilliant Cut', tag: 'Faceted stone, engraved geometry, sparkle flares', bg: '#07121d' },
-      { id: 'nebula', name: 'Nebula Drift', tag: 'Deep-space star map with precise orbital arcs', bg: '#100b21' },
-      { id: 'shard', name: 'Glacial Aurora', tag: 'Carved ice planes and crystalline shard fall', bg: '#07151e' },
-      { id: 'prism', name: 'Prism Array', tag: 'Broad precision-cut facets with restrained spectral light', bg: '#11131a' },
+      { id: 'brilliant', name: 'Brilliant Cut', tag: 'Precision-cut facets, etched edges, controlled flares', bg: '#08131d' },
+      { id: 'nebula', name: 'Aether Crown', tag: 'Celestial astrolabe, fine crown arcs, orbiting glints', bg: '#0b101b' },
+      { id: 'shard', name: 'Glacial Aurora', tag: 'Aurora-veiled ice planes with refractive edges', bg: '#07151e' },
+      { id: 'prism', name: 'Prism Vault', tag: 'Architectural crystal facets and a slow vault light', bg: '#10141d' },
       { id: 'void', name: 'Void Lattice', tag: 'Quiet wireframe and sparse floating motes', bg: '#050607' },
-      { id: 'quantum', name: 'Quantum Lattice', tag: 'Circuit engraving with traveling data pulses', bg: '#061319' },
-      { id: 'bloom', name: 'Celestial Bloom', tag: 'Sculpted petal geometry around a luminous core', bg: '#140b1b' },
-      { id: 'rift', name: 'Obsidian Rift', tag: 'Fractured obsidian with fine energy seams', bg: '#080b17' },
+      { id: 'quantum', name: 'Quantum Lattice', tag: 'Etched circuit paths with precise traveling pulses', bg: '#06131b' },
+      { id: 'bloom', name: 'Celestial Bloom', tag: 'Sculpted crystal petals around a quiet luminous core', bg: '#140b1b' },
+      { id: 'rift', name: 'Obsidian Rift', tag: 'Obsidian plates with controlled blue-white seams', bg: '#080b17' },
     ],
     blends: [{ id: 'prism', name: 'Prism', hue: 300 }, { id: 'cosmos', name: 'Cosmos', hue: 40 }, { id: 'glacier', name: 'Glacier', hue: 0 }, { id: 'emerald', name: 'Emerald', hue: 110 }, { id: 'rose', name: 'Rose', hue: 280 }, { id: 'void', name: 'Void', hue: 200 }],
     fonts: [
@@ -120,7 +116,7 @@ const TIERS = {
 const TIER_META = {
   silver: { meta: 'Verified · a single star crossing the dark, every few seconds.' },
   gold: { meta: 'Elite · a blade of light strikes across the card, embers rising after.' },
-  diamond: { meta: 'Apex · a gem-serpent swims a slow figure through the stone.' },
+  diamond: { meta: 'Apex · a gem-serpent traces the stone as crystal motes drift along its edge.' },
 };
 
 const defaultProfile = {
@@ -409,6 +405,33 @@ export const SHOWCASE_STYLES = `
 .xvb-root .amb-bloom-petal{position:absolute;width:9px;height:22px;border:1px solid rgba(240,195,255,.74);border-radius:50% 50% 3px 3px;background:linear-gradient(180deg,rgba(255,255,255,.46),rgba(196,181,253,.08));transform-origin:center;animation:secondaryPetal 4.2s ease-in-out var(--del,0s) infinite}
 .xvb-root .amb-bloom-core{position:absolute;left:50%;top:41%;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 14px 5px rgba(240,195,255,.72);animation:secondaryPoint 3s ease-in-out infinite}
 .xvb-root .amb-rift-seam{position:absolute;width:1px;height:42px;background:linear-gradient(180deg,transparent,#dbeafe,transparent);transform:rotate(var(--angle));filter:drop-shadow(0 0 5px rgba(147,197,253,.9));animation:secondaryFacet 3.8s ease-in-out var(--del,0s) infinite}
+@keyframes diamondMoteGlide{0%,100%{transform:translate3d(0,0,0) rotate(45deg) scale(.8);opacity:.2}50%{transform:translate3d(var(--drift-x,6px),var(--drift-y,-5px),0) rotate(135deg) scale(1.08);opacity:.82}}
+.xvb-root .amb-diamond-mote{position:absolute;width:5px;height:8px;clip-path:polygon(50% 0,100% 42%,72% 100%,28% 100%,0 42%);background:linear-gradient(145deg,#fff,var(--diamond-accent,#bfe4ff) 58%,transparent);filter:drop-shadow(0 0 5px var(--diamond-accent,#bfe4ff));animation:diamondMoteGlide 7.5s ease-in-out var(--del,0s) infinite alternate}
+.xvb-root .amb-shardbit,.xvb-root .amb-petal{animation:diamondMoteGlide 7.5s ease-in-out var(--del,0s) infinite alternate}
+.xvb-root [data-tier="diamond"][data-design="brilliant"]{--diamond-surface:#08131d;--diamond-accent:#d7edff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%23d7edff' stroke-opacity='.34' stroke-width='1'%3E%3Cpath d='M130 14 236 84 202 250 130 286 58 250 24 84Z M130 14v74 M24 84h212 M58 250h144 M58 250l72-162 72 162 M77 84l53 4 53-4 M24 84l106 70 106-70 M58 250l72-96 72 96'/%3E%3Cpath d='M84 84 130 154 176 84 M99 154h62' stroke-opacity='.2'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="nebula"]{--diamond-surface:#0b101b;--diamond-accent:#c9d6ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%23c9d6ff' stroke-opacity='.3' stroke-width='1'%3E%3Ccircle cx='130' cy='142' r='92'/%3E%3Ccircle cx='130' cy='142' r='70' stroke-opacity='.18'/%3E%3Cpath d='M34 142h192M130 46v192M63 75l134 134M197 75 63 209M76 160l10-38 22 17 22-36 22 36 22-17 10 38zM96 174h68M130 46l6 12 13 2-10 9 2 13-11-6-11 6 2-13-10-9 13-2z'/%3E%3C/g%3E%3Cg fill='%23fff' fill-opacity='.78'%3E%3Ccircle cx='45' cy='102' r='1.5'/%3E%3Ccircle cx='215' cy='182' r='1.5'/%3E%3Ccircle cx='82' cy='226' r='1.2'/%3E%3Ccircle cx='181' cy='67' r='1.2'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="shard"]{--diamond-surface:#07151e;--diamond-accent:#8de2ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%238de2ff' stroke-opacity='.32' stroke-width='1'%3E%3Cpath d='M0 76Q62 20 130 72T260 48M0 98Q64 48 130 94t130-25M0 300V230l38-43 24 20 34-82 38 68 29-34 47 51 24-32 26 28v94M0 244l38-57 24 66 34-128 38 68 29 62 47-111 24 79 26-48'/%3E%3Cpath d='M96 125 130 94l34 68-30 30zM187 170l29-11 23 73-36-26zM38 187l24 46-31 31-31-20z' stroke-opacity='.22'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="prism"]{--diamond-surface:#10141d;--diamond-accent:#d9e8ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%23d9e8ff' stroke-opacity='.32' stroke-width='1'%3E%3Cpath d='M22 286V112Q22 24 130 18q108 6 108 94v174M44 286V114q0-67 86-72 86 5 86 72v172M68 286V120q0-43 62-48 62 5 62 48v166M22 112l108 53 108-53M44 114l86 51 86-51M68 120l62 45 62-45M22 286l108-121 108 121M68 286l62-121 62 121M130 18v147'/%3E%3Cpath d='M111 73l19-25 19 25-19 18z' stroke-opacity='.55'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="quantum"]{--diamond-surface:#06131b;--diamond-accent:#67e8f9;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%2367e8f9' stroke-opacity='.3' stroke-width='1'%3E%3Cpath d='M0 66h42v40h35V44h42v50h40V26h46v64h55M0 224h32v-45h51v-34h47v64h47v-43h39v-46h44M36 0v38h38v54M146 0v35h22M208 300v-38h-49v-39M75 300v-32h37v-28M0 130h27M233 164h27'/%3E%3C/g%3E%3Cg fill='%2367e8f9' fill-opacity='.72'%3E%3Ccircle cx='42' cy='66' r='2'/%3E%3Ccircle cx='119' cy='94' r='2'/%3E%3Ccircle cx='205' cy='90' r='2'/%3E%3Ccircle cx='83' cy='179' r='2'/%3E%3Ccircle cx='177' cy='209' r='2'/%3E%3Ccircle cx='216' cy='124' r='2'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="bloom"]{--diamond-surface:#140b1b;--diamond-accent:#efb3ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%23efb3ff' stroke-opacity='.3' stroke-width='1'%3E%3Ccircle cx='130' cy='150' r='18'/%3E%3Ccircle cx='130' cy='150' r='42' stroke-opacity='.2'/%3E%3Cpath d='M130 36c27 20 37 43 0 74-37-31-27-54 0-74zM224 94c-6 34-22 53-65 39 5-48 28-55 65-39zM208 211c-32 14-57 11-68-32 42-25 62-9 68 32zM52 211c6-34 22-53 65-39-5 48-28 55-65 39zM36 94c32-14 57-11 68 32-42 25-62 9-68-32zM130 264c-27-20-37-43 0-74 37 31 27 54 0 74zM130 36v78M211 94l-59 46M195 211l-51-44M65 211l50-44M49 94l60 46M130 264v-77'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="rift"]{--diamond-surface:#080b17;--diamond-accent:#a7c2ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300'%3E%3Cg fill='none' stroke='%23a7c2ff' stroke-opacity='.34' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 0l76 49-18 54 41 36-25 68 43 93M260 0l-71 53 15 50-42 36 26 65-37 96M76 49l54 45 59-41M58 103l71 36 33-41M74 207l42-68 29 73 42-69M117 300l28-88M0 244l74-37M260 234l-73-27'/%3E%3Cpath d='M130 94v45M116 139h29M129 139l-13 73M145 139l42 68' stroke-opacity='.65'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root .card[data-tier="diamond"][data-design="bloom"] .card-texture{animation:diamondBloomBreath 16s ease-in-out infinite}
+@keyframes diamondBloomBreath{0%,100%{opacity:.52;filter:brightness(.92)}50%{opacity:.82;filter:brightness(1.12)}}
+.xvb-root [data-tier="diamond"][data-design="nebula"] .amb-orbit-arc{border-color:rgba(201,214,255,.3)}
+.xvb-root [data-tier="diamond"][data-design="nebula"] .amb-orbit-arc::after{border-color:rgba(201,214,255,.2)}
+.xvb-root [data-tier="diamond"][data-design="nebula"] .amb-orbit-point{background:#e8edff;box-shadow:0 0 9px 3px rgba(201,214,255,.65)}
+.xvb-root [data-tier="diamond"][data-design="prism"] .amb-prism-sweep{animation-duration:12s;opacity:.75}
+.xvb-root [data-tier="diamond"][data-design="bloom"] .amb-bloom-petal{border-color:rgba(239,179,255,.68);background:linear-gradient(180deg,rgba(255,255,255,.36),rgba(196,181,253,.06))}
+.xvb-root [data-tier="diamond"][data-design="bloom"] .amb-bloom-core{box-shadow:0 0 14px 5px rgba(239,179,255,.68)}
+.xvb-root [data-tier="diamond"][data-design="rift"] .amb-rift-seam{background:linear-gradient(180deg,transparent,var(--diamond-accent),transparent);filter:drop-shadow(0 0 5px var(--diamond-accent))}
+.xvb-root .card[data-tier="diamond"][data-design="brilliant"] .avatar-ring{background:conic-gradient(from 25deg,#f8fcff,#a8d7f4 18%,#203345 33%,#eaf7ff 50%,#48657c 68%,#f8fcff 84%,#203345);animation:ringSpin 18s linear infinite}
+.xvb-root .card[data-tier="diamond"][data-design="nebula"] .avatar-ring{background:conic-gradient(from 8deg,#101827,#dce5ff 12%,#526482 25%,#101827 42%,#edf2ff 58%,#68799a 75%,#101827);animation:ringSpin 18s linear infinite}
+.xvb-root .card[data-tier="diamond"][data-design="shard"] .avatar-ring{background:conic-gradient(from 35deg,#07151e,#8de2ff 12%,#dffaff 22%,#17445a 36%,#07151e 50%,#b5f0ff 66%,#17445a 82%,#07151e);animation:ringSpin 24s linear infinite}
+.xvb-root .card[data-tier="diamond"][data-design="prism"] .avatar-ring{background:conic-gradient(from 0deg,#10141d,#d9e8ff 14%,#53647b 28%,#f4f8ff 42%,#29384e 58%,#b8d5fa 74%,#10141d);animation:ringSpin 18s linear infinite}
+.xvb-root .card[data-tier="diamond"][data-design="quantum"] .avatar-ring{background:repeating-conic-gradient(from 0deg,#67e8f9 0deg 3deg,#0a1a22 3deg 14deg,#153843 14deg 17deg,#0a1a22 17deg 28deg);animation:ringSpin 10s linear infinite}
+.xvb-root .card[data-tier="diamond"][data-design="bloom"] .avatar-ring{background:conic-gradient(from 0deg,#efb3ff,#563b68 18%,#f8d8ff 34%,#301d3c 50%,#efb3ff 68%,#70477f 84%,#efb3ff);animation:ringSpin 24s linear infinite}
+.xvb-root .card[data-tier="diamond"][data-design="rift"] .avatar-ring{background:conic-gradient(from 0deg,#080b17,#a7c2ff 8%,#151b2d 18%,#53658d 28%,#080b17 43%,#d6e5ff 55%,#171d30 70%,#a7c2ff 82%,#080b17);animation:ringSpin 14s linear infinite}
+@media(prefers-reduced-motion:reduce){.xvb-root .amb-diamond-mote,.xvb-root .amb-shardbit,.xvb-root .amb-petal,.xvb-root .card[data-tier="diamond"][data-design="bloom"] .card-texture{animation:none!important;opacity:.55}.xvb-root .card[data-tier="diamond"][data-design="bloom"] .card-texture{filter:none}}
 @media(prefers-reduced-motion:reduce){.xvb-root .amb-orbit-arc,.xvb-root .amb-orbit-point,.xvb-root .amb-facet-glint,.xvb-root .amb-prismfacet,.xvb-root .amb-prism-sweep,.xvb-root .amb-bloom-petal,.xvb-root .amb-bloom-core,.xvb-root .amb-rift-seam{animation:none!important;opacity:.55}}
 `;
 
@@ -445,6 +468,19 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
   container.innerHTML = '';
   if (reduceMotion) return;
   const key = tier + '-' + designId;
+
+  if (tier === 'diamond') {
+    [[12, 20, -8, 5], [86, 34, 7, -6], [76, 82, -6, -5], [18, 72, 8, 4]].forEach(([left, top, driftX, driftY], index) => {
+      const mote = document.createElement('div');
+      mote.className = 'amb-diamond-mote';
+      mote.style.left = `${left}%`;
+      mote.style.top = `${top}%`;
+      mote.style.setProperty('--drift-x', `${driftX}px`);
+      mote.style.setProperty('--drift-y', `${driftY}px`);
+      mote.style.setProperty('--del', `${-index * 1.4}s`);
+      container.appendChild(mote);
+    });
+  }
 
   if (key === 'silver-chrome') {
     const moon = document.createElement('div'); moon.className = 'amb-moon'; container.appendChild(moon);
@@ -528,13 +564,13 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
     });
   } else if (key === 'diamond-shard') {
     const aurora = document.createElement('div'); aurora.className = 'amb-aurora'; container.appendChild(aurora);
-    for (let i = 0; i < 7; i++) {
+    [[14, 18], [34, 42], [72, 16], [84, 48], [62, 78], [24, 72], [10, 52]].forEach(([left, top], i) => {
       const g = document.createElement('div'); g.className = 'amb-frostglint';
-      g.style.left = rand(6, 90) + '%'; g.style.top = rand(6, 90) + '%';
-      g.style.setProperty('--dur', rand(2.4, 4.5).toFixed(2) + 's');
-      g.style.setProperty('--del', (-rand(0, 4)).toFixed(2) + 's');
+      g.style.left = `${left}%`; g.style.top = `${top}%`;
+      g.style.setProperty('--dur', `${3.2 + (i % 3) * 0.6}s`);
+      g.style.setProperty('--del', `${-i * 0.65}s`);
       container.appendChild(g);
-    }
+    });
     [[20, 25], [76, 20], [84, 62], [65, 80], [25, 72], [12, 48]].forEach(([left, top], index) => {
       const facet = document.createElement('div'); facet.className = 'amb-facet-glint';
       facet.style.left = `${left}%`; facet.style.top = `${top}%`;
@@ -562,16 +598,21 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
       container.appendChild(point);
     });
   } else if (key === 'diamond-quantum') {
-    for (let i = 0; i < 6; i++) {
+    [[12, 24, 54, 0], [72, 18, 0, 46], [80, 68, -58, 0], [24, 78, 0, -44], [45, 34, 46, 22], [58, 56, -42, -18]].forEach(([left, top, dx, dy], i) => {
       const p = document.createElement('div'); p.className = 'amb-quantumpulse';
-      p.style.left = rand(0, 90) + '%'; p.style.top = rand(0, 90) + '%';
-      p.style.setProperty('--dx', rand(40, 90) + 'px');
-      p.style.setProperty('--dy', rand(-40, 40) + 'px');
-      p.style.setProperty('--dur', rand(2, 3.6).toFixed(2) + 's');
-      p.style.setProperty('--del', (-rand(0, 4)).toFixed(2) + 's');
+      p.style.left = `${left}%`; p.style.top = `${top}%`;
+      p.style.setProperty('--dx', `${dx}px`);
+      p.style.setProperty('--dy', `${dy}px`);
+      p.style.setProperty('--dur', `${2.8 + (i % 3) * 0.5}s`);
+      p.style.setProperty('--del', `${-i * 0.7}s`);
       container.appendChild(p);
-    }
-    spawnDots(container, 10, [1.2, 2], { boxShadow: '0 0 6px rgba(125,211,252,.85)' });
+    });
+    [[24, 20], [64, 34], [34, 58], [78, 82], [16, 74]].forEach(([left, top], index) => {
+      const node = document.createElement('div'); node.className = 'amb-orbit-point';
+      node.style.left = `${left}%`; node.style.top = `${top}%`;
+      node.style.setProperty('--del', `${-index * 0.8}s`);
+      container.appendChild(node);
+    });
   } else if (key === 'diamond-bloom') {
     [0, 45, 90, 135, 180, 225, 270, 315].forEach((angle, index) => {
       const radians = angle * Math.PI / 180;
@@ -708,11 +749,11 @@ export function buildAvatarBorder(container, tier, designId, reduceMotion) {
       Object.assign(gem.style, {
         position: 'absolute', width: '7px', height: '7px',
         clipPath: 'polygon(50% 0%,100% 50%,50% 100%,0% 50%)',
-        background: 'linear-gradient(135deg,#ff6b6b,#ffd166,#8affc1,#6ec6ff,#b98cff)',
-        boxShadow: '0 0 8px 2px rgba(255,255,255,.65)',
+        background: 'linear-gradient(135deg,#fff,#d9e8ff 58%,#8ca9d0)',
+        boxShadow: '0 0 8px 2px rgba(217,232,255,.62)',
         offsetPath: "path('M57 6 C 98 6 98 108 57 108 C 16 108 16 6 57 6 Z')",
         offsetRotate: '0deg',
-        animation: `avatarOrbit ${5.5 + i * 0.4}s linear infinite ${-i * 1.8}s, prismHue 3s linear infinite ${-i * 1}s`,
+        animation: `avatarOrbit ${8 + i * 0.7}s linear infinite ${-i * 2.4}s`,
       });
       container.appendChild(gem);
     }
@@ -745,16 +786,15 @@ export function buildAvatarBorder(container, tier, designId, reduceMotion) {
       container.appendChild(s);
     });
   } else if (key === 'diamond-rift') {
-    for (let i = 0; i < 3; i++) {
-      const s = document.createElement('div');
-      Object.assign(s.style, {
-        position: 'absolute', width: '4px', height: '4px', borderRadius: '50%',
-        background: '#93c5fd', boxShadow: '0 0 7px 2px rgba(147,197,253,.9)',
-        left: (30 + i * 20) + 'px', bottom: '0px',
-        animation: `sparkErupt ${1.4 + Math.random() * 0.6}s cubic-bezier(.2,.8,.3,1) ${-Math.random() * 2}s infinite`,
-      });
+    [30, 150, 270].forEach((angle, index) => {
+      const radians = angle * Math.PI / 180;
+      const s = document.createElement('div'); s.className = 'amb-facet-glint';
+      s.style.width = '7px'; s.style.height = '7px';
+      s.style.left = `${CX + 51 * Math.cos(radians)}px`;
+      s.style.top = `${CY + 51 * Math.sin(radians)}px`;
+      s.style.setProperty('--del', `${-index * 0.7}s`);
       container.appendChild(s);
-    }
+    });
   }
 }
 

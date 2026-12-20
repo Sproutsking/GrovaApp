@@ -6,7 +6,7 @@
 //
 // SILVER  — rotating precision-dashed stroke: crisp, mechanical, exact
 // GOLD    — three molten particles orbiting in offset ellipses: alive
-// DIAMOND — prismatic conic arc that walks through the full spectrum: gem-light
+// DIAMOND — a slow material-matched conic arc for each selected design
 // ============================================================================
 
 import React, { useEffect, useState } from "react";
@@ -46,13 +46,13 @@ const DIAMOND_THEME = {
   "diamond-void":    { grad: ["#f1f5f9","#94a3b8"], glow: "rgba(148,163,184,0.70)", color: "#e5e5e5" },
   "diamond-inferno": { grad: ["#fed7aa","#f97316"], glow: "rgba(249,115,22,0.70)",  color: "#ff6b35" },
   "diamond-aurora":  { grad: ["#a5f3fc","#06b6d4"], glow: "rgba(6,182,212,0.70)",   color: "#22d3ee" },
-  "diamond-brilliant": { grad: ["#eaf6ff","#7dd3fc"], glow: "rgba(125,211,252,0.70)", color: "#b8d2e6" },
-  "diamond-nebula":   { grad: ["#ddd6fe","#8b5cf6"], glow: "rgba(139,92,246,0.70)",  color: "#c7b6fa" },
-  "diamond-shard":   { grad: ["#bfe4ff","#38bdf8"], glow: "rgba(56,189,248,0.70)",  color: "#78dcff" },
-  "diamond-prism":   { grad: ["#f0abfc","#60a5fa"], glow: "rgba(192,132,252,0.70)", color: "#d8d8f5" },
-  "diamond-quantum": { grad: ["#bae6fd","#06b6d4"], glow: "rgba(34,211,238,0.70)",  color: "#7dd3fc" },
-  "diamond-bloom":   { grad: ["#f0abfc","#c084fc"], glow: "rgba(240,171,252,0.70)", color: "#f0abfc" },
-  "diamond-rift":    { grad: ["#c4b5fd","#6366f1"], glow: "rgba(129,140,248,0.70)", color: "#818cf8" },
+  "diamond-brilliant": { grad: ["#d7edff","#48657c"], glow: "rgba(168,215,244,0.58)", color: "#d7edff" },
+  "diamond-nebula":   { grad: ["#dce5ff","#526482"], glow: "rgba(201,214,255,0.62)", color: "#c9d6ff" },
+  "diamond-shard":   { grad: ["#8de2ff","#17445a"], glow: "rgba(141,226,255,0.62)", color: "#8de2ff" },
+  "diamond-prism":   { grad: ["#d9e8ff","#53647b"], glow: "rgba(217,232,255,0.6)", color: "#d9e8ff" },
+  "diamond-quantum": { grad: ["#67e8f9","#153843"], glow: "rgba(103,232,249,0.6)", color: "#67e8f9" },
+  "diamond-bloom":   { grad: ["#efb3ff","#70477f"], glow: "rgba(239,179,255,0.65)", color: "#efb3ff" },
+  "diamond-rift":    { grad: ["#a7c2ff","#53658d"], glow: "rgba(167,194,255,0.62)", color: "#a7c2ff" },
 };
 
 const SHOWCASE_RING = {
@@ -64,14 +64,14 @@ const SHOWCASE_RING = {
   "gold-corona": { background: "repeating-conic-gradient(from 0deg,rgba(251,191,36,.95) 0deg 2deg,transparent 2deg 14deg)", mask: "radial-gradient(circle, transparent 58%, #000 63%, #000 100%)", animation: "_bar-spin 10s linear infinite" },
   "gold-laurel": { background: "repeating-conic-gradient(from 0deg,#fde68a 0deg 5deg,#c9932f 5deg 9deg,#7a4e12 9deg 10deg,#c9932f 10deg 12deg)", animation: "_bar-spin 18s linear infinite" },
   "gold-molten": { background: "conic-gradient(from 20deg,#ffcf70,#7a2e04 18%,#ff9a44 37%,#321004 55%,#ffb84d 76%,#7a2e04 100%)", animation: "_bar-spin 6s linear infinite, _pulse-glow 2.2s ease-in-out infinite" },
-  "diamond-brilliant": { background: "conic-gradient(from 0deg,#ffffff,#b8d2e6 18%,#4f7894 36%,#ffffff 50%,#78dcff 68%,#dff6ff 84%,#ffffff)", animation: "_prism 7s linear infinite" },
-  "diamond-nebula": { background: "conic-gradient(from 40deg,#f0abfc,#7c3aed 22%,#312e81 43%,#60a5fa 64%,#f0abfc 82%,#7c3aed)", animation: "_prism2 8s linear infinite" },
-  "diamond-shard": { background: "conic-gradient(from 20deg,#e0f2fe,#38bdf8 20%,#0e7490 42%,#a7f3d0 62%,#78dcff 82%,#e0f2fe)", animation: "_prism 9s linear infinite" },
-  "diamond-prism": { background: "conic-gradient(from 0deg,#f0abfc,#60a5fa 20%,#86efac 40%,#fde68a 60%,#fda4af 80%,#f0abfc)", animation: "_prism 6s linear infinite" },
+  "diamond-brilliant": { background: "conic-gradient(from 0deg,#f8fcff,#a8d7f4 18%,#203345 33%,#eaf7ff 50%,#48657c 68%,#f8fcff 84%,#203345)", animation: "_prism 18s linear infinite" },
+  "diamond-nebula": { background: "conic-gradient(from 8deg,#101827,#dce5ff 12%,#526482 25%,#101827 42%,#edf2ff 58%,#68799a 75%,#101827)", animation: "_prism2 18s linear infinite" },
+  "diamond-shard": { background: "conic-gradient(from 35deg,#07151e,#8de2ff 12%,#dffaff 22%,#17445a 36%,#07151e 50%,#b5f0ff 66%,#17445a 82%,#07151e)", animation: "_prism 24s linear infinite" },
+  "diamond-prism": { background: "conic-gradient(from 0deg,#10141d,#d9e8ff 14%,#53647b 28%,#f4f8ff 42%,#29384e 58%,#b8d5fa 74%,#10141d)", animation: "_prism 18s linear infinite" },
   "diamond-void": { background: "conic-gradient(from 0deg,#ffffff,#1e293b 18%,#94a3b8 34%,#020617 52%,#a78bfa 72%,#ffffff)", animation: "_prism2 11s linear infinite" },
-  "diamond-quantum": { background: "repeating-conic-gradient(from 0deg,#7dd3fc 0deg 8deg,#0e7490 8deg 14deg,#c4b5fd 14deg 18deg,#7dd3fc 18deg 24deg)", animation: "_prism 8s linear infinite" },
-  "diamond-bloom": { background: "conic-gradient(from 0deg,#f0abfc,#c084fc 22%,#f9a8d4 42%,#ffffff 52%,#c4b5fd 75%,#f0abfc)", animation: "_prism2 10s linear infinite" },
-  "diamond-rift": { background: "conic-gradient(from 15deg,#c4b5fd,#6366f1 24%,#172554 46%,#38bdf8 68%,#818cf8 86%,#c4b5fd)", animation: "_prism 8.5s linear infinite" },
+  "diamond-quantum": { background: "repeating-conic-gradient(from 0deg,#67e8f9 0deg 3deg,#0a1a22 3deg 14deg,#153843 14deg 17deg,#0a1a22 17deg 28deg)", animation: "_prism 10s linear infinite" },
+  "diamond-bloom": { background: "conic-gradient(from 0deg,#efb3ff,#563b68 18%,#f8d8ff 34%,#301d3c 50%,#efb3ff 68%,#70477f 84%,#efb3ff)", animation: "_prism2 24s linear infinite" },
+  "diamond-rift": { background: "conic-gradient(from 0deg,#080b17,#a7c2ff 8%,#151b2d 18%,#53658d 28%,#080b17 43%,#d6e5ff 55%,#171d30 70%,#a7c2ff 82%,#080b17)", animation: "_prism 14s linear infinite" },
 };
 
 function getShowcaseRing(tier, themeId) {

@@ -2,9 +2,8 @@
 // ============================================================================
 // BOOST THEME SYSTEM — Design options per tier
 //
-// Silver  → 1 theme  (Moonlit Chrome) — no choice needed
-// Gold    → 2 themes (Dynasty | Solar Flare)
-// Diamond → 5 themes (Cosmos | Glacier | Emerald | Rose | Void)
+// The active showcase picker offers 3 Silver, 5 Gold, and 8 Diamond designs.
+// Legacy tier arrays remain exported for compatibility.
 //
 // Each theme defines:
 //   id, tier, name, emoji, tagline
@@ -12,7 +11,7 @@
 //   card:   background CSS injected into profile card wrappers
 //   frame:  border/shadow CSS on the card container
 //   keyframes: CSS animation strings to inject once via BoostStyles
-//   preview: gradient string for thumbnail display in picker
+//   preview: surface string for the theme swatch in the picker
 // ============================================================================
 
 // ── SILVER THEMES ─────────────────────────────────────────────────────────
@@ -467,14 +466,14 @@ export const DIAMOND_THEMES = [
 // This is the complete 16-design lineup. The renderer consumes material,
 // texture, scene, and accent separately so each selection has a distinct look.
 const DIAMOND_MATERIALS = {
-  "diamond-brilliant": { surface: "#07121d", accent: "#bfe4ff" },
-  "diamond-nebula": { surface: "#100b21", accent: "#c4b5fd" },
-  "diamond-shard": { surface: "#07151e", accent: "#78dcff" },
-  "diamond-prism": { surface: "#11131a", accent: "#e0e7ff" },
+  "diamond-brilliant": { surface: "#08131d", accent: "#d7edff" },
+  "diamond-nebula": { surface: "#0b101b", accent: "#c9d6ff" },
+  "diamond-shard": { surface: "#07151e", accent: "#8de2ff" },
+  "diamond-prism": { surface: "#10141d", accent: "#d9e8ff" },
   "diamond-void": { surface: "#050607", accent: "#e5e7eb" },
-  "diamond-quantum": { surface: "#061319", accent: "#67e8f9" },
-  "diamond-bloom": { surface: "#140b1b", accent: "#f0abfc" },
-  "diamond-rift": { surface: "#080b17", accent: "#a5b4fc" },
+  "diamond-quantum": { surface: "#06131b", accent: "#67e8f9" },
+  "diamond-bloom": { surface: "#140b1b", accent: "#efb3ff" },
+  "diamond-rift": { surface: "#080b17", accent: "#a7c2ff" },
 };
 
 const showcaseTheme = (config) => ({
@@ -512,14 +511,14 @@ const SHOWCASE_THEMES = [
   showcaseTheme({ id:"gold-corona", tier:"gold", name:"Solar Corona", emoji:"☼", tagline:"Sunburst rays, erupting flare sparks", accent:"#f97316", scene:"corona", card:{ background:"repeating-conic-gradient(from 0deg at 50% 118%,rgba(255,180,60,.16) 0deg 5deg,transparent 5deg 11deg), radial-gradient(ellipse 80% 55% at 50% -5%,rgba(251,191,36,.28),transparent 55%), #050200" }, texture:"rays" }),
   showcaseTheme({ id:"gold-laurel", tier:"gold", name:"Imperial Laurel", emoji:"❖", tagline:"Engraved laurel vine, golden mist, leaf glints", accent:"#fde68a", scene:"laurel", card:{ background:"radial-gradient(ellipse 85% 55% at 50% -8%,rgba(253,230,138,.3),transparent 58%), linear-gradient(175deg,#0c0700,#1a1002 55%,#060300)" }, texture:"laurel" }),
   showcaseTheme({ id:"gold-molten", tier:"gold", name:"Molten Core", emoji:"◉", tagline:"Cracked gold ore, glowing fissures, rising embers", accent:"#ff9a44", scene:"molten", card:{ background:"radial-gradient(ellipse 90% 60% at 50% 115%,rgba(255,140,20,.4),transparent 55%), radial-gradient(ellipse 50% 35% at 20% 80%,rgba(255,80,20,.26),transparent 50%), linear-gradient(180deg,#0a0603,#150c04 55%,#050200)" }, texture:"cracks" }),
-  showcaseTheme({ id:"diamond-brilliant", tier:"diamond", name:"Brilliant Cut", emoji:"✦", tagline:"Faceted kite, sparkle flares", accent:"#b8d2e6", scene:"brilliant", card:{ background:"radial-gradient(ellipse 70% 50% at 50% 0%,rgba(180,210,230,.2),transparent 55%), radial-gradient(ellipse 90% 70% at 50% 0%,#10202e,#020305 65%)" }, texture:"facet" }),
-  showcaseTheme({ id:"diamond-nebula", tier:"diamond", name:"Nebula Drift", emoji:"✧", tagline:"Deep-space star map with precise orbital arcs", accent:"#c7b6fa", scene:"nebula", card:{ background:"radial-gradient(ellipse 52% 38% at 24% 26%,rgba(99,80,164,.36),transparent 72%), radial-gradient(ellipse 48% 42% at 78% 72%,rgba(52,91,157,.25),transparent 74%), linear-gradient(145deg,#070914 0%,#111024 54%,#070910 100%)" }, texture:"stars" }),
-  showcaseTheme({ id:"diamond-shard", tier:"diamond", name:"Glacial Aurora", emoji:"◇", tagline:"Carved ice planes and crystalline glints", accent:"#78dcff", scene:"shard", card:{ background:"radial-gradient(ellipse 55% 38% at 18% 12%,rgba(120,220,255,.24),transparent 58%), radial-gradient(ellipse 48% 36% at 82% 18%,rgba(150,255,220,.16),transparent 55%), radial-gradient(ellipse 80% 60% at 50% 0%,#0e2a40,#01060c 72%)" }, texture:"ice" }),
-  showcaseTheme({ id:"diamond-prism", tier:"diamond", name:"Prism Array", emoji:"◇", tagline:"Broad precision-cut facets with restrained spectral light", accent:"#d8d8f5", scene:"prism", card:{ background:"radial-gradient(ellipse 60% 48% at 50% 40%,rgba(91,106,147,.18),transparent 72%), linear-gradient(145deg,#080b14 0%,#151a27 46%,#080b13 100%)" }, texture:"triangles" }),
+  showcaseTheme({ id:"diamond-brilliant", tier:"diamond", name:"Brilliant Cut", emoji:"✦", tagline:"Precision-cut facets, etched edges, controlled flares", accent:"#d7edff", scene:"brilliant", card:{ background:"#08131d" }, texture:"facet" }),
+  showcaseTheme({ id:"diamond-nebula", tier:"diamond", name:"Aether Crown", emoji:"✧", tagline:"Celestial astrolabe, fine crown arcs, orbiting glints", accent:"#c9d6ff", scene:"nebula", card:{ background:"#0b101b" }, texture:"stars" }),
+  showcaseTheme({ id:"diamond-shard", tier:"diamond", name:"Glacial Aurora", emoji:"◇", tagline:"Aurora-veiled ice planes with refractive edges", accent:"#8de2ff", scene:"shard", card:{ background:"#07151e" }, texture:"ice" }),
+  showcaseTheme({ id:"diamond-prism", tier:"diamond", name:"Prism Vault", emoji:"◇", tagline:"Architectural crystal facets and a slow vault light", accent:"#d9e8ff", scene:"prism", card:{ background:"#10141d" }, texture:"triangles" }),
   showcaseTheme({ id:"diamond-void", tier:"diamond", name:"Void Lattice", emoji:"◆", tagline:"Sparse wireframe, drifting motes", accent:"#f8fafc", scene:"void", card:{ background:"radial-gradient(ellipse 50% 35% at 50% -5%,rgba(150,150,180,.15),transparent 60%), #000" }, texture:"lattice" }),
-  showcaseTheme({ id:"diamond-quantum", tier:"diamond", name:"Quantum Lattice", emoji:"⌁", tagline:"Glowing circuit grid, traveling data pulses", accent:"#7dd3fc", scene:"quantum", card:{ background:"radial-gradient(ellipse 70% 50% at 50% -5%,rgba(56,189,248,.26),transparent 55%), linear-gradient(180deg,#050a12,#030608 60%,#010203)" }, texture:"circuit" }),
-  showcaseTheme({ id:"diamond-bloom", tier:"diamond", name:"Celestial Bloom", emoji:"✿", tagline:"Sculpted petal geometry around a luminous core", accent:"#f0abfc", scene:"bloom", card:{ background:"radial-gradient(ellipse 38% 30% at 50% 43%,rgba(148,95,170,.30),transparent 74%), radial-gradient(ellipse 72% 54% at 50% 48%,rgba(69,44,91,.25),transparent 76%), linear-gradient(160deg,#0c0714 0%,#1a1021 48%,#08060d 100%)" }, texture:"mandala" }),
-  showcaseTheme({ id:"diamond-rift", tier:"diamond", name:"Obsidian Rift", emoji:"◇", tagline:"Cracked volcanic glass, pulsing energy fissures", accent:"#818cf8", scene:"rift", card:{ background:"radial-gradient(ellipse 70% 50% at 50% 105%,rgba(129,140,248,.26),transparent 55%), radial-gradient(ellipse 45% 35% at 15% 20%,rgba(56,189,248,.18),transparent 50%), linear-gradient(180deg,#030308,#06060c 55%,#000)" }, texture:"cracks" }),
+  showcaseTheme({ id:"diamond-quantum", tier:"diamond", name:"Quantum Lattice", emoji:"⌁", tagline:"Etched circuit paths with precise traveling pulses", accent:"#67e8f9", scene:"quantum", card:{ background:"#06131b" }, texture:"circuit" }),
+  showcaseTheme({ id:"diamond-bloom", tier:"diamond", name:"Celestial Bloom", emoji:"✿", tagline:"Sculpted crystal petals around a quiet luminous core", accent:"#efb3ff", scene:"bloom", card:{ background:"#140b1b" }, texture:"mandala" }),
+  showcaseTheme({ id:"diamond-rift", tier:"diamond", name:"Obsidian Rift", emoji:"◇", tagline:"Obsidian plates with controlled blue-white seams", accent:"#a7c2ff", scene:"rift", card:{ background:"#080b17" }, texture:"cracks" }),
 ];
 
 const SHOWCASE_THEMES_BY_TIER = {

@@ -12,9 +12,9 @@ test("reveals all eight Diamond profile designs in the manage panel", () => {
 
   [
     "Brilliant Cut",
-    "Nebula Drift",
+    "Aether Crown",
     "Glacial Aurora",
-    "Prism Array",
+    "Prism Vault",
     "Void Lattice",
     "Quantum Lattice",
     "Celestial Bloom",
