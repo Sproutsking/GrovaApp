@@ -929,10 +929,11 @@
 .text-card-preview-studio--signal::before {
   opacity: 1;
   background-image:
-    linear-gradient(90deg, rgba(210,255,196,.075) 1px, transparent 1px),
-    linear-gradient(rgba(210,255,196,.075) 1px, transparent 1px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 280' fill='none'%3E%3Cg stroke='%23c9ff82' stroke-opacity='.32' stroke-width='1'%3E%3Cpath d='M420 28h-48l-22 22h-42v30h-34M420 40h-38l-22 22h-40M0 230h54l24-24h42v-28h36M0 242h48l28-24h40'/%3E%3Ccircle cx='350' cy='150' r='28'/%3E%3Ccircle cx='350' cy='150' r='46' stroke-opacity='.22'/%3E%3Ccircle cx='350' cy='150' r='64' stroke-opacity='.14'/%3E%3Cpath d='M350 76v18m0 112v18m74-74h-18m-112 0h-18' stroke-opacity='.24'/%3E%3C/g%3E%3Cg fill='%23c9ff82' fill-opacity='.62'%3E%3Ccircle cx='302' cy='80' r='2'/%3E%3Ccircle cx='308' cy='218' r='2'/%3E%3Ccircle cx='126' cy='178' r='2'/%3E%3Ccircle cx='78' cy='206' r='2'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 52px 52px, 52px 52px, 100% 100%;
+    linear-gradient(90deg, rgba(210,255,196,.1) 1px, transparent 1px),
+    linear-gradient(rgba(210,255,196,.1) 1px, transparent 1px),
+    radial-gradient(circle at 1px 1px, rgba(220,255,185,.2) 1px, transparent 1.5px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 280' fill='none'%3E%3Cg stroke='%23c9ff82' stroke-opacity='.56' stroke-width='1.4'%3E%3Cpath d='M420 28h-48l-22 22h-42v30h-34M420 40h-38l-22 22h-40M0 230h54l24-24h42v-28h36M0 242h48l28-24h40'/%3E%3Ccircle cx='350' cy='150' r='28'/%3E%3Ccircle cx='350' cy='150' r='46' stroke-opacity='.34'/%3E%3Ccircle cx='350' cy='150' r='64' stroke-opacity='.24'/%3E%3Cpath d='M350 76v18m0 112v18m74-74h-18m-112 0h-18M350 132v36m-18-18h36' stroke-opacity='.42'/%3E%3Cpath d='M330 150a20 20 0 0 1 20-20m20 20a20 20 0 0 1-20 20' stroke-opacity='.72'/%3E%3C/g%3E%3Cg fill='%23c9ff82' fill-opacity='.86'%3E%3Ccircle cx='302' cy='80' r='2.5'/%3E%3Ccircle cx='308' cy='218' r='2.5'/%3E%3Ccircle cx='126' cy='178' r='2.5'/%3E%3Ccircle cx='78' cy='206' r='2.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 52px 52px, 52px 52px, 18px 18px, 100% 100%;
 }
 
 .text-card-preview-atmosphere {
@@ -950,10 +951,14 @@
   border-radius: 9px;
   pointer-events: none;
   background:
-    linear-gradient(#c9ff82,#c9ff82) left top / 24px 1px,
-    linear-gradient(#c9ff82,#c9ff82) left top / 1px 24px,
-    linear-gradient(#c9ff82,#c9ff82) right bottom / 24px 1px,
-    linear-gradient(#c9ff82,#c9ff82) right bottom / 1px 24px;
+    linear-gradient(#c9ff82,#c9ff82) left top / 28px 1px,
+    linear-gradient(#c9ff82,#c9ff82) left top / 1px 28px,
+    linear-gradient(#c9ff82,#c9ff82) right top / 28px 1px,
+    linear-gradient(#c9ff82,#c9ff82) right top / 1px 28px,
+    linear-gradient(#c9ff82,#c9ff82) left bottom / 28px 1px,
+    linear-gradient(#c9ff82,#c9ff82) left bottom / 1px 28px,
+    linear-gradient(#c9ff82,#c9ff82) right bottom / 28px 1px,
+    linear-gradient(#c9ff82,#c9ff82) right bottom / 1px 28px;
   background-repeat: no-repeat;
   opacity: .78;
 }
