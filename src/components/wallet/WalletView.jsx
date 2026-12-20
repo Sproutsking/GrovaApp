@@ -604,7 +604,7 @@ const WalletView = ({
           .select("user_id, xev_tokens, engagement_points, paywave_balance")
           .eq("user_id", userId)
           .single(),
-        walletService.getRecentTransactions(userId, 25),
+        walletService.getRecentTransactions(userId, 100),
       ]);
 
       if (walletRes.data) {
