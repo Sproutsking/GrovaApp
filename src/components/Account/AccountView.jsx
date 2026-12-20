@@ -137,6 +137,12 @@ const ACCOUNT_CSS = `
     }
   }
 
+  @media (min-width: 769px) {
+    .account-tabs {
+      display: none;
+    }
+  }
+
   /* ═══════════════════════════════
      COMPACT  ≤ 360 px
   ═══════════════════════════════ */

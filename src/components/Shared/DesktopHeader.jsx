@@ -7,6 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Clock, Bell, HelpCircle, Gamepad2, Coins, Radio, BarChart2, TrendingUp, MessageCircleMore,
+  UserCircle, Fingerprint, LayoutDashboard, Settings,
 } from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
 import conversationState from "../../services/messages/ConversationStateManager";
@@ -108,6 +109,13 @@ const NAV_TABS = [
   { id: "culture", Icon: CultureIcon, label: "Culture" },
 ];
 
+const ACCOUNT_TABS = [
+  { id: "profile", Icon: UserCircle, label: "Profile" },
+  { id: "identity", Icon: Fingerprint, label: "Identity" },
+  { id: "dashboard", Icon: LayoutDashboard, label: "Dashboard" },
+  { id: "settings", Icon: Settings, label: "Settings" },
+];
+
 const TRINITY_TABS = {
   gaming: [
     { id: "feed",   Icon: PostsIcon, label: "Feed" },
@@ -148,11 +156,14 @@ const DesktopHeader = ({
   onSignOut,
   activeHomeTab,
   setActiveHomeTab,
+  accountSection = "profile",
+  setAccountSection,
   unreadCounts = {},
   themeMode = "dark",
   setThemeMode,
 }) => {
   const isOnHome = activeTab === "home";
+  const isOnAccount = activeTab === "account";
   const { activeTrinityLens } = useTrinitylens();
   // ── Instant trinity mode transition ────────────────────────────────────────
   const trinityTransition = 'all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
@@ -346,7 +357,7 @@ const DesktopHeader = ({
             )}
           </div>
 
-          {/* CENTRE — [4-TAB] now 4 tabs (only visible on Home) */}
+          {/* CENTRE — Home and Account navigation */}
           {isOnHome && (
             <nav className="dh-nav-strip" aria-label="Feed navigation">
               {headerTabs.map(({ id, Icon, label }) => {
@@ -362,6 +373,28 @@ const DesktopHeader = ({
                     <span className="dh-tab-icon"><Icon active={isActive} /></span>
                     <span className="dh-tab-label">{label}</span>
                     {(unreadCounts[id] || 0) > 0 && <span className="dh-tab-badge">{unreadCounts[id] > 99 ? "99+" : unreadCounts[id]}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+          {isOnAccount && (
+            <nav className="dh-nav-strip dh-nav-strip--account" aria-label="Account navigation" role="tablist">
+              {ACCOUNT_TABS.map(({ id, Icon, label }) => {
+                const isActive = (accountSection === "security" ? "settings" : accountSection) === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    className={`dh-nav-tab${isActive ? " dh-nav-tab--active" : ""}`}
+                    onClick={() => setAccountSection?.(id)}
+                    aria-label={label}
+                    aria-selected={isActive}
+                    title={label}
+                  >
+                    <span className="dh-tab-icon"><Icon size={16} aria-hidden="true" /></span>
+                    <span className="dh-tab-label">{label}</span>
                   </button>
                 );
               })}
@@ -471,6 +504,7 @@ const desktopHeaderStyles = (isTyping, displayedText, greetingColor, hasBoosted)
     border-radius: 13px; height: 42px;
     box-shadow: 0 5px 18px rgba(0,0,0,0.22), inset 0 1px rgba(255,255,255,0.055);
   }
+  .dh-nav-strip--account { gap: 2px; }
   .dh-nav-tab {
     position: relative;
     display: flex; align-items: center; gap: 6px;

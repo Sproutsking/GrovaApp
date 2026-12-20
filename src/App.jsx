@@ -1579,6 +1579,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onSignOut={handleSignOut}
             activeHomeTab={activeHomeTab}
             setActiveHomeTab={setActiveHomeTab}
+            accountSection={accountSection}
+            setAccountSection={setAccountSection}
             unreadCounts={homeTabUnreadCounts}
           />
         </Suspense>
