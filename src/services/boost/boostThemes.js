@@ -467,40 +467,18 @@ export const DIAMOND_THEMES = [
 // This is the complete 16-design lineup. The renderer consumes material,
 // texture, scene, and accent separately so each selection has a distinct look.
 const DIAMOND_MATERIALS = {
-  "diamond-brilliant": { surface: "#0a1823", accent: "#c8e5f7" },
+  "diamond-brilliant": { surface: "#07121d", accent: "#bfe4ff" },
   "diamond-nebula": { surface: "#100b21", accent: "#c4b5fd" },
-  "diamond-shard": { surface: "#0a1b25", accent: "#8be2f5" },
-  "diamond-prism": { surface: "#11151d", accent: "#d8d6ff" },
+  "diamond-shard": { surface: "#07151e", accent: "#78dcff" },
+  "diamond-prism": { surface: "#11131a", accent: "#e0e7ff" },
   "diamond-void": { surface: "#050607", accent: "#e5e7eb" },
-  "diamond-quantum": { surface: "#071921", accent: "#83e9f4" },
-  "diamond-bloom": { surface: "#171020", accent: "#f1c7ff" },
+  "diamond-quantum": { surface: "#061319", accent: "#67e8f9" },
+  "diamond-bloom": { surface: "#140b1b", accent: "#f0abfc" },
   "diamond-rift": { surface: "#080b17", accent: "#a5b4fc" },
-};
-
-const SHOWCASE_PRESENTATION = {
-  "diamond-brilliant": {
-    tagline: "Single-cut crown with precise, luminous facet edges",
-  },
-  "diamond-shard": {
-    tagline: "Carved ice planes with restrained polar-light glints",
-  },
-  "diamond-prism": {
-    name: "Prism Vault",
-    tagline: "Monumental glass facets with restrained spectral edges",
-  },
-  "diamond-quantum": {
-    tagline: "Precision circuit etching with deliberate data pulses",
-  },
-  "diamond-bloom": {
-    name: "Aether Crown",
-    emoji: "♕",
-    tagline: "Engraved coronet arcs and quiet celestial points",
-  },
 };
 
 const showcaseTheme = (config) => ({
   ...config,
-  ...(SHOWCASE_PRESENTATION[config.id] ?? {}),
   ...(DIAMOND_MATERIALS[config.id] && {
     accent: DIAMOND_MATERIALS[config.id].accent,
     card: { ...config.card, background: DIAMOND_MATERIALS[config.id].surface },
