@@ -1,5 +1,8 @@
 jest.mock("../../services/config/supabase", () => ({
   supabase: {
+    functions: {
+      invoke: jest.fn(),
+    },
     storage: {
       from: jest.fn(() => ({
         getPublicUrl: jest.fn(() => ({ data: { publicUrl: "https://storage.example/audio.mp3" } })),
@@ -8,7 +11,30 @@ jest.mock("../../services/config/supabase", () => ({
   },
 }));
 
-import { probeAudioTrack, resolveCatalogAudioUrl } from "./SoundGallery";
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { supabase } from "../../services/config/supabase";
+import { AddSoundButton, resolveCatalogAudioUrl, SoundGalleryProvider } from "./SoundGallery";
+
+beforeEach(() => {
+  supabase.functions.invoke.mockResolvedValue({
+    data: {
+      sounds: [{
+        id: "catalog-track",
+        name: "Track One",
+        url: "https://cdn.example/track.mp3",
+        duration: null,
+      }],
+    },
+    error: null,
+  });
+  jest.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  jest.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 describe("resolveCatalogAudioUrl", () => {
   it("falls back to the configured public base when the server catalog URL is empty", () => {
@@ -25,33 +51,26 @@ describe("resolveCatalogAudioUrl", () => {
     expect(resolveCatalogAudioUrl({ name: "track", url: "https://cdn.example/track.ogg" }, "https://audio.example"))
       .toBe("https://cdn.example/track.ogg");
   });
+
+  it("accepts legacy audio URL columns from the database catalog", () => {
+    expect(resolveCatalogAudioUrl({
+      name: "track",
+      url: null,
+      file_url: "https://cdn.example/track.mp3",
+    })).toBe("https://cdn.example/track.mp3");
+  });
+
 });
 
-describe("probeAudioTrack", () => {
-  it("marks a URL playable when audio metadata loads", async () => {
-    class AudioMock {
-      duration = 12;
-      load() {
-        if (this.src) Promise.resolve().then(() => this.onloadedmetadata?.());
-      }
-      pause() {}
-      removeAttribute() {}
-    }
+it("shows tracks returned by the library without waiting for audio metadata probes", async () => {
+  render(
+    <SoundGalleryProvider>
+      <AddSoundButton context="reel" />
+    </SoundGalleryProvider>,
+  );
 
-    await expect(probeAudioTrack("https://audio.example/track.mp3", AudioMock))
-      .resolves.toEqual({ available: true, duration: 12 });
-  });
+  fireEvent.click(screen.getByRole("button", { name: /add sound/i }));
 
-  it("marks broken audio URLs unavailable", async () => {
-    class AudioMock {
-      load() {
-        if (this.src) Promise.resolve().then(() => this.onerror?.());
-      }
-      pause() {}
-      removeAttribute() {}
-    }
-
-    await expect(probeAudioTrack("https://audio.example/missing.mp3", AudioMock))
-      .resolves.toEqual({ available: false, duration: 0 });
-  });
+  expect(await screen.findByText("Track One")).toBeTruthy();
+  expect(screen.getByText("All Sounds (1)")).toBeTruthy();
 });

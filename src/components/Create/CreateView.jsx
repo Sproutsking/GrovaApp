@@ -635,7 +635,18 @@ const CreateViewContent = ({
       if (!videoToUpload) throw new Error("Could not resolve video. Please re-attach your video and try again.");
 
       const newReel = await createService.createReel(
-        { video: videoToUpload, caption: reelCaption.trim(), music: reelSound?.name || "Original Audio", category: reelCategory },
+        {
+          video: videoToUpload,
+          caption: reelCaption.trim(),
+          music: reelSound?.name || "Original Audio",
+          soundtrack: reelSound ? {
+            url: reelSound.url,
+            startSec: reelSound.startSec,
+            songVol: reelSound.songVol,
+            videoVol: reelSound.videoVol,
+          } : null,
+          category: reelCategory,
+        },
         currentUser.id,
         (progress) => setUploadProgress(progress)
       );

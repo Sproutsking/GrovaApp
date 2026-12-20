@@ -58,8 +58,8 @@ function adaptUrl(url) {
 
 // ─── Mute preference ─────────────────────────────────────────────────────────
 const getMutePref = () => {
-  try { const v = sessionStorage.getItem("xv_disc_mute"); return v === null ? true : v === "true"; }
-  catch { return true; }
+  try { const v = sessionStorage.getItem("xv_disc_mute"); return v === null ? false : v === "true"; }
+  catch { return false; }
 };
 const setMutePref = v => { try { sessionStorage.setItem("xv_disc_mute", String(v)); } catch {} };
 

@@ -76,7 +76,7 @@ function CultureClip({ item, currentUser, active, isMobile, onAuthorClick, onAct
   };
   const caption = item.caption || item.content || item.preview || item.title || "";
   const category = item.culture_category?.name || item.category || "Culture";
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {

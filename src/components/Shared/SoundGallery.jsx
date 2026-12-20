@@ -131,7 +131,14 @@ function resolveAudioUrl(row, schema, r2Base = R2_BASE) {
   if (schema.sound_url && row.sound_url && row.sound_url.startsWith("http")) return row.sound_url;
 
   // 2. R2 constructed from name (primary path for most setups)
-  const storagePath = schema.storage_path && row.storage_path ? row.storage_path.trim() : "";
+  const storagePath = [
+    schema.storage_path && row.storage_path,
+    schema.audio_url && row.audio_url,
+    schema.file_url && row.file_url,
+    schema.public_url && row.public_url,
+    schema.url && row.url,
+    schema.sound_url && row.sound_url,
+  ].find((value) => typeof value === "string" && value.trim() && !/^https?:\/\//i.test(value.trim()))?.trim() || "";
   const base = String(r2Base || "").replace(/\/$/, "");
   if (base.startsWith("http") && (storagePath || row.name)) {
     const raw   = storagePath || row.name.trim();
@@ -144,12 +151,13 @@ function resolveAudioUrl(row, schema, r2Base = R2_BASE) {
     return `${base}/${encoded}`;
   }
 
-  // 3. Supabase Storage fallback
-  if (schema.storage_path && row.storage_path) {
+  // 3. Supabase Storage fallback for catalog entries without a public base URL.
+  const bucketPath = storagePath || row.name?.trim() || "";
+  if (bucketPath) {
     try {
       const { data: { publicUrl } } = supabase.storage
         .from("sounds")
-        .getPublicUrl(row.storage_path);
+        .getPublicUrl(/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(bucketPath) ? bucketPath : `${bucketPath}.mp3`);
       if (publicUrl) return publicUrl;
     } catch {}
   }
@@ -249,56 +257,6 @@ function cacheDuration(url, id, cb) {
   a.src = url;
   a.onloadedmetadata = () => { _durCache[id] = a.duration || 0; cb(_durCache[id]); a.src = ""; };
   a.onerror = () => { _durCache[id] = 0; };
-}
-
-export function probeAudioTrack(url, AudioCtor = typeof Audio === "undefined" ? null : Audio) {
-  if (!url || !AudioCtor) return Promise.resolve({ available: false, duration: 0 });
-
-  return new Promise((resolve) => {
-    const audio = new AudioCtor();
-    let settled = false;
-    let timeout;
-    const finish = (available, duration = 0) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      audio.onloadedmetadata = null;
-      audio.onerror = null;
-      audio.pause?.();
-      audio.removeAttribute?.("src");
-      audio.src = "";
-      audio.load?.();
-      resolve({ available, duration });
-    };
-
-    timeout = setTimeout(() => finish(false), 5000);
-    audio.preload = "metadata";
-    audio.onloadedmetadata = () => {
-      const duration = Number(audio.duration);
-      finish(duration > 0 || duration === Infinity, duration);
-    };
-    audio.onerror = () => finish(false);
-    audio.src = url;
-    audio.load?.();
-  });
-}
-
-async function keepPlayableTracks(tracks) {
-  const results = new Array(tracks.length);
-  let nextIndex = 0;
-  const worker = async () => {
-    while (nextIndex < tracks.length) {
-      const index = nextIndex++;
-      results[index] = await probeAudioTrack(tracks[index].url);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(8, tracks.length) }, worker));
-  return tracks.flatMap((track, index) => {
-    const result = results[index];
-    if (!result?.available) return [];
-    if (result.duration > 0 && Number.isFinite(result.duration)) _durCache[track.id] = result.duration;
-    return [{ ...track, duration: track.duration || _durCache[track.id] || result.duration || null }];
-  });
 }
 
 // ── Context ───────────────────────────────────────────────────────────────────
@@ -675,9 +633,8 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
           ...song,
           url: resolveCatalogAudioUrl(song),
         }));
-        const playable = await keepPlayableTracks(resolved);
-        setSongs(playable);
-        setLibraryUnavailable(resolved.length > 0 && playable.length === 0);
+        setSongs(resolved);
+        setLibraryUnavailable(resolved.length > 0 && resolved.every((song) => !song.url));
         return;
       }
 
@@ -720,13 +677,12 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
         console.warn("[SoundGallery] sounds table appears empty — add rows with a 'name' column matching your R2 filenames");
       }
 
-      const playable = await keepPlayableTracks(resolved);
-      setSongs(playable);
-      setLibraryUnavailable(resolved.length > 0 && playable.length === 0);
+      setSongs(resolved);
+      setLibraryUnavailable(resolved.length > 0 && resolved.every((song) => !song.url));
 
-      // Eagerly cache durations for first 12 playable songs
+      // Eagerly cache durations for first 12 catalog songs
       let preloaded = 0;
-      for (const s of playable) {
+      for (const s of resolved) {
         if (preloaded >= 12) break;
         if (s.url && _durCache[s.id] === undefined) {
           cacheDuration(s.url, s.id, () => {});

@@ -34,7 +34,7 @@ const DiscoveryFullScreen = ({
   onPrev,
   currentUser,
 }) => {
-  const [muted,        setMuted]        = useState(true);
+  const [muted,        setMuted]        = useState(false);
   const [playing,      setPlaying]      = useState(false);
   const [ready,        setReady]        = useState(false);
   const [vidError,     setVidError]     = useState(false);
@@ -81,8 +81,7 @@ const DiscoveryFullScreen = ({
     setReady(false);
     setVidError(false);
     setPlaying(false);
-    el.muted = true;
-    setMuted(true);
+    el.muted = muted;
 
     el.src = item.videoUrl;
     el.load();

@@ -26,18 +26,25 @@ function publicBaseUrl() {
 }
 
 function resolveUrl(row: Record<string, unknown>, base: string) {
-  const direct = typeof row.audio_url === "string" ? row.audio_url : "";
-  if (/^https?:\/\//i.test(direct)) return direct;
-  const path = typeof row.storage_path === "string" && row.storage_path
-    ? row.storage_path
-    : typeof row.name === "string" ? row.name : "";
-  if (!path) return null;
+  const direct = [row.audio_url, row.file_url, row.public_url, row.url, row.sound_url]
+    .find((value) => typeof value === "string" && /^https?:\/\//i.test(value));
+  if (typeof direct === "string") return direct;
+  const path = [
+    row.storage_path,
+    row.audio_url,
+    row.file_url,
+    row.public_url,
+    row.url,
+    row.sound_url,
+  ].find((value) => typeof value === "string" && value.trim() && !/^https?:\/\//i.test(value.trim()));
+  const assetPath = typeof path === "string" ? path.trim() : typeof row.name === "string" ? row.name.trim() : "";
+  if (!assetPath) return null;
   if (base) {
-    const filename = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(path) ? path : `${path}.mp3`;
+    const filename = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(assetPath) ? assetPath : `${assetPath}.mp3`;
     return `${base}/${filename.split("/").map(encodeURIComponent).join("/")}`;
   }
-  if (row.storage_path) {
-    const { data } = supabase.storage.from("sounds").getPublicUrl(String(row.storage_path));
+  if (assetPath) {
+    const { data } = supabase.storage.from("sounds").getPublicUrl(assetPath);
     return data.publicUrl || null;
   }
   return null;
@@ -49,22 +56,23 @@ Deno.serve(async (request) => {
 
   const { data, error } = await supabase
     .from("sounds")
-    .select("id,name,total_uses,category,is_trending,duration,audio_url,storage_path")
+    .select("*")
     .order("total_uses", { ascending: false })
     .limit(300);
   if (error) return json({ error: error.message }, 500);
 
   const base = publicBaseUrl();
+  const sounds = (data || []).filter((row) => row.name).map((row) => ({
+    id: row.id || row.name,
+    name: row.name,
+    url: resolveUrl(row, base),
+    uses: row.total_uses || 0,
+    category: row.category || "all",
+    trending: Boolean(row.is_trending),
+    duration: row.duration || null,
+  }));
   return json({
-    configured: Boolean(base || data?.some((row) => row.audio_url || row.storage_path)),
-    sounds: (data || []).filter((row) => row.name).map((row) => ({
-      id: row.id || row.name,
-      name: row.name,
-      url: resolveUrl(row, base),
-      uses: row.total_uses || 0,
-      category: row.category || "all",
-      trending: Boolean(row.is_trending),
-      duration: row.duration || null,
-    })),
+    configured: Boolean(base || sounds.some((sound) => sound.url)),
+    sounds,
   });
 });

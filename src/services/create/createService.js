@@ -176,7 +176,7 @@ class CreateService {
   async createReel(reelData, userId, onProgress) {
     try {
       console.log("🎬 Creating reel...");
-      const { video, caption, music, category } = reelData;
+      const { video, caption, music, soundtrack, category } = reelData;
 
       if (!video) throw new Error("Video is required");
 
@@ -228,6 +228,7 @@ class CreateService {
             format:   videoResult.format,
             bytes:    videoResult.bytes,
             url:      videoResult.url || videoResult.secure_url,
+            ...(soundtrack?.url ? { soundtrack } : {}),
           },
           caption:  caption || null,
           music:    music   || null,

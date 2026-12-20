@@ -312,7 +312,7 @@ StatusThumb.displayName = "StatusThumb";
 // ══════════════════════════════════════════════════════════════════════════════
 // VideoPlayer
 // ══════════════════════════════════════════════════════════════════════════════
-const VideoPlayer = memo(({ src, fullH=false, muted=true, paused=false, onProgress, onEnded, onUnmute }) => {
+const VideoPlayer = memo(({ src, fullH=false, muted=false, paused=false, onProgress, onEnded, onUnmute }) => {
   const videoRef   = useRef(null);
   const cascadeRef = useRef([]);
   const [urlIdx,  setUrlIdx]  = useState(0);
@@ -448,7 +448,7 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
   const [prog, setProg]       = useState(0);
   const [paused, setPaused]   = useState(false);
   const [muted, setMuted]     = useState(() => {
-    try { return localStorage.getItem(`uv_muted_${userId}`) !== "false"; } catch { return true; }
+    try { return localStorage.getItem(`uv_muted_${userId}`) === "true"; } catch { return false; }
   });
   const [soundError, setSoundError] = useState(false);
   const [showRep, setShowRep] = useState(false);

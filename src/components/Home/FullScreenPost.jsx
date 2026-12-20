@@ -98,7 +98,7 @@ const FullScreenPost = ({
   onActionMenu,
   onProfileClick,
 }) => {
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [liked, setLiked] = useState(false);
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState("");
