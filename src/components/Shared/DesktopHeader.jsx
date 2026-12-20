@@ -403,27 +403,27 @@ const DesktopHeader = ({
 
           {/* RIGHT */}
           <div className="dh-right">
-            <button className="dh-action-btn messages" onClick={handleMessagesClick} aria-label="Messages">
+            <button className="dh-action-btn messages" onClick={handleMessagesClick} aria-label="Messages" title="Messages">
               <MessageCircleMore size={18} color="#c6f879" />
-              <span>Messages</span>
+              <span className="dh-action-label">Messages</span>
               {unreadMessages > 0 && (
                 <span className="dh-badge dh-badge--msg">
                   {unreadMessages > 99 ? "99+" : unreadMessages}
                 </span>
               )}
             </button>
-            <button className="dh-action-btn notification" onClick={handleNotificationClick} aria-label="Notifications">
+            <button className="dh-action-btn notification" onClick={handleNotificationClick} aria-label="Notifications" title="Alerts">
               <Bell size={18} strokeWidth={2.5} />
-              <span>Alerts</span>
+              <span className="dh-action-label">Alerts</span>
               {badgeCount > 0 && (
                 <span className="dh-badge dh-badge--notif">
                   {badgeCount > 99 ? "99+" : badgeCount}
                 </span>
               )}
             </button>
-            <button className="dh-action-btn support" onClick={onSupportClick} aria-label="Support">
+            <button className="dh-action-btn support" onClick={onSupportClick} aria-label="Support" title="Support">
               <HelpCircle size={18} strokeWidth={2.5} />
-              <span>Support</span>
+              <span className="dh-action-label">Support</span>
             </button>
           </div>
         </div>
@@ -578,6 +578,14 @@ const desktopHeaderStyles = (isTyping, displayedText, greetingColor, hasBoosted)
   @media (max-width: 1100px) {
     .dh-tab-label { display: none; }
     .dh-nav-tab { padding: 0 10px; }
+    .dh-greeting-box,
+    .dh-action-label { display: none; }
+    .dh-right { gap: 4px; }
+    .dh-action-btn {
+      justify-content: center;
+      min-width: 38px;
+      padding: 7px 10px;
+    }
   }
 `;
 
