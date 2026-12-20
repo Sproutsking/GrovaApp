@@ -410,6 +410,41 @@ export const SHOWCASE_STYLES = `
 .xvb-root .amb-bloom-core{position:absolute;left:50%;top:41%;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 14px 5px rgba(240,195,255,.72);animation:secondaryPoint 3s ease-in-out infinite}
 .xvb-root .amb-rift-seam{position:absolute;width:1px;height:42px;background:linear-gradient(180deg,transparent,#dbeafe,transparent);transform:rotate(var(--angle));filter:drop-shadow(0 0 5px rgba(147,197,253,.9));animation:secondaryFacet 3.8s ease-in-out var(--del,0s) infinite}
 @media(prefers-reduced-motion:reduce){.xvb-root .amb-orbit-arc,.xvb-root .amb-orbit-point,.xvb-root .amb-facet-glint,.xvb-root .amb-prismfacet,.xvb-root .amb-prism-sweep,.xvb-root .amb-bloom-petal,.xvb-root .amb-bloom-core,.xvb-root .amb-rift-seam{animation:none!important;opacity:.55}}
+
+/* Deliberately composed, non-repeating line art over distinct solid Diamond
+   materials. Theme IDs stay stable so equipped designs remain compatible. */
+.xvb-root [data-tier="diamond"][data-design="brilliant"]{--diamond-surface:#0a1823;--diamond-accent:#c8e5f7;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%23c8e5f7' stroke-opacity='.48' stroke-width='1.2'%3E%3Cpath d='M0 0h82L0 82M360 0h-82l82 82M0 480h82l-82-82M360 480h-82l82-82'/%3E%3Cpath d='M26 0v67l42 42M334 0v67l-42 42M26 480v-67l42-42M334 480v-67l-42-42'/%3E%3Cpath d='M116 0 180 34 244 0M116 480l64-34 64 34M0 156l34 24-34 24M360 276l-34 24 34 24' stroke-opacity='.3'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="nebula"]{--diamond-surface:#111122;--diamond-accent:#cabdff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%23cabdff' stroke-opacity='.34' stroke-width='1'%3E%3Cellipse cx='180' cy='238' rx='148' ry='83' transform='rotate(-28 180 238)'/%3E%3Cellipse cx='180' cy='238' rx='118' ry='54' transform='rotate(23 180 238)'/%3E%3Cpath d='M18 322C76 120 253 78 342 156M16 180C110 358 261 359 344 278' stroke-opacity='.25'/%3E%3C/g%3E%3Cg fill='%23f6f3ff'%3E%3Ccircle cx='39' cy='102' r='2'/%3E%3Ccircle cx='301' cy='88' r='1.6'/%3E%3Ccircle cx='329' cy='381' r='1.8'/%3E%3Ccircle cx='52' cy='403' r='1.5'/%3E%3Ccircle cx='268' cy='205' r='1.2'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="shard"]{--diamond-surface:#0a1b25;--diamond-accent:#8be2f5;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%238be2f5' stroke-opacity='.48' stroke-width='1.2'%3E%3Cpath d='M0 0 86 0 36 102 0 142M360 0h-74l40 92 34 44M0 480h70l-42-88-28-28M360 480h-80l48-102 32-28'/%3E%3Cpath d='m0 142 54-40 44 66-70 36M360 136l-52-44-44 66 66 34M0 364l60 28 40-68-72-38M360 352l-58 40-42-68 72-40' stroke-opacity='.34'/%3E%3Cpath d='M36 102 98 168M320 92l-56 66M28 392l72-68M312 392l-54-68' stroke-opacity='.24'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="prism"]{--diamond-surface:#11151d;--diamond-accent:#d8d6ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke-width='1.2'%3E%3Cpath d='M24 0v120l82 48 74-43 76 43 80-48V0M24 480V360l82-48 74 43 76-43 80 48v120' stroke='%23d8d6ff' stroke-opacity='.5'/%3E%3Cpath d='m24 120 82-120m0 168L180 0m0 125L256 0m0 168L336 120M24 360l82 120m0-168 74 168m0-125 76 125m0-168 80 48' stroke='%239fd8e8' stroke-opacity='.33'/%3E%3Cpath d='M0 238h74m212 0h74M48 224h28m208 28h28' stroke='%23f4edff' stroke-opacity='.42'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="void"]{--diamond-surface:#07090d;--diamond-accent:#f3f5fa;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%23f3f5fa' stroke-opacity='.38'%3E%3Ccircle cx='284' cy='338' r='57' stroke-width='1.2'/%3E%3Cellipse cx='284' cy='338' rx='102' ry='35' transform='rotate(-27 284 338)' stroke-opacity='.32'/%3E%3Cellipse cx='284' cy='338' rx='122' ry='48' transform='rotate(19 284 338)' stroke-opacity='.22'/%3E%3Cpath d='M284 260v-54m-77 132h-61m165 71 32 41' stroke-opacity='.26'/%3E%3C/g%3E%3Cg fill='%23f3f5fa'%3E%3Ccircle cx='46' cy='74' r='1.6'/%3E%3Ccircle cx='312' cy='92' r='1.3'/%3E%3Ccircle cx='52' cy='387' r='1.8'/%3E%3Ccircle cx='148' cy='206' r='1.2'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="quantum"]{--diamond-surface:#071921;--diamond-accent:#83e9f4;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%2383e9f4' stroke-opacity='.44' stroke-width='1.3'%3E%3Cpath d='M0 62h62v58h46V38h44M360 92h-58v58h-48M0 418h72v-58h52v40h46M360 390h-66v-56h-48v39h-42'/%3E%3Cpath d='M0 202h34v34h58m268-28h-42v38h-48M0 296h44v-34h47m269 32h-54v-35h-37' stroke-opacity='.3'/%3E%3C/g%3E%3Cg fill='%2383e9f4'%3E%3Ccircle cx='62' cy='62' r='3'/%3E%3Ccircle cx='152' cy='38' r='2.5'/%3E%3Ccircle cx='72' cy='418' r='3'/%3E%3Ccircle cx='204' cy='373' r='2.5'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="bloom"]{--diamond-surface:#171020;--diamond-accent:#f1c7ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%23f1c7ff' stroke-opacity='.48' stroke-width='1.2'%3E%3Cpath d='M24 132Q180 -2 336 132M45 145Q180 42 315 145M24 348Q180 482 336 348M45 335Q180 438 315 335'/%3E%3Cpath d='M68 116 49 69m42 20-8-58m58 42 5-55m66 55-5-55m58 71 8-58m42 86 19-47M68 364l-19 47m42-31-8 58m58-42 5 55m66-55-5 55m58-71 8 58m42-86 19 47' stroke-opacity='.35'/%3E%3Cpath d='M102 240h52m52 0h52M180 169v34m0 74v34' stroke-opacity='.24'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root [data-tier="diamond"][data-design="rift"]{--diamond-surface:#0c0d19;--diamond-accent:#aeb9ff;--diamond-texture-size:100% 100%;--diamond-etch:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%23aeb9ff' stroke-opacity='.52' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M28 0 72 96l-28 48 52 45-18 72 52 58-26 74 38 87M328 0l-46 90 30 55-50 47 20 74-54 66 34 70-42 78'/%3E%3Cpath d='m72 96 63-16 42 47m-81 62 70-11 38 68m-59 58 68-22 45 39m70-231-65-17-40 46m89 65-72-8-38 70m58 44-70-18-43 43' stroke-opacity='.28'/%3E%3C/g%3E%3C/svg%3E");}
+.xvb-root .card[data-tier="diamond"] .card-texture{background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;opacity:.88;mix-blend-mode:screen;}
+.xvb-root .design-preview[data-tier="diamond"]::before{background-size:100% 100%;background-position:center;background-repeat:no-repeat;opacity:.88;}
+.xvb-root .card[data-tier="diamond"][data-design="bloom"] .avatar-ring{background:conic-gradient(from 25deg,#f1c7ff,#c8b7f4 28%,#382d48 48%,#f8e9ff 66%,#56446a 82%,#f1c7ff);animation:ringSpin 30s linear infinite,ringPulseGlow 8s ease-in-out infinite;}
+
+@keyframes mercuryContourSweep{0%{transform:translateX(-32%) rotate(9deg);opacity:0}18%,72%{opacity:.58}100%{transform:translateX(32%) rotate(9deg);opacity:0}}
+@keyframes mercuryGlint{0%,100%{opacity:.24;transform:scale(.72)}50%{opacity:.88;transform:scale(1.12)}}
+.xvb-root .card[data-tier="silver"][data-design="mercury"] .card-base{background:radial-gradient(ellipse 42% 26% at 94% 8%,rgba(216,225,232,.2),transparent 72%),radial-gradient(ellipse 48% 22% at 5% 92%,rgba(161,176,190,.2),transparent 72%),linear-gradient(145deg,#090d12 0%,#1b242d 44%,#080b10 100%)!important;}
+.xvb-root .card[data-tier="silver"][data-design="mercury"] .card-texture{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='480' viewBox='0 0 360 480'%3E%3Cg fill='none' stroke='%23d8e1e8' stroke-opacity='.38' stroke-width='1'%3E%3Cpath d='M-10 110C64 46 128 48 176 104s104 64 204 2M-12 153C63 91 127 92 180 145s111 61 202 1M-10 366c69-55 130-54 181-4s107 59 201 8M-10 402c65-49 127-47 180 1s108 55 202 9'/%3E%3Cpath d='M-6 129C61 74 124 73 177 126s109 59 197 1M-8 385c66-50 128-49 181 0s108 54 199 8' stroke-opacity='.2'/%3E%3C/g%3E%3C/svg%3E");background-size:100% 100%;background-position:center;background-repeat:no-repeat;opacity:.72;mix-blend-mode:screen;}
+.xvb-root .amb-mercury-sheen{position:absolute;inset:-35% -42%;background:linear-gradient(112deg,transparent 42%,rgba(222,231,238,.04) 47%,rgba(240,245,249,.24) 50%,rgba(188,202,213,.08) 53%,transparent 59%);filter:blur(4px);animation:mercuryContourSweep 9s ease-in-out infinite;pointer-events:none;}
+.xvb-root .amb-mercury-glint{position:absolute;width:6px;height:6px;background:#edf3f7;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);filter:drop-shadow(0 0 5px rgba(216,225,232,.75));animation:mercuryGlint 4.8s ease-in-out var(--del,0s) infinite;}
+.xvb-root .amb-mercury-ring-glint{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px rgba(216,225,232,.75);offset-path:circle(53px at 57px 57px);animation:avatarOrbit 8s linear infinite;}
+
+@keyframes crownArcBreathe{0%,100%{opacity:.35;transform:translateX(-50%) scaleX(.98)}50%{opacity:.78;transform:translateX(-50%) scaleX(1.02)}}
+.xvb-root .amb-crown-arc{position:absolute;left:50%;top:34%;width:70%;height:28%;border:1px solid transparent;border-top-color:rgba(241,199,255,.52);border-radius:50% 50% 0 0/78% 78% 0 0;transform:translateX(-50%);filter:drop-shadow(0 0 5px rgba(241,199,255,.36));animation:crownArcBreathe 7s ease-in-out infinite;}
+.xvb-root .amb-crown-ray{position:absolute;width:1px;height:30px;background:linear-gradient(180deg,transparent,rgba(241,199,255,.72),transparent);transform:rotate(var(--angle));filter:drop-shadow(0 0 4px rgba(241,199,255,.65));animation:secondaryFacet 5s ease-in-out var(--del,0s) infinite;}
+.xvb-root .amb-crown-sigil{position:absolute;left:50%;top:2%;width:5px;height:5px;background:#f7e8ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);box-shadow:0 0 8px 3px rgba(241,199,255,.72);animation:secondaryPoint 4s ease-in-out infinite;}
+
+@keyframes singularityPulse{0%,100%{opacity:.32;transform:translate(-50%,-50%) scale(.98)}50%{opacity:.72;transform:translate(-50%,-50%) scale(1.03)}}
+.xvb-root .amb-singularity-ring,.xvb-root .amb-singularity-orbit{position:absolute;left:72%;top:70%;border:1px solid rgba(243,245,250,.42);border-radius:50%;pointer-events:none;}
+.xvb-root .amb-singularity-ring{width:37%;aspect-ratio:1;transform:translate(-50%,-50%);box-shadow:0 0 0 7px rgba(243,245,250,.025),0 0 24px rgba(243,245,250,.12);animation:singularityPulse 8s ease-in-out infinite;}
+.xvb-root .amb-singularity-orbit{width:58%;height:22%;transform:translate(-50%,-50%) rotate(-24deg);border-color:rgba(243,245,250,.24);animation:secondaryOrbit 13s ease-in-out infinite;}
+.xvb-root .amb-singularity-point{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px rgba(243,245,250,.72);offset-rotate:0deg;animation:avatarOrbit 11s linear infinite;}
+
+@media(prefers-reduced-motion:reduce){.xvb-root .amb-mercury-sheen,.xvb-root .amb-mercury-glint,.xvb-root .amb-mercury-ring-glint,.xvb-root .amb-crown-arc,.xvb-root .amb-crown-ray,.xvb-root .amb-crown-sigil,.xvb-root .amb-singularity-ring,.xvb-root .amb-singularity-orbit,.xvb-root .amb-singularity-point{animation:none!important;opacity:.55}}
 `;
 
 function spawnDots(container, count, sizeRange, opts = {}) {
@@ -465,14 +500,14 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
     flare.style.animationDuration = '3.4s';
     container.appendChild(flare);
   } else if (key === 'silver-mercury') {
-    for (let i = 0; i < 9; i++) {
-      const d = document.createElement('div'); d.className = 'amb-droplet';
-      d.style.left = rand(5, 92) + '%'; d.style.top = rand(-20, 10) + '%';
-      d.style.setProperty('--dx', rand(-8, 8) + 'px');
-      d.style.setProperty('--dur', rand(2.4, 4.2).toFixed(2) + 's');
-      d.style.setProperty('--del', (-rand(0, 5)).toFixed(2) + 's');
-      container.appendChild(d);
-    }
+    const sheen = document.createElement('div'); sheen.className = 'amb-mercury-sheen';
+    container.appendChild(sheen);
+    [[9, 18], [88, 76], [17, 84], [82, 20]].forEach(([left, top], index) => {
+      const glint = document.createElement('div'); glint.className = 'amb-mercury-glint';
+      glint.style.left = `${left}%`; glint.style.top = `${top}%`;
+      glint.style.setProperty('--del', `${-index * 0.8}s`);
+      container.appendChild(glint);
+    });
   } else if (key === 'gold-dynasty') {
     for (let i = 0; i < 11; i++) {
       const m = document.createElement('div'); m.className = 'amb-mote';
@@ -509,7 +544,7 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
       container.appendChild(e);
     }
   } else if (key === 'diamond-brilliant') {
-    const spots = [[18, 14], [76, 10], [42, 34], [64, 46], [24, 62], [80, 68], [50, 80], [12, 88]];
+    const spots = [[11, 16], [89, 22], [15, 82], [86, 78]];
     spots.forEach(([l, t], i) => {
       const s = document.createElement('div'); s.className = 'amb-star';
       s.style.left = l + '%'; s.style.top = t + '%';
@@ -520,7 +555,7 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
   } else if (key === 'diamond-nebula') {
     const orbit = document.createElement('div'); orbit.className = 'amb-orbit-arc'; container.appendChild(orbit);
     const orbitFar = document.createElement('div'); orbitFar.className = 'amb-orbit-arc far'; container.appendChild(orbitFar);
-    [[18, 22], [38, 15], [72, 26], [84, 48], [64, 69], [30, 78], [12, 57], [51, 42]].forEach(([left, top], index) => {
+    [[18, 22], [72, 26], [84, 48], [64, 69], [30, 78], [12, 57]].forEach(([left, top], index) => {
       const point = document.createElement('div'); point.className = 'amb-orbit-point';
       point.style.left = `${left}%`; point.style.top = `${top}%`;
       point.style.setProperty('--del', `${-index * 0.45}s`);
@@ -528,13 +563,13 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
     });
   } else if (key === 'diamond-shard') {
     const aurora = document.createElement('div'); aurora.className = 'amb-aurora'; container.appendChild(aurora);
-    for (let i = 0; i < 7; i++) {
+    [[12, 21], [88, 30], [20, 78], [83, 73]].forEach(([left, top], index) => {
       const g = document.createElement('div'); g.className = 'amb-frostglint';
-      g.style.left = rand(6, 90) + '%'; g.style.top = rand(6, 90) + '%';
-      g.style.setProperty('--dur', rand(2.4, 4.5).toFixed(2) + 's');
-      g.style.setProperty('--del', (-rand(0, 4)).toFixed(2) + 's');
+      g.style.left = `${left}%`; g.style.top = `${top}%`;
+      g.style.setProperty('--dur', `${3.2 + index * 0.3}s`);
+      g.style.setProperty('--del', `${-index * 0.65}s`);
       container.appendChild(g);
-    }
+    });
     [[20, 25], [76, 20], [84, 62], [65, 80], [25, 72], [12, 48]].forEach(([left, top], index) => {
       const facet = document.createElement('div'); facet.className = 'amb-facet-glint';
       facet.style.left = `${left}%`; facet.style.top = `${top}%`;
@@ -552,37 +587,34 @@ export function buildAmbient(container, tier, designId, reduceMotion) {
     });
     const sweep = document.createElement('div'); sweep.className = 'amb-prism-sweep'; container.appendChild(sweep);
   } else if (key === 'diamond-void') {
-    const spark = document.createElement('div'); spark.className = 'amb-void-spark';
-    spark.style.offsetPath = "path('M50 4 L96 29 L96 62 L50 84 L4 62 L4 29 Z')";
-    container.appendChild(spark);
-    [[16, 25], [78, 22], [86, 66], [56, 82], [20, 70], [42, 44]].forEach(([left, top], index) => {
-      const point = document.createElement('div'); point.className = 'amb-orbit-point';
-      point.style.left = `${left}%`; point.style.top = `${top}%`;
-      point.style.setProperty('--del', `${-index * 0.7}s`);
-      container.appendChild(point);
-    });
+    const ring = document.createElement('div'); ring.className = 'amb-singularity-ring';
+    container.appendChild(ring);
+    const outerOrbit = document.createElement('div'); outerOrbit.className = 'amb-singularity-orbit';
+    container.appendChild(outerOrbit);
+    const point = document.createElement('div'); point.className = 'amb-singularity-point';
+    point.style.offsetPath = 'ellipse(102px 39px at 72% 70%)';
+    container.appendChild(point);
   } else if (key === 'diamond-quantum') {
-    for (let i = 0; i < 6; i++) {
+    [[12, 22], [78, 48], [28, 78]].forEach(([left, top], index) => {
       const p = document.createElement('div'); p.className = 'amb-quantumpulse';
-      p.style.left = rand(0, 90) + '%'; p.style.top = rand(0, 90) + '%';
-      p.style.setProperty('--dx', rand(40, 90) + 'px');
-      p.style.setProperty('--dy', rand(-40, 40) + 'px');
-      p.style.setProperty('--dur', rand(2, 3.6).toFixed(2) + 's');
-      p.style.setProperty('--del', (-rand(0, 4)).toFixed(2) + 's');
+      p.style.left = `${left}%`; p.style.top = `${top}%`;
+      p.style.setProperty('--dx', `${index % 2 ? -28 : 28}px`);
+      p.style.setProperty('--dy', `${index === 1 ? 18 : -12}px`);
+      p.style.setProperty('--dur', `${3.2 + index * 0.45}s`);
+      p.style.setProperty('--del', `${-index * 1.1}s`);
       container.appendChild(p);
-    }
-    spawnDots(container, 10, [1.2, 2], { boxShadow: '0 0 6px rgba(125,211,252,.85)' });
-  } else if (key === 'diamond-bloom') {
-    [0, 45, 90, 135, 180, 225, 270, 315].forEach((angle, index) => {
-      const radians = angle * Math.PI / 180;
-      const petal = document.createElement('div'); petal.className = 'amb-bloom-petal';
-      petal.style.left = `${50 + 25 * Math.cos(radians)}%`;
-      petal.style.top = `${41 + 22 * Math.sin(radians)}%`;
-      petal.style.setProperty('--angle', `${angle}deg`);
-      petal.style.setProperty('--del', `${-index * 0.35}s`);
-      container.appendChild(petal);
     });
-    const core = document.createElement('div'); core.className = 'amb-bloom-core'; container.appendChild(core);
+    spawnDots(container, 6, [1.2, 1.8], { boxShadow: '0 0 5px rgba(125,211,252,.72)' });
+  } else if (key === 'diamond-bloom') {
+    [[17, 16, -24], [83, 16, 24], [12, 82, 18], [88, 82, -18]].forEach(([left, top, angle], index) => {
+      const ray = document.createElement('div'); ray.className = 'amb-crown-ray';
+      ray.style.left = `${left}%`; ray.style.top = `${top}%`;
+      ray.style.setProperty('--angle', `${angle}deg`);
+      ray.style.setProperty('--del', `${-index * 0.7}s`);
+      container.appendChild(ray);
+    });
+    const arc = document.createElement('div'); arc.className = 'amb-crown-arc';
+    container.appendChild(arc);
   } else if (key === 'diamond-rift') {
     const glow = document.createElement('div'); glow.className = 'amb-riftglow'; container.appendChild(glow);
     [[18, 35, -38], [65, 22, 32], [72, 72, -18], [30, 80, 20]].forEach(([left, top, angle], index) => {
@@ -619,14 +651,8 @@ export function buildAvatarBorder(container, tier, designId, reduceMotion) {
     flare.style.animationDuration = '3.4s';
     container.appendChild(flare);
   } else if (key === 'silver-mercury') {
-    for (let i = 0; i < 2; i++) {
-      const d = document.createElement('div'); d.className = 'amb-droplet';
-      d.style.width = '5px'; d.style.height = '7px';
-      d.style.left = (44 + i * 22) + 'px'; d.style.top = '96px';
-      d.style.setProperty('--dur', (2.6 + i * 0.6) + 's');
-      d.style.setProperty('--del', (-i * 1.1) + 's');
-      container.appendChild(d);
-    }
+    const glint = document.createElement('div'); glint.className = 'amb-mercury-ring-glint';
+    container.appendChild(glint);
   } else if (key === 'gold-dynasty') {
     for (let i = 0; i < 6; i++) {
       const ang = i * 60;
@@ -703,26 +729,22 @@ export function buildAvatarBorder(container, tier, designId, reduceMotion) {
       container.appendChild(facet);
     });
   } else if (key === 'diamond-prism') {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const gem = document.createElement('div');
       Object.assign(gem.style, {
-        position: 'absolute', width: '7px', height: '7px',
+        position: 'absolute', width: '5px', height: '5px',
         clipPath: 'polygon(50% 0%,100% 50%,50% 100%,0% 50%)',
-        background: 'linear-gradient(135deg,#ff6b6b,#ffd166,#8affc1,#6ec6ff,#b98cff)',
-        boxShadow: '0 0 8px 2px rgba(255,255,255,.65)',
+        background: 'linear-gradient(135deg,#ffffff,#d8d6ff 55%,#a9d8e8)',
+        boxShadow: '0 0 7px 2px rgba(216,214,255,.52)',
         offsetPath: "path('M57 6 C 98 6 98 108 57 108 C 16 108 16 6 57 6 Z')",
         offsetRotate: '0deg',
-        animation: `avatarOrbit ${5.5 + i * 0.4}s linear infinite ${-i * 1.8}s, prismHue 3s linear infinite ${-i * 1}s`,
+        animation: `avatarOrbit ${8 + i * 1.5}s linear infinite ${-i * 4}s`,
       });
       container.appendChild(gem);
     }
   } else if (key === 'diamond-void') {
-    const spark = document.createElement('div');
-    Object.assign(spark.style, {
-      position: 'absolute', width: '4px', height: '4px', borderRadius: '50%',
-      background: '#fff', boxShadow: '0 0 6px 2px rgba(255,255,255,.8)',
-      offsetPath: 'circle(53px at 57px 57px)', animation: 'avatarOrbit 6s linear infinite',
-    });
+    const spark = document.createElement('div'); spark.className = 'amb-singularity-point';
+    spark.style.offsetPath = 'circle(53px at 57px 57px)';
     container.appendChild(spark);
   } else if (key === 'diamond-quantum') {
     for (let i = 0; i < 2; i++) {
@@ -735,15 +757,8 @@ export function buildAvatarBorder(container, tier, designId, reduceMotion) {
       container.appendChild(p);
     }
   } else if (key === 'diamond-bloom') {
-    [30, 150, 270].forEach((ang, i) => {
-      const radn = ang * Math.PI / 180;
-      const s = document.createElement('div'); s.className = 'amb-star';
-      s.style.width = '9px'; s.style.height = '9px';
-      s.style.left = (CX + 48 * Math.cos(radn) - 4.5) + 'px';
-      s.style.top = (CY + 48 * Math.sin(radn) - 4.5) + 'px';
-      s.style.animationDelay = (-i * 0.6) + 's'; s.style.animationDuration = '2.6s';
-      container.appendChild(s);
-    });
+    const sigil = document.createElement('div'); sigil.className = 'amb-crown-sigil';
+    container.appendChild(sigil);
   } else if (key === 'diamond-rift') {
     for (let i = 0; i < 3; i++) {
       const s = document.createElement('div');
@@ -955,7 +970,7 @@ export default function XeeviaBoostCard({ profile = defaultProfile, initialSelec
 
         <p className="hint">
           <b>Tab</b> fixes the scene (comet / blade / serpent) — unchanged.<br />
-          <b>Background design</b> changes the card's gradient + texture, and each one carries its own layered, real
+          <b>Background design</b> changes the card's material + texture, and each one carries its own layered, real
           animated scene.<br />
           <b>Color blend</b> tints whichever design is active.
         </p>

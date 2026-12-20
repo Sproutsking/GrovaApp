@@ -467,41 +467,88 @@ export const DIAMOND_THEMES = [
 // This is the complete 16-design lineup. The renderer consumes material,
 // texture, scene, and accent separately so each selection has a distinct look.
 const DIAMOND_MATERIALS = {
-  "diamond-brilliant": { surface: "#07121d", accent: "#bfe4ff" },
-  "diamond-nebula": { surface: "#100b21", accent: "#c4b5fd" },
-  "diamond-shard": { surface: "#07151e", accent: "#78dcff" },
-  "diamond-prism": { surface: "#11131a", accent: "#e0e7ff" },
-  "diamond-void": { surface: "#050607", accent: "#e5e7eb" },
-  "diamond-quantum": { surface: "#061319", accent: "#67e8f9" },
-  "diamond-bloom": { surface: "#140b1b", accent: "#f0abfc" },
-  "diamond-rift": { surface: "#080b17", accent: "#a5b4fc" },
+  "diamond-brilliant": { surface: "#0a1823", accent: "#c8e5f7" },
+  "diamond-nebula": { surface: "#111122", accent: "#cabdff" },
+  "diamond-shard": { surface: "#0a1b25", accent: "#8be2f5" },
+  "diamond-prism": { surface: "#11151d", accent: "#d8d6ff" },
+  "diamond-void": { surface: "#07090d", accent: "#f3f5fa" },
+  "diamond-quantum": { surface: "#071921", accent: "#83e9f4" },
+  "diamond-bloom": { surface: "#171020", accent: "#f1c7ff" },
+  "diamond-rift": { surface: "#0c0d19", accent: "#aeb9ff" },
 };
 
-const showcaseTheme = (config) => ({
-  ...config,
-  ...(DIAMOND_MATERIALS[config.id] && {
-    accent: DIAMOND_MATERIALS[config.id].accent,
-    card: { ...config.card, background: DIAMOND_MATERIALS[config.id].surface },
-  }),
-  preview: DIAMOND_MATERIALS[config.id]?.surface ?? config.card.background,
-  gemColor: DIAMOND_MATERIALS[config.id]?.accent ?? config.accent,
-  avatar: {
-    border: `2.5px solid ${DIAMOND_MATERIALS[config.id]?.accent ?? config.accent}`,
-    boxShadow: config.tier === "diamond"
-      ? `0 0 0 3px ${(DIAMOND_MATERIALS[config.id]?.accent ?? config.accent)}33, 0 0 24px ${(DIAMOND_MATERIALS[config.id]?.accent ?? config.accent)}55`
-      : `0 0 0 3px ${config.accent}33, 0 0 30px ${config.accent}aa, 0 0 64px ${config.accent}44`,
-    animation: config.tier === "silver" ? "silverPulse 3s ease-in-out infinite" : config.tier === "gold" ? "goldFire 3s ease-in-out infinite" : "diamondViolet 3s ease-in-out infinite",
+const SHOWCASE_PRESENTATION = {
+  "silver-mercury": {
+    tagline: "Contour-etched chrome with sculpted liquid-metal planes",
+    cardBackground: "radial-gradient(ellipse 42% 26% at 94% 8%,rgba(216,225,232,.2),transparent 72%), radial-gradient(ellipse 48% 22% at 5% 92%,rgba(161,176,190,.2),transparent 72%), linear-gradient(145deg,#090d12 0%,#1b242d 44%,#080b10 100%)",
   },
-  frame: config.tier === "diamond"
-    ? {
-      border: `1px solid ${(DIAMOND_MATERIALS[config.id]?.accent ?? config.accent)}88`,
-      boxShadow: "0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.025), 0 18px 36px rgba(0,0,0,.48)",
-    }
-    : {
-      border: `1.5px solid ${config.accent}88`,
-      boxShadow: `0 0 0 1px ${config.accent}22, inset 0 0 52px ${config.accent}1f, 0 12px 72px rgba(0,0,0,.85), 0 0 84px ${config.accent}33`,
+  "diamond-brilliant": {
+    tagline: "Single-cut crown with precise, luminous facet edges",
+  },
+  "diamond-nebula": {
+    tagline: "A measured orbital atlas and sparse star map",
+  },
+  "diamond-shard": {
+    tagline: "Carved ice planes with restrained polar-light glints",
+  },
+  "diamond-prism": {
+    name: "Prism Vault",
+    tagline: "Monumental glass facets with restrained spectral edges",
+  },
+  "diamond-quantum": {
+    tagline: "Precision circuit etching with deliberate data pulses",
+  },
+  "diamond-bloom": {
+    name: "Aether Crown",
+    emoji: "♕",
+    tagline: "Engraved coronet arcs and quiet celestial points",
+  },
+  "diamond-void": {
+    name: "Event Horizon",
+    tagline: "A singular dark core framed by fine orbital paths",
+  },
+  "diamond-rift": {
+    tagline: "Cut obsidian planes split by fine energy seams",
+  },
+};
+
+const showcaseTheme = (config) => {
+  const presentation = SHOWCASE_PRESENTATION[config.id];
+  const { cardBackground, ...themePresentation } = presentation ?? {};
+  const material = DIAMOND_MATERIALS[config.id];
+  const accent = material?.accent ?? config.accent;
+  const background = material?.surface ?? cardBackground ?? config.card.background;
+
+  return {
+    ...config,
+    ...themePresentation,
+    ...(material && {
+      accent,
+      card: { ...config.card, background },
+    }),
+    ...(cardBackground && {
+      card: { ...config.card, background: cardBackground },
+    }),
+    preview: material?.surface ?? cardBackground ?? config.card.background,
+    gemColor: accent,
+    avatar: {
+      border: `2.5px solid ${accent}`,
+      boxShadow: config.tier === "diamond"
+        ? `0 0 0 3px ${accent}33, 0 0 24px ${accent}55`
+        : `0 0 0 3px ${config.accent}33, 0 0 30px ${config.accent}aa, 0 0 64px ${config.accent}44`,
+      animation: config.tier === "silver" ? "silverPulse 3s ease-in-out infinite" : config.tier === "gold" ? "goldFire 3s ease-in-out infinite" : "diamondViolet 3s ease-in-out infinite",
     },
-});
+    frame: config.tier === "diamond"
+      ? {
+        border: `1px solid ${accent}88`,
+        boxShadow: "0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.025), 0 18px 36px rgba(0,0,0,.48)",
+      }
+      : {
+        border: `1.5px solid ${config.accent}88`,
+        boxShadow: `0 0 0 1px ${config.accent}22, inset 0 0 52px ${config.accent}1f, 0 12px 72px rgba(0,0,0,.85), 0 0 84px ${config.accent}33`,
+      },
+  };
+};
 
 const SHOWCASE_THEMES = [
   showcaseTheme({ id:"silver-eclipse", tier:"silver", name:"Sterling Eclipse", emoji:"☾", tagline:"Corona ring, radiating rays, star dust", accent:"#eef1f4", scene:"eclipse", card:{ background:"radial-gradient(circle at 50% 34%, #030405 0 22%, #eef1f4 23% 26%, transparent 34%), radial-gradient(ellipse 100% 70% at 50% 34%, rgba(210,216,222,.22), transparent 65%), linear-gradient(180deg,#0b0d11,#15181f 55%,#08090c)" }, texture:"rays" }),
