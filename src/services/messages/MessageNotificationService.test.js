@@ -44,6 +44,7 @@ describe("MessageNotificationService delivery receipts", () => {
   afterEach(() => {
     messageNotificationService.cleanup();
     jest.restoreAllMocks();
+    jest.useRealTimers();
   });
 
   it("acknowledges a persisted incoming message even when its conversation is open", async () => {
@@ -106,5 +107,41 @@ describe("MessageNotificationService delivery receipts", () => {
       lastMessage: expect.objectContaining({ id: "message-1", content: "Hello" }),
       unreadCount: 1,
     });
+  });
+
+  it("shows a foreground DM push as a reply-capable toast and deduplicates realtime delivery", async () => {
+    jest.useFakeTimers();
+    const addToast = jest.fn();
+    await messageNotificationService.init("recipient-1", addToast);
+
+    messageNotificationService.handleDmPush({
+      title: "Sender",
+      body: "Hello from push",
+      data: {
+        type: "dm",
+        notification_id: "dm_message-1",
+        actor_user_id: "sender-1",
+        conversation_id: "conversation-1",
+        message: "Hello from push",
+      },
+    });
+    messageNotificationService.triggerDmToast({
+      messageId: "message-1",
+      conversationId: "conversation-1",
+      senderId: "sender-1",
+      senderName: "Sender",
+      message: "Hello from push",
+    });
+
+    expect(addToast).toHaveBeenCalledTimes(1);
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({
+      id: "dm_message-1",
+      type: "dm",
+      title: "Sender",
+      message: "Hello from push",
+      conversationId: "conversation-1",
+      senderId: "sender-1",
+      currentUserId: "recipient-1",
+    }));
   });
 });

@@ -102,7 +102,9 @@ class MessageNotificationService {
     if (this._activeConvId && this._activeConvId === data.conversationId)
       return;
 
-    const key = data.messageId || data.id;
+    const notificationId = data.notificationId
+      || (data.messageId ? `dm_${data.messageId}` : null);
+    const key = notificationId || data.messageId || data.id;
     if (key && this._seenMessageIds.has(key)) return;
     if (key) {
       this._seenMessageIds.add(key);
@@ -133,7 +135,30 @@ class MessageNotificationService {
       senderId: data.senderId,
       senderName: data.senderName,
       senderAvatarId: data.senderAvatarId,
-      data,
+      data: {
+        ...data,
+        messageId: data.messageId || notificationId || key,
+        notificationId,
+      },
+    });
+  }
+
+  handleDmPush(payload) {
+    const data = payload?.data || {};
+    const conversationId = data.conversation_id || data.entity_id;
+    const senderId = data.actor_user_id || data.sender_id;
+    if (!conversationId || !senderId) return;
+
+    this.triggerDmToast({
+      notificationId: data.notification_id
+        || (data.message_id ? `dm_${data.message_id}` : null),
+      messageId: data.message_id || null,
+      conversationId,
+      senderId,
+      senderName: data.sender_name || data.senderName || payload.title || "Someone",
+      senderAvatarId: data.sender_avatar_id || data.caller_avatar_id || null,
+      message: payload.body || data.message || "",
+      messageType: data.media_type || "text",
     });
   }
 

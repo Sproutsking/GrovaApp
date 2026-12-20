@@ -705,7 +705,9 @@ class DMMessageService {
         if (error) throw error;
         senderName = profile?.full_name || profile?.username || "Someone";
       }
-      const notifId = `dm_${conversationId}_${Date.now()}`;
+      const notifId = messageId
+        ? `dm_${messageId}`
+        : `dm_${conversationId}_${Date.now()}`;
 
       await pushService.sendPushToUser({
         recipientUserId: recipientId,
