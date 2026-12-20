@@ -32,6 +32,7 @@ import { supabase } from "../../services/config/supabase";
 import statusUpdateService, { isVideoStatus } from "../../services/messages/statusUpdateService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import dmMessageService from "../../services/messages/dmMessageService";
+import { useToast } from "../../contexts/ToastContext";
 import { SoundGalleryProvider, useSoundGallery } from "../Shared/SoundGallery";
 import { FaFacebookF, FaInstagram, FaTelegram, FaWhatsapp } from "react-icons/fa";
 
@@ -441,6 +442,7 @@ StoryMedia.displayName = "StoryMedia";
 // StoryViewer
 // ══════════════════════════════════════════════════════════════════════════════
 const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onClose, onDmReply, likedIds, onToggleLike, onRepost }) => {
+  const { error: showErrorToast, success: showSuccessToast } = useToast();
   const [gIdx, setGIdx]       = useState(startGroupIdx);
   const [sIdx, setSIdx]       = useState(startStoryIdx);
   const [prog, setProg]       = useState(0);
@@ -452,7 +454,6 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
   const [showRep, setShowRep] = useState(false);
   const [repTxt, setRepTxt]   = useState("");
   const [sending, setSending] = useState(false);
-  const [repDone, setRepDone] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 769);
   const [burst, setBurst]     = useState(null);
   const [swipeX, setSwipeX]   = useState(0);
@@ -521,7 +522,7 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
 
   useEffect(() => {
     if (!story) return;
-    setProg(0); setRepDone(false); setRepTxt(""); setShowRep(false); setRepostDone(false);
+    setProg(0); setRepTxt(""); setShowRep(false); setRepostDone(false);
     if (!isMyStory) {
       try { statusUpdateService.recordView?.(story.id, userId, story.user_id); } catch {}
     }
@@ -573,9 +574,12 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
     setSending(true);
     try {
       await onDmReply({ replyText:repTxt.trim(), status:story });
-      setRepTxt(""); setShowRep(false); setRepDone(true);
-      setTimeout(() => setRepDone(false), 3500);
-    } catch {}
+      setRepTxt(""); setShowRep(false);
+      showSuccessToast("Status reply sent", "Your reply was sent.");
+    } catch (error) {
+      console.error("[UpdatesView] status reply failed:", error);
+      showErrorToast("Status reply failed", "Could not send your reply. Check your connection and try again.");
+    }
     finally { setSending(false); }
   };
 
@@ -636,9 +640,9 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
 
   const ReplyInput = () => showRep ? (
     <div style={{display:"flex",gap:8,paddingTop:8}}>
-      <input value={repTxt} onChange={e=>setRepTxt(e.target.value)} autoFocus
+      <input value={repTxt} autoFocus
         placeholder={`Reply to ${story.profile?.full_name?.split(" ")[0]||""}…`}
-        onKeyDown={e=>e.key==="Enter"&&handleReply()} disabled={sending}
+        onChange={e=>setRepTxt(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleReply()} disabled={sending}
         style={{flex:1,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.2)",borderRadius:24,color:"#fff",fontSize:14,padding:"10px 16px",outline:"none",caretColor:"#84cc16"}}/>
       <button onClick={handleReply} disabled={!repTxt.trim()||sending}
         style={{width:44,height:44,borderRadius:"50%",background:"#84cc16",border:"none",color:"#000",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0}}>
@@ -692,7 +696,6 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
         </div>
 
         <div style={{background:"rgba(0,0,0,.92)",backdropFilter:"blur(12px)",padding:"10px 16px",paddingBottom:"max(env(safe-area-inset-bottom,0px),14px)",flexShrink:0}}>
-          {repDone && <div style={{display:"flex",alignItems:"center",gap:6,color:"#84cc16",fontSize:14,fontWeight:600,justifyContent:"center",paddingBottom:8}}><Ic.Check/> Reply sent ✓</div>}
           <ActionsBar/><ReplyInput/>
         </div>
       </div>
@@ -761,7 +764,6 @@ const StoryViewer = memo(({ allGroups, startGroupIdx, startStoryIdx, userId, onC
           </div>
 
           <div style={{padding:"10px 14px 14px",flexShrink:0,background:"rgba(0,0,0,.9)",borderRadius:"0 0 26px 26px",position:"relative",zIndex:2}}>
-            {repDone && <div style={{display:"flex",alignItems:"center",gap:6,color:"#84cc16",fontSize:13,fontWeight:600,marginBottom:8}}><Ic.Check/> Reply sent ✓</div>}
             <ActionsBar compact/><ReplyInput/>
           </div>
         </div>

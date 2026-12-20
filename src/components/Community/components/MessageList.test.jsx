@@ -123,17 +123,18 @@ describe("MessageList presentation", () => {
 
   it("renders status replies as dashed embeds above their reply text", () => {
     const content = createStatusReplyMessage({
-      profile: { username: "sprouts_king" },
+      profile: { username: "sprouts_king", full_name: "Joy Kubwa", avatar_id: "avatar-1" },
       text: "The process",
     }, "I will not forget.");
-    const { container } = renderList([
+    renderList([
       makeMessage({ content }),
     ], "direct");
-    const statusReply = screen.getByRole("note", { name: "Reply to status by sprouts_king" });
+    const statusReply = screen.getByRole("note", { name: "Reply to status by Joy Kubwa" });
 
-    expect(statusReply.classList.contains("status-reply-quote")).toBe(true);
-    expect(statusReply.querySelector("strong").textContent).toBe("The process");
-    expect(container.textContent).toContain("I will not forget.");
+    expect(within(statusReply).getByText("The process")).toBeTruthy();
+    expect(within(statusReply).getByText("Joy Kubwa")).toBeTruthy();
+    expect(within(statusReply).getByText("Story")).toBeTruthy();
+    expect(screen.getByText("I will not forget.")).toBeTruthy();
   });
 
   it("allows persisted messages to be selected and reports the selected message", () => {

@@ -371,6 +371,9 @@ const MessageList = ({
           const messageBody = announcementMatch?.[2] || postReplyMatch?.[2] || String(msg.content || "").replace(/^\[\[welcome-member:[^\]]+\]\]\n?/, "");
           const directMessagePoll = isDirectMessage ? parseDirectMessagePoll(messageBody) : null;
           const statusReply = isDirectMessage ? parseStatusReplyMessage(messageBody) : null;
+          const statusReplyAvatar = statusReply?.avatarId
+            ? mediaUrlService.resolveAvatarUrl(statusReply.avatarId, 80)
+            : null;
           const visibleMessageBody = statusReply ? statusReply.replyText : messageBody;
           const messageAttachments = getMessageAttachments(msg);
           const hasMessageMedia = messageAttachments.length > 0;
@@ -522,8 +525,20 @@ const MessageList = ({
                   )}
                   {statusReply && (
                     <div className="msg-reply-quote status-reply-quote" role="note" aria-label={`Reply to status${statusReply.author ? ` by ${statusReply.author}` : ""}`}>
-                      <span>STATUS REPLY{statusReply.author ? ` · ${statusReply.author}` : ""}</span>
-                      <strong>{statusReply.text || (statusReply.mediaType === "video" ? "Video status" : statusReply.mediaType === "image" ? "Photo status" : "Status")}</strong>
+                      <div className="status-reply-header">
+                        <div className="status-reply-avatar">
+                          {statusReplyAvatar
+                            ? <img src={statusReplyAvatar} alt="" />
+                            : (statusReply.author || "S").charAt(0).toUpperCase()}
+                        </div>
+                        <div className="status-reply-author">
+                          <strong>{statusReply.author || "Someone"}</strong>
+                          <span>Story</span>
+                        </div>
+                      </div>
+                      <strong className="status-reply-text">
+                        {statusReply.text || (statusReply.mediaType === "video" ? "Video status" : statusReply.mediaType === "image" ? "Photo status" : "Status")}
+                      </strong>
                     </div>
                   )}
                   {directMessagePoll && (
@@ -737,7 +752,13 @@ const MessageList = ({
         .msg-swipe-reply.incoming{left:-2px}.msg-swipe-reply.outgoing{right:-2px}
         .msg-reply-quote{display:flex;flex-direction:column;gap:2px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-bottom:4px;padding:6px 8px;border:1px solid color-mix(in srgb,var(--reply-color,#9cff00) 28%, transparent);border-left:3px solid var(--reply-color,#9cff00);background:linear-gradient(135deg,color-mix(in srgb,var(--reply-color,#9cff00) 13%, transparent),rgba(255,255,255,.035));border-radius:8px;color:var(--text-secondary);font-size:calc((11px) + 1px);line-height:1.3;transition:transform .18s ease,box-shadow .18s ease,background .18s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);overflow:hidden}
         .msg-reply-quote.status-reply-quote{border:1px dashed color-mix(in srgb,var(--reply-color,#9cff00) 38%, transparent);border-left:3px dashed #9cff00;cursor:default;text-align:left}
-        .msg-reply-quote.status-reply-quote strong{overflow:hidden;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+        .status-reply-header{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 3px 6px}
+        .status-reply-avatar{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;overflow:hidden;border:1px dashed rgba(255,255,255,.4);border-radius:7px;background:rgba(255,255,255,.1);color:#e8f4e3;font-size:12px;font-weight:800}
+        .status-reply-avatar img{width:100%;height:100%;object-fit:cover}
+        .status-reply-author{display:flex;flex-direction:column;gap:1px;min-width:0}
+        .msg-reply-quote .status-reply-author strong{color:var(--text);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .msg-reply-quote .status-reply-author span{color:#a8c59f;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:none}
+        .msg-reply-quote.status-reply-quote .status-reply-text{padding:5px 3px 1px;border-top:1px dashed rgba(255,255,255,.2);overflow:hidden;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
         .msg-reply-quote.reply-tier-silver{border-left-color:#cbd5e1;background:linear-gradient(135deg,rgba(148,163,184,.13),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(148,163,184,.18)}
         .msg-reply-quote.reply-tier-gold{border-left-color:#fbbf24;background:linear-gradient(135deg,rgba(251,191,36,.16),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(251,191,36,.18)}
         .msg-reply-quote.reply-tier-diamond{border-left-color:#7dd3fc;background:linear-gradient(135deg,rgba(125,211,252,.15),rgba(167,139,250,.09));box-shadow:inset 0 0 0 1px rgba(125,211,252,.2),0 0 12px rgba(125,211,252,.12)}

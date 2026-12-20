@@ -3,15 +3,19 @@ const STATUS_REPLY_END = "]]\n";
 const LEGACY_STATUS_REPLY_PREFIX = "↩ Replying to status: \"";
 
 export const createStatusReplyMessage = (status, replyText) => {
-  const author = status?.profile?.username
-    || status?.profile?.full_name
+  const author = status?.profile?.full_name
+    || status?.profile?.username
     || status?.username
     || "Someone";
+  const avatarId = status?.profile?.avatar_id
+    || status?.profile?.avatar_url
+    || status?.profile?.avatarUrl
+    || "";
   const text = typeof status?.text === "string" ? status.text.slice(0, 180) : "";
   const mediaType = ["image", "video"].includes(status?.media_type)
     ? status.media_type
     : status?.image_id ? "image" : "text";
-  const metadata = { author, text, mediaType };
+  const metadata = { author, avatarId, text, mediaType };
 
   return `${STATUS_REPLY_PREFIX}${encodeURIComponent(JSON.stringify(metadata))}${STATUS_REPLY_END}${String(replyText || "")}`;
 };
@@ -19,7 +23,7 @@ export const createStatusReplyMessage = (status, replyText) => {
 const parseLegacyStatusReply = (content) => {
   if (content.startsWith(LEGACY_STATUS_REPLY_PREFIX)) {
     const text = content.slice(LEGACY_STATUS_REPLY_PREFIX.length).replace(/"$/, "");
-    return { author: "", text, mediaType: "text", replyText: "" };
+    return { author: "", avatarId: "", text, mediaType: "text", replyText: "" };
   }
 
   const header = content.match(/^↩ Replied to @(.+?)'s status /);
@@ -34,6 +38,7 @@ const parseLegacyStatusReply = (content) => {
 
   return {
     author: header[1],
+    avatarId: "",
     text,
     mediaType: text.includes("video status") ? "video" : text.includes("photo status") ? "image" : "text",
     replyText: content.slice(separatorIndex + 3),
@@ -58,6 +63,7 @@ export const parseStatusReplyMessage = (content) => {
 
     return {
       author: typeof metadata.author === "string" ? metadata.author : "",
+      avatarId: typeof metadata.avatarId === "string" ? metadata.avatarId : "",
       text: typeof metadata.text === "string" ? metadata.text : "",
       mediaType: ["image", "video"].includes(metadata.mediaType) ? metadata.mediaType : "text",
       replyText: content.slice(endIndex + STATUS_REPLY_END.length),
