@@ -7,7 +7,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Clock, Bell, HelpCircle, Gamepad2, Coins, Radio, BarChart2, TrendingUp, MessageCircleMore,
-  UserCircle, Fingerprint, LayoutDashboard, Settings,
+  UserCircle, Fingerprint, LayoutDashboard, Settings, Image, Film, Compass, BookOpen,
 } from "lucide-react";
 import notificationService from "../../services/notifications/notificationService";
 import conversationState from "../../services/messages/ConversationStateManager";
@@ -116,6 +116,13 @@ const ACCOUNT_TABS = [
   { id: "settings", Icon: Settings, label: "Settings" },
 ];
 
+const CREATE_TABS = [
+  { id: "post", Icon: Image, label: "Post" },
+  { id: "reel", Icon: Film, label: "Reel" },
+  { id: "culture", Icon: Compass, label: "Culture" },
+  { id: "story", Icon: BookOpen, label: "Story" },
+];
+
 const TRINITY_TABS = {
   gaming: [
     { id: "feed",   Icon: PostsIcon, label: "Feed" },
@@ -156,6 +163,8 @@ const DesktopHeader = ({
   onSignOut,
   activeHomeTab,
   setActiveHomeTab,
+  activeCreateTab = "post",
+  onCreateTabChange,
   accountSection = "profile",
   setAccountSection,
   unreadCounts = {},
@@ -164,6 +173,7 @@ const DesktopHeader = ({
 }) => {
   const isOnHome = activeTab === "home";
   const isOnAccount = activeTab === "account";
+  const isOnCreate = activeTab === "create";
   const { activeTrinityLens } = useTrinitylens();
   // ── Instant trinity mode transition ────────────────────────────────────────
   const trinityTransition = 'all 0.15s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
@@ -389,6 +399,28 @@ const DesktopHeader = ({
                     role="tab"
                     className={`dh-nav-tab${isActive ? " dh-nav-tab--active" : ""}`}
                     onClick={() => setAccountSection?.(id)}
+                    aria-label={label}
+                    aria-selected={isActive}
+                    title={label}
+                  >
+                    <span className="dh-tab-icon"><Icon size={16} aria-hidden="true" /></span>
+                    <span className="dh-tab-label">{label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+          {isOnCreate && (
+            <nav className="dh-nav-strip dh-nav-strip--create" aria-label="Create content" role="tablist">
+              {CREATE_TABS.map(({ id, Icon, label }) => {
+                const isActive = activeCreateTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    className={`dh-nav-tab${isActive ? " dh-nav-tab--active" : ""}`}
+                    onClick={() => onCreateTabChange?.(id)}
                     aria-label={label}
                     aria-selected={isActive}
                     title={label}

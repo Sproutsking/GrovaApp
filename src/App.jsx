@@ -351,6 +351,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [accountSection,     setAccountSection]     = useState("profile");
   const [profileShortcutRequest, setProfileShortcutRequest] = useState({ action: null, id: 0 });
   const [homeSection,        setHomeSection]        = useState("newsfeed");
+  const [activeCreateTab, setActiveCreateTab] = useState("post");
   const [isSubscribed,       setIsSubscribed]       = useState(profile?.is_pro || false);
   const [showNotifications,  setShowNotifications]  = useState(false);
   const [showSupport,        setShowSupport]        = useState(false);
@@ -414,6 +415,17 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const netCheckRef    = useRef(null);
   const initDone       = useRef(false);
   const addToastRef    = useRef(null);
+  const createTabChangeHandlerRef = useRef(null);
+  const registerCreateTabChangeHandler = useCallback((handler) => {
+    createTabChangeHandlerRef.current = handler;
+  }, []);
+  const requestCreateTabChange = useCallback((tab) => {
+    if (createTabChangeHandlerRef.current) {
+      createTabChangeHandlerRef.current(tab);
+    } else {
+      setActiveCreateTab(tab);
+    }
+  }, []);
 
   const { isAtRoot, navigationDirection } = useNavigation(
     activeTab, homeSection, accountSection,
@@ -1259,6 +1271,9 @@ const MainApp = memo(({ onInitialHomeReady }) => {
               currentUser={currentUser}
               userId={user.id}
               onPublishSuccess={handleCreatePublishSuccess}
+              activeCreateTab={activeCreateTab}
+              onActiveCreateTabChange={setActiveCreateTab}
+              registerCreateTabChangeHandler={registerCreateTabChangeHandler}
             />
           </Suspense>
         ),
@@ -1565,6 +1580,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             onSignOut={handleSignOut}
             activeHomeTab={activeHomeTab}
             setActiveHomeTab={setActiveHomeTab}
+            activeCreateTab={activeCreateTab}
+            onCreateTabChange={requestCreateTabChange}
             accountSection={accountSection}
             setAccountSection={setAccountSection}
             unreadCounts={homeTabUnreadCounts}
@@ -1596,11 +1613,11 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       {renderSidebar()}
 
       {!isMobile && (
-        <div className={`desktop-layout${wantsTrendingSidebar && !showTrending ? " desktop-layout--without-trending" : ""}${activeTab === "marketplace" ? " desktop-layout--marketplace" : ""}`}>
+        <div className={`desktop-layout${wantsTrendingSidebar && !showTrending ? " desktop-layout--without-trending" : ""}${activeTab === "marketplace" ? " desktop-layout--marketplace" : ""}${activeTab === "create" ? " desktop-layout--create" : ""}`}>
           {sidebarOpen && <div className="left-sidebar-placeholder" />}
           <main
             ref={containerRef}
-            className={`main-content-desktop${activeTab === "home" ? " main-content-desktop--home" : ""}`}
+            className={`main-content-desktop${activeTab === "home" ? " main-content-desktop--home" : ""}${activeTab === "create" ? " main-content-desktop--create" : ""}`}
           >
             {renderContent()}
           </main>
@@ -1622,7 +1639,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       {isMobile && (
         <main
           ref={containerRef}
-          className={`main-content-mobile${activeTab === "home" ? " main-content-mobile--home" : ""}`}
+          className={`main-content-mobile${activeTab === "home" ? " main-content-mobile--home" : ""}${activeTab === "create" ? " main-content-mobile--create" : ""}`}
         >
           <PullToRefreshIndicator
             indicatorRef={indicatorRef}

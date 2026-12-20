@@ -94,10 +94,23 @@ const MediaPickerPanel = ({ open, onToggle, children, title = "Add media from yo
   </section>
 );
 
-const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUserId, onPublishSuccess, onClose }) => {
+const CreateViewContent = ({
+  currentUser: initialCurrentUser,
+  userId: initialUserId,
+  onPublishSuccess,
+  onClose,
+  activeCreateTab,
+  onActiveCreateTabChange,
+  registerCreateTabChangeHandler,
+}) => {
   const { showToast } = useToast();
   const { activeTrinityLens } = useTrinitylens();
-  const [activeTab,       setActiveTab]       = useState("post");
+  const [localActiveTab, setLocalActiveTab] = useState("post");
+  const activeTab = activeCreateTab || localActiveTab;
+  const setActiveTab = (tab) => {
+    setLocalActiveTab(tab);
+    onActiveCreateTabChange?.(tab);
+  };
   const [loading,         setLoading]         = useState(false);
   const [uploadProgress,  setUploadProgress]  = useState(0);
   const [currentUser,     setCurrentUser]     = useState(initialCurrentUser || null);
@@ -117,6 +130,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   const autoSaveTimer = useRef(null);
   const incomingShareRef = useRef(null);
   const processedShareRef = useRef(null);
+  const handleTabChangeRef = useRef(null);
 
   const [showCustomColorPicker, setShowCustomColorPicker] = useState(false);
   const [customCardColor1,      setCustomCardColor1]      = useState("#07110d");
@@ -514,6 +528,7 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
   };
 
   const handleTabChange = (newTab) => {
+    if (newTab === activeTab) return;
     if (hasUnsavedChanges) {
       setPendingNavigation(() => () => { clearForm(); setActiveTab(newTab); });
       setShowExitDialog(true);
@@ -521,6 +536,14 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
       clearForm(); setActiveTab(newTab);
     }
   };
+  handleTabChangeRef.current = handleTabChange;
+
+  useEffect(() => {
+    if (!registerCreateTabChangeHandler) return undefined;
+    const requestTabChange = (tab) => handleTabChangeRef.current?.(tab);
+    registerCreateTabChangeHandler(requestTabChange);
+    return () => registerCreateTabChangeHandler(null);
+  }, [registerCreateTabChangeHandler]);
 
   const handlePostContentChange = (e) => {
     const val = e.target.value;
@@ -875,7 +898,6 @@ const CreateViewContent = ({ currentUser: initialCurrentUser, userId: initialUse
           <div className="studio-heading">
             <div className="studio-kicker"><span className="studio-live-dot" /> XEEVIA / CREATOR STUDIO</div>
             <h1 className="studio-title">Create something worth sharing</h1>
-            <p className="studio-subtitle">Posts · Reels · Culture · Stories</p>
           </div>
           <div className="studio-header-actions">
             <button className="drafts-btn" onClick={() => setShowDrafts(true)}>
