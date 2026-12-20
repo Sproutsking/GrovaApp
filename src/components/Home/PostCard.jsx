@@ -935,7 +935,7 @@ const PostCard = ({
             </>
           )}
           {post.poll_data && (
-            <PostPollCard postId={post.id} poll={post.poll_data} currentUser={currentUser} />
+            <PostPollCard postId={post.id} poll={post.poll_data} currentUser={currentUser} creatorId={post.user_id} />
           )}
         </div>
 

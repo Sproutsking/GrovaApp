@@ -1,6 +1,6 @@
 import React from "react";
 import { BarChart3, Clock3, Plus, Trash2, X } from "lucide-react";
-import { validatePostPollDraft } from "../../services/home/postPoll";
+import { MAX_POLL_VOTE_COST_EP, validatePostPollDraft } from "../../services/home/postPoll";
 
 const PostPollComposer = ({ value, onChange, disabled = false }) => {
   if (!value) {
@@ -9,7 +9,13 @@ const PostPollComposer = ({ value, onChange, disabled = false }) => {
         <button
           type="button"
           className="post-poll-add"
-          onClick={() => onChange({ question: "", options: ["", ""], durationHours: 72 })}
+          onClick={() => onChange({
+            question: "",
+            options: ["", ""],
+            durationHours: 72,
+            chargeEp: false,
+            voteCostEP: 0,
+          })}
           disabled={disabled}
         >
           <span className="post-poll-add-icon"><BarChart3 size={17} /></span>
@@ -123,6 +129,40 @@ const PostPollComposer = ({ value, onChange, disabled = false }) => {
           <option value="never">No end date</option>
         </select>
       </div>
+      <label className="post-poll-ep-toggle">
+        <input
+          type="checkbox"
+          checked={Boolean(value.chargeEp)}
+          onChange={(event) => update({ chargeEp: event.target.checked })}
+          disabled={disabled}
+        />
+        <span className="post-poll-ep-toggle-copy">
+          <strong>Charge EP to vote</strong>
+          <small>The creator receives this price; Xeevia's protocol fee is added to the voter's total. Changing a vote is free.</small>
+        </span>
+      </label>
+      {value.chargeEp && (
+        <label className="post-poll-vote-cost">
+          <span>
+            <strong>Price per vote</strong>
+            <small>Creator receives this amount</small>
+          </span>
+          <span className="post-poll-vote-cost-input">
+            <input
+              type="number"
+              min="1"
+              max={MAX_POLL_VOTE_COST_EP}
+              step="1"
+              inputMode="numeric"
+              value={value.voteCostEP || ""}
+              onChange={(event) => update({ voteCostEP: event.target.value === "" ? 0 : Number(event.target.value) })}
+              aria-label="EP price per vote"
+              disabled={disabled}
+            />
+            <span>EP</span>
+          </span>
+        </label>
+      )}
       {validation.error && <p className="post-poll-validation" role="status">{validation.error}</p>}
 
       <div className="post-poll-mini-preview" aria-label="Poll preview">
@@ -176,6 +216,15 @@ const COMPOSER_CSS = `
 .post-poll-duration-label svg{color:#a3e635}
 .post-poll-duration select{max-width:145px;border:0;background:transparent;color:#eff5e8;font-family:inherit;font-size:12px;font-weight:600;outline:none}
 .post-poll-duration select option{background:#151914;color:#fff}
+.post-poll-ep-toggle{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:12px;border:1px solid rgba(163,230,53,.17);border-radius:11px;background:rgba(132,204,22,.045);cursor:pointer}
+.post-poll-ep-toggle input{flex:0 0 auto;width:16px;height:16px;margin:2px 0 0;accent-color:#84cc16}
+.post-poll-ep-toggle-copy,.post-poll-vote-cost>span:first-child{display:grid;gap:4px}
+.post-poll-ep-toggle-copy strong,.post-poll-vote-cost strong{color:#e5eddf;font-size:12px}
+.post-poll-ep-toggle-copy small,.post-poll-vote-cost small{color:#899386;font-size:10px;line-height:1.45}
+.post-poll-vote-cost{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:9px;padding:10px 12px;border:1px solid #293027;border-radius:11px;background:rgba(0,0,0,.2)}
+.post-poll-vote-cost-input{display:flex;align-items:center;gap:7px;color:#bef264;font-size:12px;font-weight:800}
+.post-poll-vote-cost-input input{box-sizing:border-box;width:100px;height:37px;padding:0 8px;border:1px solid #3b4933;border-radius:8px;background:#0a0d09;color:#f4f7ef;font-family:inherit;font-size:13px;font-weight:600;text-align:right}
+.post-poll-vote-cost-input input:focus{outline:2px solid rgba(190,242,100,.35)}
 .post-poll-validation{margin:9px 0 0;color:#fca5a5;font-size:11px}
 .post-poll-mini-preview{margin-top:15px;padding:13px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(0,0,0,.24)}
 .post-poll-mini-preview-title{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:#a3e635;font-size:9px;font-weight:850;letter-spacing:.14em}

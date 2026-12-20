@@ -3,6 +3,7 @@ const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 6;
 const MAX_QUESTION_LENGTH = 180;
 const MAX_OPTION_LENGTH = 100;
+export const MAX_POLL_VOTE_COST_EP = 100000;
 
 export function validatePostPollDraft(poll) {
   if (!poll) return { valid: true, error: null };
@@ -31,6 +32,12 @@ export function validatePostPollDraft(poll) {
   if (!ALLOWED_DURATIONS.has(poll.durationHours ?? null)) {
     return { valid: false, error: "Choose a valid poll duration." };
   }
+  if (poll.chargeEp) {
+    const voteCost = Number(poll.voteCostEP);
+    if (!Number.isInteger(voteCost) || voteCost < 1 || voteCost > MAX_POLL_VOTE_COST_EP) {
+      return { valid: false, error: `Set a whole-number vote price from 1 to ${MAX_POLL_VOTE_COST_EP} EP.` };
+    }
+  }
 
   return { valid: true, error: null };
 }
@@ -45,6 +52,7 @@ export function createPostPollData(poll, now = new Date()) {
     version: 1,
     question: poll.question.trim(),
     options,
+    vote_cost_ep: poll.chargeEp ? Number(poll.voteCostEP) : 0,
     ends_at: durationHours === null
       ? null
       : new Date(now.getTime() + durationHours * 60 * 60 * 1000).toISOString(),

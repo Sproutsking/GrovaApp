@@ -5,6 +5,8 @@ describe("post poll data", () => {
     question: "  Which feature next? ",
     options: [" Messages ", "Groups"],
     durationHours: 72,
+    chargeEp: false,
+    voteCostEP: 0,
   };
 
   it("normalizes the question and answers and calculates the selected duration", () => {
@@ -14,6 +16,7 @@ describe("post poll data", () => {
       version: 1,
       question: "Which feature next?",
       options: ["Messages", "Groups"],
+      vote_cost_ep: 0,
       ends_at: "2025-01-04T00:00:00.000Z",
     });
   });
@@ -29,5 +32,11 @@ describe("post poll data", () => {
 
   it("supports polls without an end date", () => {
     expect(createPostPollData({ ...validDraft, durationHours: null }).ends_at).toBeNull();
+  });
+
+  it("stores an optional, bounded whole-number EP price", () => {
+    expect(createPostPollData({ ...validDraft, chargeEp: true, voteCostEP: 25 }).vote_cost_ep).toBe(25);
+    expect(validatePostPollDraft({ ...validDraft, chargeEp: true, voteCostEP: 0 }).valid).toBe(false);
+    expect(validatePostPollDraft({ ...validDraft, chargeEp: true, voteCostEP: 2.5 }).valid).toBe(false);
   });
 });

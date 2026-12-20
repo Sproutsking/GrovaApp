@@ -55,4 +55,55 @@ describe("PostPollCard", () => {
     expect(votedOption.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("1 vote")).toBeTruthy();
   });
+
+  it("confirms the EP price and protocol fee before a paid vote", async () => {
+    postPollService.getResults.mockResolvedValue({
+      question: "Which feature next?",
+      options: [
+        { index: 0, text: "Messages", votes: 0 },
+        { index: 1, text: "Groups", votes: 0 },
+      ],
+      totalVotes: 0,
+      selectedOption: null,
+      endsAt: null,
+      voteCostEP: 25,
+      protocolFeePct: 20,
+      voteFeeEP: 5,
+      totalCostEP: 30,
+      isCreator: false,
+    });
+    postPollService.vote.mockResolvedValue({
+      question: "Which feature next?",
+      options: [
+        { index: 0, text: "Messages", votes: 1 },
+        { index: 1, text: "Groups", votes: 0 },
+      ],
+      totalVotes: 1,
+      selectedOption: 0,
+      endsAt: null,
+      voteCostEP: 25,
+      protocolFeePct: 20,
+      voteFeeEP: 5,
+      totalCostEP: 30,
+      isCreator: false,
+    });
+
+    render(
+      <PostPollCard
+        postId="paid-post"
+        poll={{ question: "Which feature next?", options: ["Messages", "Groups"], vote_cost_ep: 25 }}
+        currentUser={{ id: "voter-1" }}
+        creatorId="creator-1"
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Vote for Messages" }));
+
+    expect(screen.getByText(/Xeevia protocol fee/)).toBeTruthy();
+    expect(screen.getByText(/Total charged/)).toBeTruthy();
+    expect(postPollService.vote).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm · 30 EP" }));
+    await waitFor(() => expect(postPollService.vote).toHaveBeenCalledWith("paid-post", 0));
+  });
 });

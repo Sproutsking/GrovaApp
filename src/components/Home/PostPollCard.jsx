@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useState } from "react";
 import { BarChart3, Check, Clock3, LoaderCircle, LockKeyhole } from "lucide-react";
 import postPollService from "../../services/home/postPollService";
 
-const PostPollCard = ({ postId, poll, currentUser }) => {
+const PostPollCard = ({ postId, poll, currentUser, creatorId }) => {
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
   const [error, setError] = useState("");
+  const [pendingVoteOption, setPendingVoteOption] = useState(null);
 
   const loadResults = useCallback(async () => {
     setLoading(true);
@@ -43,6 +44,7 @@ const PostPollCard = ({ postId, poll, currentUser }) => {
     setError("");
     try {
       setResults(await postPollService.vote(postId, optionIndex));
+      setPendingVoteOption(null);
     } catch (voteError) {
       setError(voteError.message || "Your vote could not be saved.");
     } finally {
@@ -58,11 +60,29 @@ const PostPollCard = ({ postId, poll, currentUser }) => {
   }));
   const selectedOption = results?.selectedOption;
   const hasVoted = Number.isInteger(selectedOption);
+  const voteCostEP = Number(results?.voteCostEP ?? poll?.vote_cost_ep ?? 0);
+  const voteFeeEP = Number(results?.voteFeeEP ?? 0);
+  const totalCostEP = Number(results?.totalCostEP ?? (voteCostEP + voteFeeEP));
+  const isCreator = Boolean(results?.isCreator || (currentUser?.id && creatorId === currentUser.id));
   const endsAt = results?.endsAt || poll?.ends_at;
   const expired = Boolean(endsAt && new Date(endsAt).getTime() <= Date.now());
   const showResults = hasVoted || expired;
   const totalVotes = results?.totalVotes || 0;
-  const canVote = Boolean(currentUser?.id) && !expired && !loading && !voting;
+  const canVote = Boolean(currentUser?.id) && Boolean(results) && !expired && !loading && !voting;
+
+  const handleOptionClick = (optionIndex) => {
+    if (!canVote) return;
+    if (voteCostEP > 0 && !hasVoted && !isCreator) {
+      setPendingVoteOption(optionIndex);
+      return;
+    }
+    handleVote(optionIndex);
+  };
+  const confirmVote = () => {
+    if (pendingVoteOption === null) return;
+    handleVote(pendingVoteOption);
+  };
+  const formatEP = (amount) => Number(amount).toLocaleString(undefined, { maximumFractionDigits: 4 });
 
   return (
     <section className="post-poll-card" aria-label="Poll">
@@ -74,6 +94,14 @@ const PostPollCard = ({ postId, poll, currentUser }) => {
         </span>
       </div>
       <h3 className="post-poll-card-question">{results?.question || poll?.question}</h3>
+      <div className="post-poll-card-price">
+        {voteCostEP > 0
+          ? isCreator
+            ? "Creator votes are free"
+            : `${formatEP(voteCostEP)} EP per vote + Xeevia fee`
+          : "Free to vote"}
+        {hasVoted && voteCostEP > 0 && <span> · vote changes are free</span>}
+      </div>
 
       <div className="post-poll-card-options">
         {displayedOptions.map((option) => {
@@ -91,7 +119,7 @@ const PostPollCard = ({ postId, poll, currentUser }) => {
               key={option.index}
               type="button"
               className={optionClass}
-              onClick={() => handleVote(option.index)}
+              onClick={() => handleOptionClick(option.index)}
               disabled={!canVote}
               aria-pressed={isSelected}
               aria-label={showResults
@@ -114,6 +142,29 @@ const PostPollCard = ({ postId, poll, currentUser }) => {
           );
         })}
       </div>
+
+      {pendingVoteOption !== null && (
+        <div className="post-poll-vote-confirm" role="dialog" aria-label="Confirm paid poll vote">
+          <strong>Confirm your vote</strong>
+          <p>
+            Your choice: {displayedOptions.find((option) => option.index === pendingVoteOption)?.text}
+          </p>
+          <div className="post-poll-vote-breakdown">
+            <span>Poll creator receives <b>{formatEP(voteCostEP)} EP</b></span>
+            <span>Xeevia protocol fee <b>{formatEP(voteFeeEP)} EP</b></span>
+            <strong>Total charged <b>{formatEP(totalCostEP)} EP</b></strong>
+          </div>
+          <small>You can change your choice later without another charge.</small>
+          <div className="post-poll-vote-confirm-actions">
+            <button type="button" onClick={confirmVote} disabled={voting}>
+              {voting ? "Processing…" : `Confirm · ${formatEP(totalCostEP)} EP`}
+            </button>
+            <button type="button" onClick={() => setPendingVoteOption(null)} disabled={voting}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <footer className="post-poll-card-footer">
         <span>{totalVotes.toLocaleString()} {totalVotes === 1 ? "vote" : "votes"}</span>
@@ -150,6 +201,8 @@ const CARD_CSS = `
 .post-poll-card-status.ended{border-color:rgba(255,255,255,.12);color:#899187}
 .post-poll-card-status.ended i{background:#6b7280;box-shadow:none}
 .post-poll-card-question{margin:12px 0 15px;font-size:16px;line-height:1.45;font-weight:740;letter-spacing:-.01em;white-space:pre-wrap;overflow-wrap:anywhere}
+.post-poll-card-price{margin:-7px 0 13px;color:#a6c87c;font-size:10px;font-weight:650}
+.post-poll-card-price span{color:#7f8a78;font-weight:500}
 .post-poll-card-options{display:grid;gap:8px}
 .post-poll-card-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;width:100%;padding:0 12px;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:rgba(255,255,255,.035);color:#e2e8dd;text-align:left;font-family:inherit;font-size:13px;font-weight:500;cursor:default}
 .post-poll-card-option.interactive{cursor:pointer;transition:border-color .16s,background .16s,transform .16s}
@@ -161,6 +214,18 @@ const CARD_CSS = `
 .post-poll-card-option.selected .post-poll-card-choice-mark{border-color:#bef264;background:#bef264}
 .post-poll-card-bar{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,rgba(132,204,22,.25),rgba(163,230,53,.09));transition:width .45s cubic-bezier(.2,.8,.2,1)}
 .post-poll-card-percentage{position:relative;z-index:1;flex:0 0 auto;color:#c5d2ba;font-size:12px;font-weight:800}
+.post-poll-vote-confirm{margin-top:11px;padding:13px;border:1px solid rgba(190,242,100,.32);border-radius:12px;background:rgba(132,204,22,.075)}
+.post-poll-vote-confirm>strong{font-size:13px}
+.post-poll-vote-confirm>p{margin:6px 0 9px;color:#dce6d5;font-size:12px}
+.post-poll-vote-breakdown{display:grid;gap:5px;padding:9px 10px;border-radius:8px;background:rgba(0,0,0,.24);color:#aab5a2;font-size:10px}
+.post-poll-vote-breakdown span,.post-poll-vote-breakdown>strong{display:flex;justify-content:space-between;gap:10px}
+.post-poll-vote-breakdown b{color:#ecf4e4;font-weight:700}
+.post-poll-vote-breakdown>strong{padding-top:5px;border-top:1px solid rgba(255,255,255,.09);color:#bef264;font-size:11px}
+.post-poll-vote-confirm>small{display:block;margin-top:8px;color:#899386;font-size:10px}
+.post-poll-vote-confirm-actions{display:flex;gap:8px;margin-top:10px}
+.post-poll-vote-confirm-actions button{min-height:34px;padding:0 10px;border:1px solid rgba(190,242,100,.4);border-radius:8px;background:#84cc16;color:#10140c;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.post-poll-vote-confirm-actions button+button{border-color:rgba(255,255,255,.12);background:transparent;color:#bec8b7}
+.post-poll-vote-confirm-actions button:disabled{opacity:.6;cursor:wait}
 .post-poll-card-footer{display:flex;align-items:center;gap:12px;margin-top:12px;color:#899386;font-size:11px}
 .post-poll-card-ending{display:flex;align-items:center;gap:5px}
 .post-poll-card-ending svg{color:#a3e635}
