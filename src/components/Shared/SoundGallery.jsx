@@ -1,40 +1,7 @@
 // ============================================================================
-// src/components/Shared/SoundGallery.jsx — v5 PRODUCTION PERFECT
+// src/components/Shared/SoundGallery.jsx — R2-backed sound picker
 // ============================================================================
 //
-// FIXES vs v4:
-//   [DB-FIX-3] Schema probe on first load — queries each optional column
-//              individually and caches results in _schemaCache. The SELECT
-//              is built dynamically from ONLY confirmed columns. This fixes
-//              both "column sounds.title does not exist" and
-//              "column sounds.file_url does not exist" — regardless of which
-//              columns your sounds table actually has.
-//
-//   [DB-FIX-4] resolveAudioUrl() now accepts the schema object and only
-//              accesses row fields for confirmed columns — no more reading
-//              undefined fields that Supabase strips from the response.
-//
-//   [DB-FIX-5] trackUsage() is also schema-aware — only references
-//              total_uses if that column was confirmed to exist.
-//
-// FIXES vs v3 (preserved):
-//   [DB-FIX-1] Removed title/artist from SELECT (they don't exist in DB)
-//   [DB-FIX-2] extractTitle/extractArtist derive from name field only
-//
-//   [DESIGN-1] Complete desktop redesign — wider popup (480px), left sidebar
-//              with categories, right panel with song list. Glassmorphism
-//              aesthetic with lime-green accent system.
-//
-//   [DESIGN-2] Mobile sheet redesign — full-bleed, better thumb zone,
-//              category pills row, smooth spring animations.
-//
-//   [DESIGN-3] Song rows — album-art placeholder with gradient per-song,
-//              duration badge, hover shimmer effect.
-//
-//   [DESIGN-4] Detail panel redesign — waveform visualizer, cleaner
-//              volume mix controls with gradient track fills.
-//
-// All prior DB-*, AUDIO-*, UX-*, CSS-* fixes from v3 are fully preserved.
 // ============================================================================
 
 import React, {
@@ -53,119 +20,77 @@ import { supabase } from "../../services/config/supabase";
 // ── R2 config ─────────────────────────────────────────────────────────────────
 // REACT_APP_R2_PUBLIC_URL must be set in your .env, e.g.:
 //   REACT_APP_R2_PUBLIC_URL=https://pub-xxxx.r2.dev
-// Songs are stored in R2 as: {R2_BASE}/{filename.mp3}
-// The `name` column in your sounds table IS the filename (with or without ext).
+// Public file URLs are built from the object keys returned by the Edge Function.
 const R2_BASE = (process.env.REACT_APP_R2_PUBLIC_URL || "").replace(/\/$/, "");
-const HAS_R2  = R2_BASE.startsWith("http");
 
-// ── Schema probe cache — discovered once per session ─────────────────────────
-// We don't know which optional columns exist. We probe on first load and cache
-// the result so subsequent calls skip the probe entirely.
-let _schemaProbed = false;
-let _schemaCache = {
-  file_url:     false,
-  audio_url:    false,
-  public_url:   false,
-  url:          false,
-  sound_url:    false,
-  storage_path: false,
-  total_uses:   false,
-  category:     false,
-  is_trending:  false,
-  duration:     false,
-};
+let _usageSchemaProbed = false;
+let _hasTotalUses = false;
 
 async function probeSchema() {
-  if (_schemaProbed) return _schemaCache;
-  // Always-safe columns: id, name. Probe everything else one by one.
-  const optionalCols = Object.keys(_schemaCache);
-  await Promise.all(
-    optionalCols.map(async (col) => {
-      try {
-        const { error } = await supabase
-          .from("sounds")
-          .select(col)
-          .limit(1);
-        _schemaCache[col] = !error;
-      } catch {
-        _schemaCache[col] = false;
-      }
-    })
-  );
-  _schemaProbed = true;
-  console.log("[SoundGallery] schema probe:", _schemaCache);
-  return _schemaCache;
+  if (_usageSchemaProbed) return { total_uses: _hasTotalUses };
+  try {
+    const { error } = await supabase.from("sounds").select("total_uses").limit(1);
+    _hasTotalUses = !error;
+  } catch {
+    _hasTotalUses = false;
+  }
+  _usageSchemaProbed = true;
+  return { total_uses: _hasTotalUses };
 }
 
-// Reset probe (call after running migrations)
 export function resetSoundSchemaProbe() {
-  _schemaProbed = false;
-  Object.keys(_schemaCache).forEach(k => { _schemaCache[k] = false; });
+  _usageSchemaProbed = false;
+  _hasTotalUses = false;
 }
 
-// Build SELECT string from only confirmed columns
-function buildSelect(schema) {
-  const cols = ["id", "name"];
-  if (schema.file_url)     cols.push("file_url");
-  if (schema.audio_url)    cols.push("audio_url");
-  if (schema.public_url)   cols.push("public_url");
-  if (schema.url)          cols.push("url");
-  if (schema.sound_url)    cols.push("sound_url");
-  if (schema.storage_path) cols.push("storage_path");
-  if (schema.total_uses)   cols.push("total_uses");
-  if (schema.category)     cols.push("category");
-  if (schema.is_trending)  cols.push("is_trending");
-  if (schema.duration)     cols.push("duration");
-  return cols.join(", ");
-}
-
-// ── URL resolution: R2 primary, DB columns fallback ─────────────────────────
-// Priority: DB explicit URL → R2 constructed from name → Supabase storage
-// Even if url ends up null, the song still shows — just unplayable (dimmed).
-function resolveAudioUrl(row, schema, r2Base = R2_BASE) {
-  // 1. Explicit full URL stored in DB (most reliable)
-  if (schema.file_url  && row.file_url  && row.file_url.startsWith("http"))  return row.file_url;
-  if (schema.audio_url && row.audio_url && row.audio_url.startsWith("http")) return row.audio_url;
-  if (schema.public_url && row.public_url && row.public_url.startsWith("http")) return row.public_url;
-  if (schema.url       && row.url       && row.url.startsWith("http"))       return row.url;
-  if (schema.sound_url && row.sound_url && row.sound_url.startsWith("http")) return row.sound_url;
-
-  // 2. R2 constructed from name (primary path for most setups)
-  const storagePath = schema.storage_path && row.storage_path ? row.storage_path.trim() : "";
-  const base = String(r2Base || "").replace(/\/$/, "");
-  if (base.startsWith("http") && (storagePath || row.name)) {
-    const raw   = storagePath || row.name.trim();
-    // Already has audio extension — use as-is
-    const hasExt = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(raw);
-    // Preserve path separators but encode spaces and special chars
-    const fname = hasExt ? raw : `${raw}.mp3`;
-    // Don't double-encode if name already contains %
-    const encoded = fname.includes("%") ? fname : fname.split("/").map(encodeURIComponent).join("/");
-    return `${base}/${encoded}`;
-  }
-
-  // 3. Supabase Storage fallback
-  if (schema.storage_path && row.storage_path) {
-    try {
-      const { data: { publicUrl } } = supabase.storage
-        .from("sounds")
-        .getPublicUrl(row.storage_path);
-      if (publicUrl) return publicUrl;
-    } catch {}
-  }
-
-  return null; // shown but unplayable
-}
-
+// Only resolve URLs from the R2 public base; do not fall back to another store.
 export function resolveCatalogAudioUrl(row, r2Base = R2_BASE) {
   const directUrl = [row?.url, row?.file_url, row?.audio_url, row?.public_url, row?.sound_url]
     .find((value) => typeof value === "string" && /^https?:\/\//i.test(value));
   if (directUrl) return directUrl;
 
-  const schema = Object.fromEntries(
-    Object.keys(_schemaCache).map((column) => [column, Boolean(row?.[column])]),
-  );
-  return resolveAudioUrl({ ...row, audio_url: row?.audio_url || row?.url }, schema, r2Base);
+  const storagePath = [
+    row?.storage_path,
+    row?.audio_url,
+    row?.file_url,
+    row?.public_url,
+    row?.url,
+    row?.sound_url,
+  ].find((value) => typeof value === "string" && value.trim() && !/^https?:\/\//i.test(value.trim()))?.trim() || "";
+  const assetPath = storagePath || (typeof row?.name === "string" ? row.name.trim() : "");
+  const base = String(r2Base || "").replace(/\/$/, "");
+  if (!base.startsWith("http") || !assetPath) return null;
+
+  const filename = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(assetPath) ? assetPath : `${assetPath}.mp3`;
+  const encoded = filename.includes("%")
+    ? filename
+    : filename.split("/").map(encodeURIComponent).join("/");
+  return `${base}/${encoded}`;
+}
+
+export function buildAudioUrlCandidates(song) {
+  const url = song?.url;
+  if (!url || !/^https?:\/\//i.test(url)) return [];
+
+  const candidates = [url];
+  try {
+    const parsed = new URL(url);
+    const extension = /\.(mp3|wav|ogg|m4a|aac|flac)$/i;
+    const basePath = parsed.pathname.replace(extension, "");
+    const hasExtension = extension.test(parsed.pathname);
+    const alternatives = hasExtension
+      ? ["", ".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac"]
+      : [".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac", ""];
+
+    alternatives.forEach((suffix) => {
+      parsed.pathname = `${basePath}${suffix}`;
+      candidates.push(parsed.toString());
+    });
+  } catch {
+    return candidates;
+  }
+
+  return [...new Set(candidates)];
 }
 
 // ── String helpers ────────────────────────────────────────────────────────────
@@ -206,15 +131,15 @@ const _listAudio = typeof Audio !== "undefined" ? new Audio() : null;
 let   _listOnEnded = null;
 let   _listOnError = null;
 
-function playListSong(url, onEnd, onError) {
-  if (!_listAudio || !url) return;
+function playListSong(urls, onEnd, onError) {
+  if (!_listAudio || !urls?.length) return;
   _listAudio.pause();
   if (_listOnEnded) { _listAudio.removeEventListener("ended", _listOnEnded); }
   if (_listOnError) { _listAudio.removeEventListener("error", _listOnError); }
-  _listAudio.src = url;
-  _listAudio.currentTime = 0;
   _listAudio.volume = 0.85;
   let finished = false;
+  let currentIndex = -1;
+  const failedCandidates = new Set();
   const finish = (callback) => {
     if (finished) return;
     finished = true;
@@ -224,11 +149,31 @@ function playListSong(url, onEnd, onError) {
     _listOnError = null;
     callback?.();
   };
+  const playCandidate = (index) => {
+    if (finished || index >= urls.length) {
+      finish(onError);
+      return;
+    }
+    currentIndex = index;
+    _listAudio.src = urls[index];
+    _listAudio.currentTime = 0;
+    _listAudio.load();
+    _listAudio.play().catch(() => {
+      if (currentIndex !== index || failedCandidates.has(index)) return;
+      failedCandidates.add(index);
+      playCandidate(index + 1);
+    });
+  };
   _listOnEnded = () => finish(onEnd);
-  _listOnError = () => finish(onError);
+  _listOnError = () => {
+    const failedIndex = currentIndex;
+    if (failedIndex < 0 || failedCandidates.has(failedIndex)) return;
+    failedCandidates.add(failedIndex);
+    playCandidate(failedIndex + 1);
+  };
   _listAudio.addEventListener("ended", _listOnEnded);
   _listAudio.addEventListener("error", _listOnError);
-  _listAudio.play().catch(() => finish(onError));
+  playCandidate(0);
 }
 
 function stopListAudio() {
@@ -249,56 +194,6 @@ function cacheDuration(url, id, cb) {
   a.src = url;
   a.onloadedmetadata = () => { _durCache[id] = a.duration || 0; cb(_durCache[id]); a.src = ""; };
   a.onerror = () => { _durCache[id] = 0; };
-}
-
-export function probeAudioTrack(url, AudioCtor = typeof Audio === "undefined" ? null : Audio) {
-  if (!url || !AudioCtor) return Promise.resolve({ available: false, duration: 0 });
-
-  return new Promise((resolve) => {
-    const audio = new AudioCtor();
-    let settled = false;
-    let timeout;
-    const finish = (available, duration = 0) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      audio.onloadedmetadata = null;
-      audio.onerror = null;
-      audio.pause?.();
-      audio.removeAttribute?.("src");
-      audio.src = "";
-      audio.load?.();
-      resolve({ available, duration });
-    };
-
-    timeout = setTimeout(() => finish(false), 5000);
-    audio.preload = "metadata";
-    audio.onloadedmetadata = () => {
-      const duration = Number(audio.duration);
-      finish(duration > 0 || duration === Infinity, duration);
-    };
-    audio.onerror = () => finish(false);
-    audio.src = url;
-    audio.load?.();
-  });
-}
-
-async function keepPlayableTracks(tracks) {
-  const results = new Array(tracks.length);
-  let nextIndex = 0;
-  const worker = async () => {
-    while (nextIndex < tracks.length) {
-      const index = nextIndex++;
-      results[index] = await probeAudioTrack(tracks[index].url);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(8, tracks.length) }, worker));
-  return tracks.flatMap((track, index) => {
-    const result = results[index];
-    if (!result?.available) return [];
-    if (result.duration > 0 && Number.isFinite(result.duration)) _durCache[track.id] = result.duration;
-    return [{ ...track, duration: track.duration || _durCache[track.id] || result.duration || null }];
-  });
 }
 
 // ── Context ───────────────────────────────────────────────────────────────────
@@ -624,18 +519,16 @@ async function trackUsage(soundName, userId) {
 // ══════════════════════════════════════════════════════════════════════════════
 // MAIN MODAL
 // ══════════════════════════════════════════════════════════════════════════════
-const CATEGORIES = ["All", "Trending", "Pop", "Hip-Hop", "R&B", "Afrobeats", "Electronic", "Chill"];
-
 const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
   const [songs,      setSongs]      = useState([]);
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState(null);
   const [libraryUnavailable, setLibraryUnavailable] = useState(false);
+  const [libraryNotice, setLibraryNotice] = useState("");
   const [search,     setSearch]     = useState("");
   const [playingId,  setPlayingId]  = useState(null);
   const [playbackError, setPlaybackError] = useState("");
   const [detailSong, setDetailSong] = useState(null);
-  const [activeTab,  setActiveTab]  = useState("All");
   const [isMobile,   setIsMobile]   = useState(window.innerWidth < 769);
   const [sheetY,     setSheetY]     = useState(0);
   const [dragging,   setDragging]   = useState(false);
@@ -662,80 +555,40 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
 
   useEffect(() => { return () => { stopListAudio(); }; }, []);
 
-  // ── Load songs — probes schema first, selects only existing columns ─────────
+  // ── Load only audio objects returned by the R2-backed Edge Function ────────
   const loadSongs = useCallback(async () => {
     setLoading(true);
     setError(null);
     setLibraryUnavailable(false);
+    setLibraryNotice("");
     try {
       // Resolve server-side secrets through the Edge Function; never bundle them into React.
-      const { data: serverCatalog, error: serverError } = await supabase.functions.invoke("sound-library", { method: "GET" });
-      if (!serverError && Array.isArray(serverCatalog?.sounds)) {
-        const resolved = serverCatalog.sounds.map((song) => ({
-          ...song,
-          url: resolveCatalogAudioUrl(song),
-        }));
-        const playable = await keepPlayableTracks(resolved);
-        setSongs(playable);
-        setLibraryUnavailable(resolved.length > 0 && playable.length === 0);
-        return;
+      const { data: soundLibrary, error: serverError } = await supabase.functions.invoke("sound-library", { method: "GET" });
+      if (serverError) throw new Error(serverError.message || "Could not load the R2 sound library.");
+      if (!Array.isArray(soundLibrary?.sounds)) {
+        throw new Error("The sound-library function returned an invalid response. Deploy the current R2-backed function.");
       }
 
-      // Discover which optional columns exist (cached after first call)
-      const schema = await probeSchema();
-      const selectStr = buildSelect(schema);
-
-      // Order by total_uses only if that column exists
-      let query = supabase
-        .from("sounds")
-        .select(selectStr)
-        .limit(300);
-
-      if (schema.total_uses) {
-        query = query.order("total_uses", { ascending: false });
-      } else {
-        query = query.order("id", { ascending: false });
-      }
-
-      const { data, error: dbErr } = await query;
-      if (dbErr) throw dbErr;
-
-      const rows = (data || []).filter((r) => r.name);
-      const resolved = rows.map((r) => ({
-        id:       r.id   || r.name,
-        name:     r.name || "unknown",
-        url:      resolveAudioUrl(r, schema),
-        uses:     schema.total_uses  ? (r.total_uses  || 0)    : 0,
-        trending: schema.is_trending ? (r.is_trending || false) : false,
-        category: schema.category    ? (r.category    || "all") : "all",
-        duration: schema.duration    ? (r.duration    || _durCache[r.id || r.name] || null) : (_durCache[r.id || r.name] || null),
+      const r2Sounds = soundLibrary.r2Configured === true
+        ? soundLibrary.sounds.filter((song) => typeof song.id === "string" && song.id.startsWith("r2:"))
+        : [];
+      const resolved = r2Sounds.map((song) => ({
+        ...song,
+        url: resolveCatalogAudioUrl(song),
       }));
-
-      // Debug: log what we got so you can verify R2 URLs are being built
-      console.log(`[SoundGallery] loaded ${resolved.length} songs from DB`);
-      console.log(`[SoundGallery] R2_BASE: "${R2_BASE}" | HAS_R2: ${HAS_R2}`);
-      if (resolved.length > 0) {
-        console.log(`[SoundGallery] first song:`, { name: resolved[0].name, url: resolved[0].url });
-      } else {
-        console.warn("[SoundGallery] sounds table appears empty — add rows with a 'name' column matching your R2 filenames");
-      }
-
-      const playable = await keepPlayableTracks(resolved);
-      setSongs(playable);
-      setLibraryUnavailable(resolved.length > 0 && playable.length === 0);
-
-      // Eagerly cache durations for first 12 playable songs
-      let preloaded = 0;
-      for (const s of playable) {
-        if (preloaded >= 12) break;
-        if (s.url && _durCache[s.id] === undefined) {
-          cacheDuration(s.url, s.id, () => {});
-          preloaded++;
-        }
+      setSongs(resolved);
+      setLibraryUnavailable(resolved.length > 0 && resolved.every((song) => !song.url));
+      if (soundLibrary.r2Error) {
+        setLibraryNotice(`R2 listing failed: ${soundLibrary.r2Error}. Check the bucket name and read-only R2 token.`);
+      } else if (soundLibrary.r2Configured !== true) {
+        setLibraryNotice("R2 is not connected. No tracks are shown until the sound-library function has read-only access to the correct bucket.");
+      } else if (soundLibrary.publicBaseConfigured === false) {
+        setLibraryNotice("R2 files were found, but the public audio base URL is missing. Configure SOUND_LIBRARY_PUBLIC_URL in Supabase function secrets.");
       }
     } catch (e) {
       console.warn("[SoundGallery] load:", e?.message);
-      setError(e?.message || "Could not load sounds from database.");
+      setError(e?.message || "Could not load the R2 sound library.");
+      setLibraryNotice(`R2 sound library unavailable: ${e?.message || "Could not load the configured bucket."}`);
     } finally {
       setLoading(false);
     }
@@ -748,24 +601,18 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
     if (playingId === song.id) { stopListAudio(); setPlayingId(null); return; }
     setPlaybackError("");
     setPlayingId(song.id);
-    playListSong(song.url, () => setPlayingId(null), () => {
+    playListSong(buildAudioUrlCandidates(song), () => setPlayingId(null), () => {
       setPlayingId(null);
-      setPlaybackError(`Could not play “${extractTitle(song.name)}”. Check the audio file URL and public access.`);
+      setPlaybackError(`Could not play “${extractTitle(song.name)}”. Tried the configured public URL and common audio-file extensions. Confirm the R2 public URL and object key are correct and publicly readable.`);
     });
   }, [playingId]);
 
   const filtered = useMemo(() => {
-    let list = songs;
-    if (activeTab === "Trending") list = list.filter(s => s.trending || s.uses > 5);
-    else if (activeTab !== "All") list = list.filter(s =>
-      (s.category || "").toLowerCase() === activeTab.toLowerCase()
-    );
-    if (!search.trim()) return list;
-    const q = search.toLowerCase();
-    return list.filter(s => cleanName(s.name).toLowerCase().includes(q));
-  }, [songs, search, activeTab]);
+    if (!search.trim()) return songs;
+    const query = search.toLowerCase();
+    return songs.filter(song => cleanName(song.name).toLowerCase().includes(query));
+  }, [songs, search]);
 
-  const trending = useMemo(() => songs.filter(s => s.trending || s.uses > 5).slice(0, 8), [songs]);
   const unavailableCount = useMemo(() => songs.filter((song) => !song.url).length, [songs]);
   const contextLabel = { status: "Status", post: "Post", reel: "Reel" }[context] || "Content";
 
@@ -790,24 +637,10 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
     onSelect(soundData);
   };
 
-  // ── Category Pills ────────────────────────────────────────────────────────
-  const CategoryPills = () => (
-    <div className="sg4-cats">
-      {CATEGORIES.map(cat => (
-        <button
-          key={cat}
-          className={`sg4-cat${activeTab === cat ? " active" : ""}`}
-          onClick={() => setActiveTab(cat)}
-        >
-          {cat === "Trending" && "🔥 "}{cat}
-        </button>
-      ))}
-    </div>
-  );
-
   // ── Shared list body ──────────────────────────────────────────────────────
   const ListBody = ({ compact = false }) => (
     <div className="sg4-list-wrap">
+      {libraryNotice && <div className="sg4-audio-alert" role="status">{libraryNotice}</div>}
       {/* Detail panel overlay */}
       {detailSong && (
         <div className="sg4-detail-overlay">
@@ -824,7 +657,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
         {playbackError && <div className="sg4-audio-alert" role="alert">{playbackError}</div>}
         {!loading && !error && unavailableCount > 0 && (
           <div className="sg4-audio-alert" role="status">
-            {unavailableCount} {unavailableCount === 1 ? "track has" : "tracks have"} no playable URL. Add an audio URL/storage path to the catalog or ensure the filename exists in the configured public audio library.
+            {unavailableCount} {unavailableCount === 1 ? "track has" : "tracks have"} no playable URL. Configure SOUND_LIBRARY_PUBLIC_URL and make sure the R2 object is publicly readable.
           </div>
         )}
         {loading && <Skeleton />}
@@ -832,23 +665,8 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
         {!loading && !error && songs.length === 0 && <EmptyState unavailable={libraryUnavailable} onRetry={loadSongs} />}
         {!loading && !error && songs.length > 0 && (
           <>
-            {!search.trim() && activeTab === "All" && trending.length > 0 && (
-              <>
-                <div className="sg4-section">🔥 Trending Now</div>
-                {trending.map(s => (
-                  <SongRow key={s.id} song={s}
-                    isPlaying={playingId === s.id}
-                    isSelected={detailSong?.id === s.id}
-                    onPlay={() => handleListPlay(s)}
-                    onSelect={() => { stopListAudio(); setPlayingId(null); setDetailSong(p => p?.id === s.id ? null : s); }}
-                  />
-                ))}
-                <div className="sg4-divider" />
-              </>
-            )}
             <div className="sg4-section">
               {search.trim() ? `Search results (${filtered.length})` :
-               activeTab !== "All" ? `${activeTab} (${filtered.length})` :
                `All Sounds (${songs.length})`}
             </div>
             {filtered.length === 0 && (
@@ -918,7 +736,6 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
             {search && <button className="sg4-search-clr" onClick={() => setSearch("")}>✕</button>}
           </div>
 
-          <CategoryPills />
           <ListBody compact />
         </div>
         <style>{CSS}</style>
@@ -964,8 +781,6 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
           {search && <button className="sg4-search-clr" onClick={() => setSearch("")}>✕</button>}
         </div>
 
-        <CategoryPills />
-
         {/* Detail panel or list */}
         {detailSong ? (
           <div className="sg4-detail-overlay">
@@ -978,6 +793,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
           </div>
         ) : (
           <div className="sg4-list-wrap">
+            {libraryNotice && <div className="sg4-audio-alert" role="status">{libraryNotice}</div>}
             <div className="sg4-list">
               {loading && <Skeleton />}
               {!loading && error && <ErrorState onRetry={loadSongs} />}
@@ -985,28 +801,13 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
               {playbackError && <div className="sg4-audio-alert" role="alert">{playbackError}</div>}
               {!loading && !error && unavailableCount > 0 && (
                 <div className="sg4-audio-alert" role="status">
-                  {unavailableCount} {unavailableCount === 1 ? "track has" : "tracks have"} no playable URL. Add an audio URL/storage path to the catalog or ensure the filename exists in the configured public audio library.
+                  {unavailableCount} {unavailableCount === 1 ? "track has" : "tracks have"} no playable URL. Configure SOUND_LIBRARY_PUBLIC_URL and make sure the R2 object is publicly readable.
                 </div>
               )}
               {!loading && !error && songs.length > 0 && (
                 <>
-                  {!search.trim() && activeTab === "All" && trending.length > 0 && (
-                    <>
-                      <div className="sg4-section">🔥 Trending Now</div>
-                      {trending.map(s => (
-                        <SongRow key={s.id} song={s}
-                          isPlaying={playingId === s.id}
-                          isSelected={detailSong?.id === s.id}
-                          onPlay={() => handleListPlay(s)}
-                          onSelect={() => { stopListAudio(); setPlayingId(null); setDetailSong(p => p?.id === s.id ? null : s); }}
-                        />
-                      ))}
-                      <div className="sg4-divider" />
-                    </>
-                  )}
                   <div className="sg4-section">
                     {search.trim() ? `Results (${filtered.length})` :
-                     activeTab !== "All" ? `${activeTab} (${filtered.length})` :
                      `All Sounds (${songs.length})`}
                   </div>
                   {filtered.length === 0 && <div className="sg4-empty-search">No matches for "{search}"</div>}
@@ -1300,27 +1101,6 @@ const CSS = `
   transition:color .15s;
 }
 .sg4-search-clr:hover { color:rgba(255,255,255,.6); }
-
-/* Category pills */
-.sg4-cats {
-  display:flex; gap:6px; padding:4px 16px 10px;
-  overflow-x:auto; flex-shrink:0; scrollbar-width:none;
-}
-.sg4-cats::-webkit-scrollbar { display:none; }
-.sg4-cat {
-  padding:5px 12px; border-radius:20px; white-space:nowrap;
-  background:rgba(255,255,255,.04);
-  border:1px solid rgba(255,255,255,.07);
-  color:rgba(255,255,255,.4); font-size:calc((12px) + 1px); font-weight:600;
-  cursor:pointer; transition:all .15s; font-family:inherit;
-  flex-shrink:0;
-}
-.sg4-cat:hover { background:rgba(255,255,255,.08); color:rgba(255,255,255,.7); }
-.sg4-cat.active {
-  background:rgba(132,204,22,.12);
-  border-color:rgba(132,204,22,.36);
-  color:#84cc16;
-}
 
 /* Detail overlay */
 .sg4-detail-overlay {

@@ -7,6 +7,7 @@ import CommentModal from "../Modals/CommentModal";
 import ShareModal from "../Modals/ShareModal";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import GlobalVideoState from "../../services/video/GlobalVideoState";
+import useReelSoundtrack from "../../hooks/useReelSoundtrack";
 
 const FullScreenReels = ({
   reels = [],
@@ -36,6 +37,7 @@ const FullScreenReels = ({
   const [portalRoot, setPortalRoot] = useState(null);
 
   const videoRef = useRef(null);
+  const soundtrackError = useReelSoundtrack(videoRef, currentReel?.video_metadata?.soundtrack, muted);
   const controlsTimeoutRef = useRef(null);
   const containerRef = useRef(null);
   const scrollTimeoutRef = useRef(null);
@@ -537,6 +539,11 @@ const FullScreenReels = ({
                 onProgress={handleProgress}
                 onError={handleError}
               />
+              {soundtrackError && (
+                <div role="status" style={{ position: "absolute", left: 16, right: 16, bottom: 76, zIndex: 2, padding: "8px 12px", borderRadius: 10, background: "rgba(0,0,0,.82)", color: "#f3c66d", fontSize: 13, textAlign: "center" }}>
+                  {soundtrackError}
+                </div>
+              )}
               {videoError && <div className="reel-video-error">Video unavailable</div>}
               {isLoading && (
                 <div className="reel-loading"><div className="spinner" /></div>

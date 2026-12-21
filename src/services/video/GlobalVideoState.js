@@ -23,7 +23,7 @@ const STORAGE_KEYS = {
 const GlobalVideoState = {
   // ── Core state ────────────────────────────────────────────────────────────
   globalPlayState: false,
-  globalMuteState: true,
+  globalMuteState: false,
   globalVolume: 1.0,
   currentlyVisibleVideo: null, // id of the video currently in viewport
   fullscreenOpen: false, // any fullscreen modal open?
@@ -48,7 +48,7 @@ const GlobalVideoState = {
       const mute = sessionStorage.getItem(STORAGE_KEYS.MUTE);
       const vol = sessionStorage.getItem(STORAGE_KEYS.VOL);
       this.globalPlayState = play === null ? false : play === "true";
-      this.globalMuteState = mute === null ? true : mute === "true";
+      this.globalMuteState = mute === null ? false : mute === "true";
       this.globalVolume = vol === null ? 1.0 : parseFloat(vol);
     } catch {
       /* sessionStorage unavailable */
@@ -238,7 +238,7 @@ const GlobalVideoState = {
   getGlobalMuteState() {
     try {
       const v = sessionStorage.getItem(STORAGE_KEYS.MUTE);
-      return v === null ? true : v === "true";
+      return v === null ? false : v === "true";
     } catch {
       return this.globalMuteState;
     }

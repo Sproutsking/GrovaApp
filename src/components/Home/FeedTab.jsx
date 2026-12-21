@@ -39,7 +39,13 @@ import PostCard from "./PostCard";
 import ReelCard from "./ReelCard";
 import SponsoredAdCard from "../Ads/SponsoredAdCard";
 import { FeedPipeline, useFeedInjections } from "./FeedPipelines";
-import { rankItems, recordSignal } from "../../services/discovery/discoveryPersonalizationModel";
+import { recordSignal } from "../../services/discovery/discoveryPersonalizationModel";
+import {
+  DEFAULT_HOME_FEED_MODEL,
+  getActiveHomeFeedModel,
+  rankHomeFeedItems,
+  subscribeToHomeFeedModel,
+} from "../../services/home/homeFeedModel";
 import adCampaignService from "../../services/ads/adCampaignService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import FeedSeenObserver from "../Shared/FeedSeenObserver";
@@ -464,13 +470,39 @@ const FeedTab = React.forwardRef(function FeedTab(
   },
   ref,
 ) {
+  const [feedModel, setFeedModel] = useState(DEFAULT_HOME_FEED_MODEL);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeToHomeFeedModel((model) => {
+      if (active) setFeedModel(model);
+    });
+    const refreshModel = (force = false) => {
+      getActiveHomeFeedModel({ force })
+        .then((model) => {
+          if (active) setFeedModel(model);
+        })
+        .catch((error) => {
+          console.error("[HomeFeed] Could not load the active feed model:", error);
+        });
+    };
+
+    refreshModel();
+    const interval = window.setInterval(() => refreshModel(true), 60_000);
+    return () => {
+      active = false;
+      unsubscribe();
+      window.clearInterval(interval);
+    };
+  }, []);
+
   // [ARCH-1] Merge posts + reels by ranking
   const [localItems, setLocalItems] = useState(() => {
     const merged = [
       ...initialPosts.map(p => ({ ...p, type: "post" })),
       ...initialReels.map(r => ({ ...r, type: "reel" })),
     ];
-    return rankItems(merged);
+    return rankHomeFeedItems(merged, feedModel);
   });
   
   const [pendingCount, setPendingCount] = useState(0);
@@ -487,8 +519,8 @@ const FeedTab = React.forwardRef(function FeedTab(
       ...initialPosts.map(p => ({ ...p, type: "post" })),
       ...initialReels.map(r => ({ ...r, type: "reel" })),
     ];
-    setLocalItems(rankItems(merged));
-  }, [initialPosts, initialReels]);
+    setLocalItems(rankHomeFeedItems(merged, feedModel));
+  }, [initialPosts, initialReels, feedModel]);
 
   useEffect(() => {
     onItemsChange?.([...pendingRef.current, ...localItems]);

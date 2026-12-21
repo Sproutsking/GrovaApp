@@ -23,6 +23,7 @@ import ActionMenu from "../Shared/ActionMenu";
 import ParsedText from "../Shared/ParsedText";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import followService from "../../services/social/followService";
+import useReelSoundtrack from "../../hooks/useReelSoundtrack";
 import GlobalVideoState from "../../services/video/GlobalVideoState";
 
 // ── Relative timestamp ────────────────────────────────────────────────────────
@@ -146,6 +147,7 @@ const ReelCard = ({
   const [fullscreenActive, setFullscreenActive] = useState(false);
 
   const videoRef = useRef(null);
+  const soundtrackError = useReelSoundtrack(videoRef, reel.video_metadata?.soundtrack, muted);
   const controlsTimeoutRef = useRef(null);
   const videoRetryRef = useRef({ attempts: 0, timer: null });
   const containerRef = useRef(null);
@@ -547,6 +549,11 @@ const ReelCard = ({
                 onWaiting={() => setIsLoading(true)}
                 onEnded={() => setPlaying(false)}
               />
+              {soundtrackError && (
+                <div role="status" style={{ position: "absolute", left: 12, right: 12, bottom: 58, padding: "7px 10px", borderRadius: 9, background: "rgba(0,0,0,.82)", color: "#f3c66d", fontSize: 12, textAlign: "center" }}>
+                  {soundtrackError}
+                </div>
+              )}
               {isLoading && (
                 <div className="xv-reel-loading">
                   <div className="xv-spinner" />

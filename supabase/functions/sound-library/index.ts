@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ListObjectsV2Command, S3Client } from "npm:@aws-sdk/client-s3";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,12 +10,6 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
-const supabase = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  { auth: { persistSession: false } },
-);
-
 function publicBaseUrl() {
   return (
     Deno.env.get("SOUND_LIBRARY_PUBLIC_URL") ||
@@ -25,46 +19,74 @@ function publicBaseUrl() {
   ).replace(/\/$/, "");
 }
 
-function resolveUrl(row: Record<string, unknown>, base: string) {
-  const direct = typeof row.audio_url === "string" ? row.audio_url : "";
-  if (/^https?:\/\//i.test(direct)) return direct;
-  const path = typeof row.storage_path === "string" && row.storage_path
-    ? row.storage_path
-    : typeof row.name === "string" ? row.name : "";
-  if (!path) return null;
-  if (base) {
-    const filename = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(path) ? path : `${path}.mp3`;
-    return `${base}/${filename.split("/").map(encodeURIComponent).join("/")}`;
+function audioUrlForKey(key: string, base: string) {
+  if (!base) return null;
+  return `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+async function listR2AudioObjects() {
+  const accountId = Deno.env.get("R2_ACCOUNT_ID");
+  const accessKeyId = Deno.env.get("R2_ACCESS_KEY_ID");
+  const secretAccessKey = Deno.env.get("R2_SECRET_ACCESS_KEY");
+  const bucketName = Deno.env.get("R2_BUCKET_NAME");
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
+    return { configured: false, objects: [] };
   }
-  if (row.storage_path) {
-    const { data } = supabase.storage.from("sounds").getPublicUrl(String(row.storage_path));
-    return data.publicUrl || null;
-  }
-  return null;
+
+  const client = new S3Client({
+    region: "auto",
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    forcePathStyle: true,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+
+  const objects: Array<{ key: string; size: number }> = [];
+  let continuationToken: string | undefined;
+  do {
+    const page = await client.send(new ListObjectsV2Command({
+      Bucket: bucketName,
+      ContinuationToken: continuationToken,
+      MaxKeys: 1000,
+    }));
+    for (const object of page.Contents || []) {
+      const key = object.Key?.trim();
+      if (!key || key.endsWith("/") || !/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(key)) continue;
+      objects.push({ key, size: object.Size || 0 });
+    }
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (continuationToken);
+
+  return { configured: true, objects };
 }
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
 
-  const { data, error } = await supabase
-    .from("sounds")
-    .select("id,name,total_uses,category,is_trending,duration,audio_url,storage_path")
-    .order("total_uses", { ascending: false })
-    .limit(300);
-  if (error) return json({ error: error.message }, 500);
-
   const base = publicBaseUrl();
+  let sounds: Array<Record<string, unknown>> = [];
+  let r2Configured = false;
+  let r2Error: string | null = null;
+  try {
+    const r2 = await listR2AudioObjects();
+    r2Configured = r2.configured;
+    sounds = r2.objects.map((object) => ({
+      id: `r2:${object.key}`,
+      name: object.key,
+      url: audioUrlForKey(object.key, base),
+      duration: null,
+      size: object.size,
+    }));
+  } catch (error) {
+    r2Error = error instanceof Error ? error.message : "R2 object listing failed.";
+    console.error("[sound-library] R2 object listing failed:", r2Error);
+  }
+
   return json({
-    configured: Boolean(base || data?.some((row) => row.audio_url || row.storage_path)),
-    sounds: (data || []).filter((row) => row.name).map((row) => ({
-      id: row.id || row.name,
-      name: row.name,
-      url: resolveUrl(row, base),
-      uses: row.total_uses || 0,
-      category: row.category || "all",
-      trending: Boolean(row.is_trending),
-      duration: row.duration || null,
-    })),
+    configured: Boolean(r2Configured && base && !r2Error),
+    r2Configured,
+    publicBaseConfigured: Boolean(base),
+    r2Error,
+    sounds,
   });
 });

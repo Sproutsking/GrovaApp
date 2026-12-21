@@ -1,42 +1,24 @@
 // src/components/wallet/tabs/OverviewTab.jsx
-// ════════════════════════════════════════════════════════════════
-//  LAYOUT FIX:
-//    Wallet actions use content-width, single-line buttons that wrap
-//    together when the available width requires it.
-//
-//  FIX (carried from v-fix): EP AssetCard always shows the same
-//  integer as BalanceCard.
-//
-//  Root cause: useAnimatedNumber kept a stale `fromRef` across
-//  loading cycles, so when loading flipped false the animation
-//  started from whatever old mid-tween float was in memory.
-//
-//  Solution:
-//   1. useAnimatedNumber resets fromRef → 0 whenever the
-//      component transitions out of loading, matching BalanceCard's
-//      useCountUp behaviour exactly.
-//   2. EP value is Math.floor'd once at the top and that integer
-//      is what both AssetCard and BalanceCard receive.
-//   3. AnimatedBalance with isInteger=true uses Math.round every
-//      frame so no decimal ever leaks through.
-// ════════════════════════════════════════════════════════════════
-
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  ArrowUpRight,
-  Download,
-  ArrowDownLeft,
+  Send,
+  ArrowDownToLine,
+  MoreHorizontal,
+  ChevronDown,
   Settings,
   Wifi,
-  Zap,
   Flame,
   Clock,
   ArrowUpToLine,
   WalletCards,
+  BarChart3,
+  History,
+  Activity,
 } from "lucide-react";
 import BalanceCard from "../components/BalanceCard";
 import ProfilePreview from "../../Shared/ProfilePreview";
 import { supabase } from "../../../services/config/supabase";
+import { getWalletAnalytics } from "../../../services/wallet/walletAnalytics";
 
 // ── TxAvatar ─────────────────────────────────────────────────────
 const profileCache = {};
@@ -78,7 +60,7 @@ function TxAvatar({ cp, currentUser, dirClass, isPending, isReceived }) {
           setProfile(full);
         }
       });
-  }, [cp?.username]);
+  }, [cp?.avatar, cp?.avatar_id, cp?.avatar_metadata, cp?.username]);
 
   return (
     <div style={{ position: "relative", flexShrink: 0, width: 40, height: 40 }}>
@@ -113,97 +95,6 @@ function TxAvatar({ cp, currentUser, dirClass, isPending, isReceived }) {
           </svg>
         )}
       </div>
-    </div>
-  );
-}
-
-// ── useAnimatedNumber ─────────────────────────────────────────────
-function useAnimatedNumber(target, loading, duration = 700) {
-  const [display, setDisplay] = useState(0);
-  const rafRef = useRef(null);
-  const startRef = useRef(null);
-  const fromRef = useRef(0);
-  const prevLoadingRef = useRef(loading);
-
-  useEffect(() => {
-    if (prevLoadingRef.current === true && loading === false) {
-      fromRef.current = 0;
-      setDisplay(0);
-    }
-    prevLoadingRef.current = loading;
-
-    if (loading) {
-      setDisplay(0);
-      return;
-    }
-
-    const from = fromRef.current;
-    const to = target;
-
-    cancelAnimationFrame(rafRef.current);
-    startRef.current = null;
-
-    const ease = (t) =>
-      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-    rafRef.current = requestAnimationFrame(function tick(ts) {
-      if (!startRef.current) startRef.current = ts;
-      const elapsed = ts - startRef.current;
-      const progress = Math.min(elapsed / duration, 1);
-      const current = from + (to - from) * ease(progress);
-      setDisplay(current);
-      if (progress < 1) {
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        fromRef.current = to;
-        setDisplay(to);
-      }
-    });
-
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [target, loading, duration]);
-
-  return display;
-}
-
-// ── DeltaFlash ───────────────────────────────────────────────────
-function DeltaFlash({ delta, currency }) {
-  const [visible, setVisible] = useState(false);
-  const [val, setVal] = useState(delta);
-  const timerRef = useRef(null);
-
-  useEffect(() => {
-    if (delta === 0) return;
-    setVal(delta);
-    setVisible(true);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setVisible(false), 2200);
-    return () => clearTimeout(timerRef.current);
-  }, [delta]);
-
-  if (!visible || !val) return null;
-  const isPos = val > 0;
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: -22,
-        right: 0,
-        padding: "3px 9px",
-        borderRadius: 100,
-        fontSize: 12,
-        fontWeight: 800,
-        fontFamily: "var(--font-mono, 'DM Mono', monospace)",
-        color: isPos ? "#a3e635" : "#f87171",
-        background: isPos ? "rgba(163,230,53,0.12)" : "rgba(248,113,113,0.1)",
-        border: `1px solid ${isPos ? "rgba(163,230,53,0.3)" : "rgba(248,113,113,0.2)"}`,
-        pointerEvents: "none",
-        animation: "ovDeltaIn 0.35s cubic-bezier(.34,1.56,.64,1) forwards",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {isPos ? "+" : ""}
-      {Math.abs(val).toLocaleString()} {currency}
     </div>
   );
 }
@@ -276,43 +167,105 @@ const CSS = `
   @media(max-width:767px){.ov-overview{padding:10px 14px 28px;}}
 
   .ov-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-    margin: 8px 0 0;
+    margin: 10px 0 0;
+  }
+  .ov-more-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+    padding: 10px;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 13px;
+    background-color: #050605;
+    background-image: radial-gradient(rgba(255,255,255,.055) .7px, transparent .7px);
+    background-size: 14px 14px;
+    animation: ovMoreIn .18s ease-out both;
+  }
+  @keyframes ovMoreIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+  .ov-act-btn.more .ov-more-chevron { transition: transform .18s ease; }
+  .ov-act-btn.more[aria-expanded="true"] .ov-more-chevron { transform: rotate(180deg); }
+  @media(max-width:767px) {
+    .ov-actions { gap: 6px; }
+    .ov-more-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 8px; }
+    .ov-actions .ov-act-btn,
+    .ov-more-actions .ov-act-btn { width: 100%; min-width: 0; gap: 5px; padding: 5px 4px; }
+    .ov-act-icon { width: 25px; height: 25px; border-radius: 7px; }
+    .ov-act-icon svg { width: 15px; height: 15px; }
+    .ov-act-label { font-size: 10px; }
+    .ov-more-actions .ov-act-btn { justify-content: flex-start; padding: 7px 8px; }
   }
 
-  @media(max-width:767px) {
-    .ov-actions {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 7px;
-    }
-    .ov-actions .ov-act-btn {
-      width: 100%;
-      min-width: 0;
-      gap: 5px;
-      padding: 5px 6px;
-      font-size: 11px;
-    }
-    .ov-actions .ov-act-icon {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-    }
-    .ov-actions .ov-act-icon svg { width: 15px; height: 15px; }
-    .ov-actions .ov-act-label { font-size: 11px; }
-    .ov-act-btn[data-action="assets"] { grid-area: 1 / 1; }
-    .ov-act-btn[data-action="send"] { grid-area: 1 / 2; }
-    .ov-act-btn[data-action="receive"] { grid-area: 1 / 3; }
-    .ov-act-btn[data-action="deposit"] { grid-area: 2 / 1; }
-    .ov-act-btn[data-action="withdraw"] { grid-area: 2 / 2; }
-    .ov-act-btn[data-action="settings"] { grid-area: 2 / 3; }
-    .ov-act-btn[data-action="paywave"] {
-      grid-column: 1 / -1;
-      grid-row: 3;
-    }
+  .ov-section-switcher {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    margin: 22px 0 14px;
+    padding: 4px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    background: #050605;
+    background-image: radial-gradient(rgba(255,255,255,.05) .65px, transparent .65px);
+    background-size: 13px 13px;
+  }
+  .ov-section-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 38px;
+    padding: 7px 9px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    color: rgba(255,255,255,.58);
+    background: transparent;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 750;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .ov-section-tab.active {
+    color: #e4f6c6;
+    border-color: rgba(163,230,53,.34);
+    background: #18210e;
+  }
+  .ov-subsection-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 12px; }
+  .ov-subsection-title { margin:0; color:rgba(255,255,255,.9); font-size:14px; font-weight:800; }
+  .ov-text-button { display:inline-flex; align-items:center; gap:5px; border:0; padding:5px 0; color:#bef264; background:transparent; font:700 11px 'Manrope',sans-serif; cursor:pointer; }
+  .ov-history-filters,.ov-analytics-controls { display:flex; align-items:center; gap:6px; overflow-x:auto; scrollbar-width:none; }
+  .ov-history-filters { margin:0 0 12px; }
+  .ov-filter-chip { flex:0 0 auto; border:1px solid rgba(255,255,255,.11); border-radius:999px; padding:6px 12px; color:rgba(255,255,255,.62); background:#080a08; font:700 11px 'Manrope',sans-serif; cursor:pointer; }
+  .ov-filter-chip.active { color:#e4f6c6; border-color:rgba(163,230,53,.48); background:#17210d; }
+  .ov-analytics { display:flex; flex-direction:column; gap:12px; }
+  .ov-analytics-controls { justify-content:space-between; flex-wrap:wrap; margin-bottom:2px; }
+  .ov-analytics-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .ov-analytics-stat { min-width:0; padding:11px 10px; border:1px solid rgba(255,255,255,.1); border-radius:12px; background-color:#050605; background-image:radial-gradient(rgba(255,255,255,.05) .65px,transparent .65px); background-size:13px 13px; }
+  .ov-analytics-stat span { display:block; color:rgba(255,255,255,.5); font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+  .ov-analytics-stat strong { display:block; overflow:hidden; margin-top:7px; color:#e8f4e3; font:800 17px/1.15 'DM Mono',monospace; text-overflow:ellipsis; white-space:nowrap; }
+  .ov-analytics-stat.income strong { color:#a3e635; }
+  .ov-analytics-stat.expenses strong { color:#fca5a5; }
+  .ov-chart-card { padding:14px 12px 10px; border:1px solid rgba(255,255,255,.1); border-radius:14px; background-color:#050605; background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px); background-size:100% 36px; }
+  .ov-chart-heading { display:flex; justify-content:space-between; gap:8px; margin-bottom:14px; color:rgba(255,255,255,.76); font-size:11px; font-weight:750; }
+  .ov-chart-legend { display:flex; gap:12px; color:rgba(255,255,255,.55); font-size:10px; font-weight:650; }
+  .ov-chart-legend i { display:inline-block; width:7px; height:7px; margin-right:4px; border-radius:2px; background:#a3e635; }
+  .ov-chart-legend span:last-child i { background:#f87171; }
+  .ov-chart { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); align-items:end; gap:5px; height:142px; }
+  .ov-chart-column { display:flex; min-width:0; height:100%; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; }
+  .ov-chart-bars { display:flex; width:100%; height:116px; align-items:flex-end; justify-content:center; gap:3px; border-bottom:1px solid rgba(255,255,255,.1); }
+  .ov-chart-bar { width:min(11px,38%); border-radius:4px 4px 1px 1px; background:linear-gradient(180deg,#bef264,#65a30d); }
+  .ov-chart-bar.expense { background:linear-gradient(180deg,#fca5a5,#b91c1c); }
+  .ov-chart-column small { overflow:hidden; max-width:100%; color:rgba(255,255,255,.42); font:9px 'DM Mono',monospace; text-overflow:ellipsis; white-space:nowrap; }
+  .ov-analytics-note { margin:0; color:rgba(255,255,255,.4); font-size:10px; line-height:1.5; }
+  @media(max-width:420px) {
+    .ov-analytics-stats { gap:5px; }
+    .ov-analytics-stat { padding:9px 7px; }
+    .ov-analytics-stat strong { font-size:14px; }
+    .ov-chart { gap:2px; }
   }
 
   /* ── Button base ─────────────────────────────────────────────── */
@@ -361,17 +314,6 @@ const CSS = `
     border-color: rgba(163,230,53,0.72);
   }
 
-  .ov-act-btn.deposit {
-    background: rgba(212,168,71,0.1);
-    border-color: rgba(212,168,71,0.46);
-    color: #f0d38e;
-  }
-  .ov-act-btn.deposit:hover {
-    background: rgba(212,168,71,0.17);
-    border-color: rgba(212,168,71,0.72);
-    color: #ffe6a9;
-  }
-
   /* Withdraw: red-orange */
   .ov-act-btn.withdraw {
     background: rgba(248,113,113,0.09);
@@ -407,7 +349,6 @@ const CSS = `
     flex-shrink: 0;
   }
   .ov-act-btn.primary .ov-act-icon  { background: rgba(163,230,53,0.16); border-color: rgba(163,230,53,0.22); }
-  .ov-act-btn.deposit .ov-act-icon  { background: rgba(212,168,71,0.14); border-color: rgba(212,168,71,0.28); }
   .ov-act-btn.withdraw .ov-act-icon { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.2); }
   .ov-act-btn.paywave .ov-act-icon  { background: rgba(34,211,238,0.12); border-color: rgba(34,211,238,0.2); }
 
@@ -421,28 +362,8 @@ const CSS = `
     flex-shrink: 0;
   }
 
-  /* ── EP balance card ────────────────────────────────────────── */
-  .ov-asset-card{display:flex;align-items:center;gap:13px;padding:14px 16px;border-radius:15px;margin-bottom:8px;background:#050505;border:1px solid rgba(255,255,255,0.16);transition:background .18s,border-color .18s;position:relative;overflow:visible;}
-  .ov-asset-card:hover{background:#0b0c0b;border-color:rgba(255,255,255,0.24);}
-  .ov-asset-card.xev{border-color:rgba(163,230,53,0.32);}
-  .ov-asset-card.ep{border-color:rgba(34,211,238,0.3);}
-  .ov-asset-card.flash-xev{animation:ovWaveXEV 0.7s ease;}
-  .ov-asset-card.flash-ep{animation:ovWaveEP 0.7s ease;}
-  @keyframes ovWaveXEV{0%{box-shadow:0 0 0 0 rgba(163,230,53,0);border-color:rgba(163,230,53,0.12);}30%{box-shadow:0 0 0 6px rgba(163,230,53,0.15);border-color:rgba(163,230,53,0.6);}60%{box-shadow:0 0 0 12px rgba(163,230,53,0.05);border-color:rgba(163,230,53,0.35);}100%{box-shadow:0 0 0 0 rgba(163,230,53,0);border-color:rgba(163,230,53,0.12);}}
-  @keyframes ovWaveEP{0%{box-shadow:0 0 0 0 rgba(34,211,238,0);border-color:rgba(34,211,238,0.1);}30%{box-shadow:0 0 0 6px rgba(34,211,238,0.15);border-color:rgba(34,211,238,0.55);}60%{box-shadow:0 0 0 12px rgba(34,211,238,0.05);border-color:rgba(34,211,238,0.3);}100%{box-shadow:0 0 0 0 rgba(34,211,238,0);border-color:rgba(34,211,238,0.1);}}
-  .ov-asset-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-  .ov-asset-icon.xev{background:rgba(163,230,53,0.1);color:#a3e635;}
-  .ov-asset-icon.ep{background:rgba(34,211,238,0.16);color:#67e8f9;}
-  .ov-asset-name{font-size:calc((14px) + 1px);font-weight:700;color:rgba(255,255,255,0.94);line-height:1.3;}
-  .ov-asset-desc{font-size:calc((11px) + 1px);color:rgba(255,255,255,0.58);margin-top:2px;}
-  .ov-asset-right{margin-left:auto;text-align:right;position:relative;}
-  .ov-asset-amount{font-size:calc((19px) + 1px);font-weight:800;font-family:"DM Mono",monospace;letter-spacing:-0.04em;transition:color 0.3s;}
-  .ov-asset-amount.xev{color:#a3e635;}
-  .ov-asset-amount.ep{color:#67e8f9;}
-  .ov-asset-fiat{font-size:calc((11px) + 1px);color:rgba(255,255,255,0.25);margin-top:3px;font-family:"DM Mono",monospace;}
-  .ov-asset-chip{display:inline-block;padding:2px 7px;border-radius:100px;background:rgba(34,211,238,0.14);border:1px solid rgba(34,211,238,0.3);font-size:calc((9px) + 1px);font-weight:800;color:#67e8f9;letter-spacing:0.08em;margin-top:4px;}
-  .ov-paywave-card{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;background:#050708;border:1px solid rgba(34,211,238,0.28);cursor:pointer;transition:background .2s,border-color .2s;margin-bottom:0;}
-  .ov-paywave-card:hover{background:#090d0e;border-color:rgba(34,211,238,0.42);}
+  .ov-paywave-card{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;background:linear-gradient(135deg,rgba(34,211,238,0.07) 0%,rgba(59,130,246,0.05) 100%);border:1px solid rgba(34,211,238,0.15);cursor:pointer;transition:all .2s;margin-bottom:0;}
+  .ov-paywave-card:hover{background:linear-gradient(135deg,rgba(34,211,238,0.11) 0%,rgba(59,130,246,0.08) 100%);border-color:rgba(34,211,238,0.28);transform:translateY(-1px);}
   .ov-pw-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#0ea5e9,#3b82f6);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 16px rgba(14,165,233,0.3);}
   .ov-pw-name{font-size:calc((16px) + 1px);font-weight:800;color:rgba(255,255,255,0.9);}
   .ov-pw-desc{font-size:calc((12px) + 1px);color:rgba(255,255,255,0.32);margin-top:2px;}
@@ -476,81 +397,7 @@ const CSS = `
   .ov-empty-sub{font-size:calc((12px) + 1px);}
   .ov-skel{background:rgba(255,255,255,0.04);border-radius:12px;animation:ovSkel 1.5s ease-in-out infinite;}
   @keyframes ovSkel{0%,100%{opacity:1}50%{opacity:0.4}}
-  @keyframes ovDeltaIn{from{opacity:0;transform:translateY(6px) scale(0.85);}to{opacity:1;transform:translateY(0) scale(1);}}
 `;
-
-// ── AnimatedBalance ───────────────────────────────────────────────
-function AnimatedBalance({
-  value,
-  loading,
-  className,
-  style,
-  isInteger = false,
-}) {
-  const animated = useAnimatedNumber(loading ? 0 : value || 0, loading, 650);
-  const display = isInteger
-    ? Math.round(animated).toLocaleString()
-    : animated.toLocaleString(undefined, { maximumFractionDigits: 4 });
-
-  return (
-    <div className={className} style={style}>
-      {loading ? "—" : display}
-    </div>
-  );
-}
-
-// ── AssetCard ─────────────────────────────────────────────────────
-function AssetCard({
-  type,
-  icon,
-  name,
-  desc,
-  value,
-  fiatLine,
-  chip,
-  loading,
-  delta,
-  currency,
-  isInteger,
-}) {
-  const [flashClass, setFlashClass] = useState("");
-  const prevVal = useRef(value);
-
-  useEffect(() => {
-    if (
-      !loading &&
-      value !== prevVal.current &&
-      prevVal.current !== undefined
-    ) {
-      setFlashClass(`flash-${type}`);
-      const t = setTimeout(() => setFlashClass(""), 800);
-      prevVal.current = value;
-      return () => clearTimeout(t);
-    }
-    prevVal.current = value;
-  }, [value, loading, type]);
-
-  return (
-    <div className={`ov-asset-card ${type} ${flashClass}`}>
-      <div className={`ov-asset-icon ${type}`}>{icon}</div>
-      <div>
-        <div className="ov-asset-name">{name}</div>
-        <div className="ov-asset-desc">{desc}</div>
-      </div>
-      <div className="ov-asset-right">
-        <DeltaFlash delta={delta} currency={currency} />
-        <AnimatedBalance
-          value={value}
-          loading={loading}
-          className={`ov-asset-amount ${type}`}
-          isInteger={isInteger}
-        />
-        {fiatLine && <div className="ov-asset-fiat">{fiatLine}</div>}
-        {chip && <div className="ov-asset-chip">{chip}</div>}
-      </div>
-    </div>
-  );
-}
 
 // ── ActionButton helper ───────────────────────────────────────────
 function ActionBtn({ icon: Icon, label, tab, variant = "default", onClick }) {
@@ -576,43 +423,45 @@ export default function OverviewTab({
   setActiveTab,
   loading,
   transactions = [],
-  userId,
   username,
   showPayWave,
   currentUser,
 }) {
   const [hideBalance, setHide] = useState(false);
-
-  // Always floor EP to integer — single source of truth.
-  const ep = Math.floor(balance?.points ?? 0);
-
-  const prevEP = useRef(ep);
-  const [epDelta, setEpDelta] = useState(0);
-
-  useEffect(() => {
-    if (!loading) {
-      const de = ep - prevEP.current;
-      if (de !== 0) setEpDelta(de);
-      prevEP.current = ep;
-    }
-  }, [ep, loading]);
-
-  // ── Primary action definitions ─────────────────────────────────
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [walletSection, setWalletSection] = useState("activity");
+  const [historyFilter, setHistoryFilter] = useState("all");
+  const [analyticsRange, setAnalyticsRange] = useState(30);
+  const [analyticsCurrency, setAnalyticsCurrency] = useState("EP");
   const primaryActions = [
+    { icon: Send, label: "Send", tab: "send", variant: "primary" },
+    { icon: ArrowDownToLine, label: "Receive", tab: "receive", variant: "default" },
     { icon: WalletCards, label: "Assets", tab: "assets", variant: "default" },
-    { icon: ArrowUpRight,  label: "Send",     tab: "send",     variant: "primary"  },
-    { icon: ArrowDownLeft, label: "Receive",  tab: "receive",  variant: "default"  },
-    { icon: Download,      label: "Deposit",  tab: "deposit",  variant: "deposit"  },
-    { icon: ArrowUpToLine, label: "Withdraw", tab: "withdraw", variant: "withdraw" },
   ];
-
-  // ── Secondary action definitions ───────────────────────────────
   const secondaryActions = [
+    { icon: ArrowUpToLine, label: "Withdraw", tab: "withdraw", variant: "withdraw" },
     ...(showPayWave ? [{ icon: Wifi, label: "PayWave", tab: "paywave", variant: "paywave" }] : []),
     { icon: Settings, label: "Settings", tab: "settings", variant: "default" },
   ];
-
-  const actions = [...primaryActions, ...secondaryActions];
+  const filteredHistory = transactions.filter((transaction) => {
+    if (historyFilter === "income") return transaction.change_type === "credit";
+    if (historyFilter === "expenses") return transaction.change_type === "debit";
+    return true;
+  });
+  const visibleTransactions = walletSection === "history"
+    ? filteredHistory
+    : transactions.slice(0, 5);
+  const analytics = getWalletAnalytics(transactions, {
+    rangeDays: analyticsRange,
+    currency: analyticsCurrency,
+  });
+  const maxChartValue = Math.max(
+    1,
+    ...analytics.buckets.flatMap((bucket) => [bucket.income, bucket.expenses]),
+  );
+  const formatAnalyticsAmount = (value) => (
+    Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })
+  );
 
   return (
     <div className="view-enter ov-overview">
@@ -629,7 +478,7 @@ export default function OverviewTab({
 
       {/* ── Wallet actions ── */}
       <div className="ov-actions">
-        {actions.map(({ icon, label, tab, variant }) => (
+        {primaryActions.map(({ icon, label, tab, variant }) => (
           <ActionBtn
             key={tab}
             icon={icon}
@@ -639,34 +488,168 @@ export default function OverviewTab({
             onClick={setActiveTab}
           />
         ))}
+        <button
+          type="button"
+          className="ov-act-btn more"
+          aria-expanded={moreActionsOpen}
+          aria-controls="wallet-more-actions"
+          onClick={() => setMoreActionsOpen((open) => !open)}
+        >
+          <span className="ov-act-icon"><MoreHorizontal size={18} /></span>
+          <span className="ov-act-label">{moreActionsOpen ? "Less" : "More"}</span>
+          <ChevronDown className="ov-more-chevron" size={13} aria-hidden="true" />
+        </button>
+      </div>
+      {moreActionsOpen && (
+        <div className="ov-more-actions" id="wallet-more-actions">
+          {secondaryActions.map(({ icon, label, tab, variant }) => (
+            <ActionBtn
+              key={tab}
+              icon={icon}
+              label={label}
+              tab={tab}
+              variant={variant}
+              onClick={setActiveTab}
+            />
+          ))}
+        </div>
+      )}
+
+      <div className="ov-section-switcher" role="tablist" aria-label="Wallet overview">
+        {[
+          { id: "activity", label: "Activity", Icon: Activity },
+          { id: "analytics", label: "Analytics", Icon: BarChart3 },
+          { id: "history", label: "History", Icon: History },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={walletSection === id}
+            className={`ov-section-tab${walletSection === id ? " active" : ""}`}
+            onClick={() => setWalletSection(id)}
+          >
+            <Icon size={14} aria-hidden="true" />
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
-      {/* ── Assets ── */}
-      <div className="ov-section-head">
-        <div className="ov-section-line" />
-        <span className="ov-section-title">Your Assets</span>
-        <div className="ov-section-line" />
-      </div>
-
-      <AssetCard
-        type="ep"
-        icon={<Zap size={20} />}
-        name="Engagement Points"
-        desc="Platform currency · Internal only"
-        value={ep}
-        chip="INTERNAL"
-        loading={loading}
-        delta={epDelta}
-        currency="EP"
-        isInteger={true}
-      />
-
-      {/* ── Recent Activity ── */}
-      <div className="ov-section-head" style={{ marginTop: 24 }}>
-        <div className="ov-section-line" />
-        <span className="ov-section-title">Recent Activity</span>
-        <div className="ov-section-line" />
-      </div>
+      {walletSection === "analytics" ? (
+        <section className="ov-analytics" role="tabpanel" aria-label="Wallet analytics">
+          <div className="ov-analytics-controls">
+            <div className="ov-history-filters" aria-label="Analytics currency">
+              {["EP", "XEV"].map((currency) => (
+                <button
+                  type="button"
+                  key={currency}
+                  className={`ov-filter-chip${analyticsCurrency === currency ? " active" : ""}`}
+                  aria-pressed={analyticsCurrency === currency}
+                  onClick={() => setAnalyticsCurrency(currency)}
+                >
+                  {currency}
+                </button>
+              ))}
+            </div>
+            <div className="ov-history-filters" aria-label="Analytics period">
+              {[7, 30, 90].map((days) => (
+                <button
+                  type="button"
+                  key={days}
+                  className={`ov-filter-chip${analyticsRange === days ? " active" : ""}`}
+                  aria-pressed={analyticsRange === days}
+                  onClick={() => setAnalyticsRange(days)}
+                >
+                  {days}D
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ov-analytics-stats">
+            <div className="ov-analytics-stat income">
+              <span>Income</span>
+              <strong>+{formatAnalyticsAmount(analytics.income)} {analyticsCurrency}</strong>
+            </div>
+            <div className="ov-analytics-stat expenses">
+              <span>Expenses</span>
+              <strong>−{formatAnalyticsAmount(analytics.expenses)} {analyticsCurrency}</strong>
+            </div>
+            <div className="ov-analytics-stat">
+              <span>Net</span>
+              <strong>{analytics.net > 0 ? "+" : ""}{formatAnalyticsAmount(analytics.net)} {analyticsCurrency}</strong>
+            </div>
+          </div>
+          <div className="ov-chart-card">
+            <div className="ov-chart-heading">
+              <span>Cash flow · {analyticsRange} days</span>
+              <div className="ov-chart-legend">
+                <span><i />In</span><span><i />Out</span>
+              </div>
+            </div>
+            <div
+              className="ov-chart"
+              role="img"
+              aria-label={`${analyticsCurrency} income and expenses over the last ${analyticsRange} days`}
+            >
+              {analytics.buckets.map((bucket, index) => (
+                <div className="ov-chart-column" key={`${bucket.label}-${index}`}>
+                  <div className="ov-chart-bars">
+                    <span
+                      className="ov-chart-bar"
+                      title={`Income: ${formatAnalyticsAmount(bucket.income)} ${analyticsCurrency}`}
+                      style={{ height: `${(bucket.income / maxChartValue) * 100}%` }}
+                    />
+                    <span
+                      className="ov-chart-bar expense"
+                      title={`Expenses: ${formatAnalyticsAmount(bucket.expenses)} ${analyticsCurrency}`}
+                      style={{ height: `${(bucket.expenses / maxChartValue) * 100}%` }}
+                    />
+                  </div>
+                  <small>{bucket.label}</small>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="ov-analytics-note">
+            {analytics.count === 0
+              ? `No ${analyticsCurrency} activity was recorded in this period.`
+              : `Based on ${analytics.count} recorded ${analyticsCurrency} transactions.`}
+          </p>
+        </section>
+      ) : (
+        <>
+          <div className="ov-subsection-head">
+            <h2 className="ov-subsection-title">
+              {walletSection === "history" ? "Transaction history" : "Recent activity"}
+            </h2>
+            {walletSection === "activity" && (
+              <button type="button" className="ov-text-button" onClick={() => setWalletSection("history")}>
+                Full history <ChevronDown size={13} style={{ transform: "rotate(-90deg)" }} />
+              </button>
+            )}
+          </div>
+          {walletSection === "history" && (
+            <div className="ov-history-filters" role="group" aria-label="Filter transaction history">
+              {[
+                { id: "all", label: "All" },
+                { id: "income", label: "Income" },
+                { id: "expenses", label: "Expenses" },
+              ].map(({ id, label }) => (
+                <button
+                  type="button"
+                  key={id}
+                  className={`ov-filter-chip${historyFilter === id ? " active" : ""}`}
+                  aria-pressed={historyFilter === id}
+                  onClick={() => setHistoryFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+              <span className="ov-analytics-note" style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>
+                Latest {transactions.length}
+              </span>
+            </div>
+          )}
 
       {loading ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -674,15 +657,19 @@ export default function OverviewTab({
             <div key={i} className="ov-skel" style={{ height: 60 }} />
           ))}
         </div>
-      ) : transactions.length === 0 ? (
+      ) : visibleTransactions.length === 0 ? (
         <div className="ov-empty">
-          <Zap size={32} className="ov-empty-icon" />
-          <div className="ov-empty-title">No activity yet</div>
-          <div className="ov-empty-sub">Your transactions will appear here</div>
+          <Activity size={32} className="ov-empty-icon" />
+          <div className="ov-empty-title">
+            {walletSection === "history" && historyFilter !== "all"
+              ? `No ${historyFilter} yet`
+              : "No activity yet"}
+          </div>
+          <div className="ov-empty-sub">Your wallet transactions will appear here</div>
         </div>
       ) : (
         <div className="ov-tx-list">
-          {transactions.map((tx, idx) => {
+          {visibleTransactions.map((tx, idx) => {
             const isPending = tx._optimistic === true;
             const isSent = tx.change_type === "debit";
             const isReceived = tx.change_type === "credit";
@@ -783,8 +770,10 @@ export default function OverviewTab({
           })}
         </div>
       )}
+        </>
+      )}
 
-      <div className="ov-burn-strip">
+      {walletSection === "activity" && <div className="ov-burn-strip">
         <Flame
           size={14}
           color="rgba(248,113,113,0.6)"
@@ -799,7 +788,7 @@ export default function OverviewTab({
           </strong>{" "}
           tiered fee.
         </span>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -163,13 +163,13 @@ function buildVideoPoster(id, metadata = {}) {
 
 // ─── Global video state ───────────────────────────────────────────────────────
 export const GlobalVideoState = {
-  globalPlayState: false, globalMuteState: true, listeners: new Set(),
+  globalPlayState: false, globalMuteState: false, listeners: new Set(),
   subscribe(cb) { this.listeners.add(cb); return () => this.listeners.delete(cb); },
   notify() { this.listeners.forEach(cb => cb()); },
   setGlobalPlayState(v) { this.globalPlayState = v; sessionStorage.setItem("gv_play", v); this.notify(); },
   getGlobalPlayState() { const s = sessionStorage.getItem("gv_play"); return s === null ? false : s === "true"; },
   setGlobalMuteState(v) { this.globalMuteState = v; sessionStorage.setItem("gv_mute", v); this.notify(); },
-  getGlobalMuteState() { const s = sessionStorage.getItem("gv_mute"); return s === null ? true : s === "true"; },
+  getGlobalMuteState() { const s = sessionStorage.getItem("gv_mute"); return s === null ? false : s === "true"; },
   init() { this.globalPlayState = this.getGlobalPlayState(); this.globalMuteState = this.getGlobalMuteState(); },
 };
 GlobalVideoState.init();

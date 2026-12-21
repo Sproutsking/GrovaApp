@@ -69,17 +69,6 @@
   display: block;
 }
 
-.studio-subtitle {
-  font-size: calc((12px) + 1px);
-  color: var(--accent);
-  position: relative;
-  z-index: 1;
-  margin: 0 0 14px;
-  font-family: 'JetBrains Mono', monospace;
-  letter-spacing: 0.05em;
-  display: block;
-}
-
 /* ── HEADER ACTION BUTTONS ── */
 .studio-header-actions {
   display: flex;
@@ -1277,7 +1266,6 @@
 /* ── MOBILE ── */
 @media (max-width: 768px) {
   .studio-title    { font-size: calc((19px) + 1px); }
-  .studio-subtitle { font-size: calc((10px) + 1px); }
   .create-studio-wrapper .create-form {
     padding: 10px;
     padding-bottom: 60px;
@@ -1557,26 +1545,11 @@
 }
 
 .studio-header::before {
-  top: 0;
-  right: auto;
-  bottom: 0;
-  left: 0;
-  width: 3px;
-  height: auto;
-  background: var(--accent);
-  box-shadow: none;
+  display: none;
 }
 
 .studio-header::after {
-  top: 8px;
-  right: 8px;
-  left: auto;
-  width: 14px;
-  height: 14px;
-  border-top: 1px solid var(--accent);
-  border-right: 1px solid var(--accent);
-  background: none;
-  opacity: .7;
+  display: none;
 }
 
 .studio-heading {
@@ -1778,4 +1751,108 @@
   .create-culture-layout { grid-template-columns: minmax(0, 1fr); }
   .creator-live-preview { position: static; }
   .story-preview-art { min-height: 150px; }
+}
+
+/* Shared Creator Studio layout refinements */
+.create-studio-wrapper {
+  box-sizing: border-box;
+  min-height: 100%;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(132, 204, 22, .055), transparent 48%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='1' cy='1' r='.7' fill='%23ffffff' fill-opacity='.045'/%3E%3C/svg%3E");
+}
+
+.studio-header {
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 20px;
+  text-align: center;
+  background-color: #050605;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(132, 204, 22, .09), transparent 68%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M28 0H0V28' fill='none' stroke='%23a3e635' stroke-opacity='.055'/%3E%3C/svg%3E");
+}
+
+.studio-heading {
+  width: 100%;
+  flex: 0 1 auto;
+  text-align: center;
+}
+
+.studio-kicker {
+  justify-content: center;
+}
+
+.studio-title {
+  margin: 6px 0 0;
+  font-size: clamp(20px, 2.4vw, 26px);
+}
+
+.studio-header-actions {
+  width: 100%;
+  min-height: 34px;
+  justify-content: center;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.studio-save-btn { margin-left: 0; }
+.auto-save-status { align-self: center; margin-left: 0; }
+
+.create-studio-wrapper .create-form {
+  padding-bottom: 20px;
+}
+
+.create-audience-picker {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.create-audience-option {
+  min-height: 78px;
+  padding: 11px 12px;
+}
+
+.main-content-desktop.main-content-desktop--create,
+.main-content-mobile.main-content-mobile--create {
+  padding-bottom: 0;
+}
+
+.desktop-layout--create .trending-sidebar {
+  border-left: 0;
+}
+
+@media (min-width: 769px) {
+  .create-studio-wrapper .content-tabs { display: none; }
+}
+
+@media (max-width: 768px) {
+  .studio-header {
+    align-items: center;
+    padding: 14px 12px;
+  }
+
+  .studio-header-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .create-studio-wrapper .create-form { padding-bottom: 16px; }
+}
+
+@media (max-width: 420px) {
+  .create-audience-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .create-audience-option {
+    min-height: 76px;
+    padding: 9px 8px;
+    gap: 6px;
+  }
+
+  .create-audience-option strong { font-size: 11px; }
+  .create-audience-option small { font-size: 9px; }
 }

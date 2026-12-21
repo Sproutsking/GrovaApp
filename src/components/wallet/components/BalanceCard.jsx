@@ -3,7 +3,7 @@
 // Tap the fiat value to open currency picker.
 
 import React, { useRef, useEffect, useState } from "react";
-import { Download, Eye, EyeOff, Zap } from "lucide-react";
+import { Eye, EyeOff, Plus } from "lucide-react";
 
 /* count-up animation */
 function useCountUp(target, ms = 900) {
@@ -24,7 +24,14 @@ function useCountUp(target, ms = 900) {
   return val;
 }
 
-export default function BalanceCard({ balance, loading, hideBalance, onToggleHide, onDeposit, username = "you" }) {
+export default function BalanceCard({
+  balance,
+  loading,
+  hideBalance,
+  onToggleHide,
+  onDeposit,
+  username = "you",
+}) {
   const cardRef  = useRef(null);
   const sheenRef = useRef(null);
   const [mounted, setMounted] = useState(false);
@@ -71,18 +78,6 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
   return (
     <>
       <style>{`
-        @keyframes holoShift {
-          0% { background-position: 200% 0; }
-          100% { background-position: -200% 0; }
-        }
-        @keyframes scanSlide {
-          0%   { top: -30%; }
-          100% { top: 130%; }
-        }
-        @keyframes livePulse {
-          0%,100% { opacity:1; transform:scale(1); }
-          50%     { opacity:0.35; transform:scale(0.65); }
-        }
         @keyframes cardIn {
           from { opacity:0; transform:translateY(12px); }
           to   { opacity:1; transform:translateY(0); }
@@ -106,20 +101,24 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
         .fiat-btn:hover { background: rgba(132,204,22,0.09); }
         .fiat-btn:active { background: rgba(132,204,22,0.16); }
         .wallet-balance-deposit {
+          position: absolute;
+          right: 16px;
+          bottom: 12px;
+          z-index: 3;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           gap: 6px;
-          min-height: 34px;
+          min-height: 32px;
           padding: 0 11px;
-          border: 1px solid rgba(212,168,71,0.62);
+          border: 1px solid rgba(212,168,71,0.72);
           border-radius: 9px;
           background: #d4a847;
           color: #171107;
           font: 800 11px/1 'Manrope', sans-serif;
           white-space: nowrap;
           cursor: pointer;
-          transition: background .16s, border-color .16s, transform .16s, box-shadow .16s;
+          transition: background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
         }
         .wallet-balance-deposit:hover {
           background: #e2bd68;
@@ -131,6 +130,9 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
         .wallet-balance-deposit:focus-visible {
           outline: 2px solid #f3d58c;
           outline-offset: 2px;
+        }
+        @media (max-width: 380px) {
+          .wallet-balance-deposit { right: 10px; bottom: 10px; min-height: 30px; }
         }
       `}</style>
 
@@ -158,31 +160,16 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
         {/* mouse sheen */}
         <div ref={sheenRef} style={{ position:"absolute", inset:0, borderRadius:15, pointerEvents:"none" }} />
 
-        {/* ── CONTENT ROW ── */}
+        {/* Balance and controls */}
         <div style={{
           position: "relative", zIndex: 2,
           display: "flex",
           alignItems: "center",
-          padding: "18px 20px",
-          gap: 16,
+          minHeight: 124,
+          padding: "18px 72px 18px 20px",
+          boxSizing: "border-box",
         }}>
 
-          {/* LEFT — EP mark + live */}
-          <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:5, flexShrink:0 }}>
-            <div style={{
-              width: 32, height: 32, borderRadius: 8,
-              background: "rgba(132,204,22,0.12)",
-              border: "1px solid rgba(132,204,22,0.26)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "#a3e635",
-            }}><Zap size={17} /></div>
-            <div style={{ display:"flex", alignItems:"center", gap:3 }}>
-              <div style={{ width:4, height:4, borderRadius:"50%", background:"#84cc16", animation:"livePulse 1.8s ease-in-out infinite" }} />
-              <span style={{ fontFamily:"JetBrains Mono,monospace", fontSize:8, color:"rgba(132,204,22,0.45)", letterSpacing:"0.14em" }}>LIVE</span>
-            </div>
-          </div>
-
-          {/* CENTER — balance */}
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontFamily:"JetBrains Mono,monospace", fontSize:10, fontWeight:700, letterSpacing:"0.2em", color:"rgba(190,242,100,0.82)", textTransform:"uppercase", marginBottom:5 }}>
               Engagement Points
@@ -209,8 +196,8 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
             <span style={{ fontFamily:"JetBrains Mono,monospace",fontSize:11,color:"rgba(255,255,255,.64)" }}>Internal Xeevia balance</span>
           </div>
 
-          {/* RIGHT — visibility control */}
-          <div style={{ display:"flex",flexDirection:"column",alignItems:"flex-end",gap:8,flexShrink:0 }}>
+          {/* Visibility control */}
+          <div style={{ position:"absolute", top:14, right:14, display:"flex", alignItems:"center", flexShrink:0 }}>
             <button
               onClick={onToggleHide}
               type="button"
@@ -227,20 +214,21 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
             >
               {hideBalance ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
-            {onDeposit && (
-              <button
-                type="button"
-                className="wallet-balance-deposit"
-                onClick={onDeposit}
-                aria-label="Deposit"
-              >
-                <Download size={13} strokeWidth={2.5} />
-                Deposit
-              </button>
-            )}
           </div>
 
         </div>
+
+        {onDeposit && (
+          <button
+            type="button"
+            onClick={onDeposit}
+            className="wallet-balance-deposit"
+            aria-label="Deposit"
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>Deposit</span>
+          </button>
+        )}
       </div>
 
     </>
