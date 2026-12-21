@@ -24,6 +24,12 @@ describe("Community Premium admin access", () => {
     expect(getVisibleSections({ role: "admin", permissions: ["manage_settings"] })).not.toContain("boosts");
   });
 
+  test("limits home feed model controls to the CEO", () => {
+    expect(getVisibleSections({ role: "ceo_owner" })).toContain("feedModels");
+    expect(getVisibleSections({ role: "super_admin", permissions: ["all"] })).not.toContain("feedModels");
+    expect(getVisibleSections({ role: "admin", permissions: ["manage_settings"] })).not.toContain("feedModels");
+  });
+
   test("keeps referral and ambassador access independently permissioned", () => {
     const referralManager = getVisibleSections({ role: "admin", permissions: ["manage_referrals"] });
     const ambassadorManager = getVisibleSections({ role: "admin", permissions: ["manage_ambassador"] });

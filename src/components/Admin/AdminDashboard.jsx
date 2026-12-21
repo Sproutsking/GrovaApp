@@ -22,7 +22,7 @@ import {
   Menu, X, ChevronRight, Headphones, RefreshCw, Zap,
   TrendingUp, TrendingDown, Star, Droplets, Activity,
   DollarSign, Sparkles,
-  BookOpen,
+  BookOpen, Layers3,
 } from "lucide-react";
 import { C, Btn, AdminOnlinePanel, LivePulse, Modal } from "./AdminUI.jsx";
 import { getVisibleSections, ROLE_META } from "./permissions.js";
@@ -51,6 +51,7 @@ import PlatformModelsSection from "./sections/PlatformModelsSection.jsx";
 import CommunityPremiumSection from "./sections/CommunityPremiumSection.jsx";
 import FoundersCardsSection from "./sections/FoundersCardsSection.jsx";
 import AdminBoostsSection from "./sections/AdminBoostsSection.jsx";
+import HomeFeedModelsSection from "./sections/HomeFeedModelsSection.jsx";
 import DashboardMetricGroup from "./DashboardMetricGroup.jsx";
 import { DashboardMetricChart, DashboardViewToggle } from "./DashboardMetricGroup.jsx";
 
@@ -73,6 +74,7 @@ const NAV_ITEMS = [
   { id: "ceo",         label: "CEO Panel",      icon: Crown },
   { id: "founder",     label: "Founder Briefing", icon: BookOpen },
   { id: "models",      label: "Platform Models",  icon: Activity },
+  { id: "feedModels",  label: "Home Feed Models", icon: Layers3 },
   { id: "premium",     label: "Community Premium", icon: Crown },
   { id: "boosts",      label: "Premium Boosts",    icon: Sparkles },
   { id: "foundersCards", label: "Founders Cards", icon: Crown },
@@ -97,6 +99,7 @@ const NAV_GROUPS = {
   ceo:           null,
   founder:       "Founder",
   models:        "Founder",
+  feedModels:    "Founder",
   premium:       "Platform",
   boosts:        "Founder",
   foundersCards: "Founder",
@@ -603,7 +606,7 @@ export default function AdminDashboard({ adminData, onClose }) {
   const casesHook         = useSupportCases();
 
   const navigate = useCallback((section) => {
-    if (["ceo", "founder", "models", "premium", "boosts", "foundersCards"].includes(section) && adminData?.role !== "ceo_owner") return;
+    if (["ceo", "founder", "models", "feedModels", "premium", "boosts", "foundersCards"].includes(section) && adminData?.role !== "ceo_owner") return;
     if (!getVisibleSections(adminData).includes(section)) return;
     setActiveSection(section);
     window.scrollTo(0, 0);
@@ -752,6 +755,9 @@ export default function AdminDashboard({ adminData, onClose }) {
 
       case "models":
         return adminData?.role === "ceo_owner" ? <PlatformModelsSection /> : null;
+
+      case "feedModels":
+        return adminData?.role === "ceo_owner" ? <HomeFeedModelsSection adminData={adminData} /> : null;
 
       case "premium":
         return adminData?.role === "ceo_owner" ? <CommunityPremiumSection /> : null;

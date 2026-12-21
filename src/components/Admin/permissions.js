@@ -50,6 +50,7 @@ export const ALL_SECTIONS = [
   "ceo",
   "founder",
   "models",
+  "feedModels",
   "premium",
   "boosts",
   "foundersCards",
@@ -331,7 +332,9 @@ export function getVisibleSections(adminData) {
     adminData.permissions.includes("all") &&
     role !== "support"
   ) {
-    return ALL_SECTIONS.filter((section) => !["premium", "boosts", "foundersCards"].includes(section));
+    return ALL_SECTIONS.filter((section) =>
+      !["premium", "boosts", "foundersCards", "feedModels"].includes(section)
+    );
   }
 
   const permissions = Array.isArray(adminData?.permissions) && adminData.permissions.length

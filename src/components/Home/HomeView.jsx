@@ -477,7 +477,6 @@ const HomeView = ({
   const hasMoreReelsRef = useRef(true);
   const hasMoreNewsRef  = useRef(true);
   const loadingMoreRef  = useRef(false);
-  const loadingPostsRef = useRef(false);
   const loadingReelsRef = useRef(false);
   const tabFetchedAt   = useRef({ feed:0, stories:0, news:0, culture:0 });
   const currentTab     = activeHomeTab || "feed";
@@ -726,24 +725,6 @@ const HomeView = ({
     setLoadingMore(false);
   }, []);
 
-  const loadMorePosts = useCallback(async () => {
-    if (loadingMoreRef.current || loadingPostsRef.current || !hasMorePostsRef.current) return;
-    loadingPostsRef.current = true; loadingMoreRef.current = true; setLoadingMore(true);
-    const off = postsOffRef.current;
-    try {
-      const next = await postService.getPosts({}, off, POSTS_PAGE);
-      const safe = excludeCulturePosts(next);
-      if (!safe.length) { hasMorePostsRef.current = false; setHasMorePosts(false); }
-      else {
-        preloadFirstPaintImages(safe);
-        setPosts(prev => { const ids = new Set(prev.map(p => p.id)); return [...prev, ...safe.filter(p => !ids.has(p.id))]; });
-        postsOffRef.current = off + POSTS_PAGE;
-        if (safe.length < POSTS_PAGE) { hasMorePostsRef.current = false; setHasMorePosts(false); }
-      }
-    } catch (e) { console.error("[HomeView] loadMorePosts:", e.message); }
-    finally { loadingPostsRef.current = false; loadingMoreRef.current = false; setLoadingMore(false); }
-  }, []);
-
   const loadMoreReels = useCallback(async () => {
     if (loadingMoreRef.current || loadingReelsRef.current || !hasMoreReelsRef.current) return;
     loadingReelsRef.current = true; loadingMoreRef.current = true; setReelsLoading(true);
@@ -759,6 +740,81 @@ const HomeView = ({
       }
     } catch (e) { console.error("[HomeView] loadMoreReels:", e.message); }
     finally { loadingReelsRef.current = false; loadingMoreRef.current = false; setReelsLoading(false); }
+  }, []);
+
+  const loadMoreFeed = useCallback(async () => {
+    if (
+      loadingMoreRef.current
+      || (!hasMorePostsRef.current && !hasMoreReelsRef.current)
+    ) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const postOffset = postsOffRef.current;
+    const reelOffset = reelsOffRef.current;
+    const requests = [];
+    if (hasMorePostsRef.current) {
+      requests.push(postService.getPosts({}, postOffset, POSTS_PAGE));
+    }
+    if (hasMoreReelsRef.current) {
+      requests.push(reelService.getReels({}, reelOffset, REELS_PAGE));
+    }
+
+    try {
+      const results = await Promise.allSettled(requests);
+      let resultIndex = 0;
+
+      if (hasMorePostsRef.current) {
+        const result = results[resultIndex];
+        resultIndex += 1;
+        if (result.status === "fulfilled") {
+          const safePosts = excludeCulturePosts(result.value);
+          if (!safePosts.length) {
+            hasMorePostsRef.current = false;
+            setHasMorePosts(false);
+          } else {
+            preloadFirstPaintImages(safePosts);
+            setPosts((previous) => {
+              const ids = new Set(previous.map((post) => post.id));
+              return [...previous, ...safePosts.filter((post) => !ids.has(post.id))];
+            });
+            postsOffRef.current = postOffset + POSTS_PAGE;
+            if (safePosts.length < POSTS_PAGE) {
+              hasMorePostsRef.current = false;
+              setHasMorePosts(false);
+            }
+          }
+        } else {
+          console.error("[HomeView] Could not load the next post page:", result.reason);
+        }
+      }
+
+      if (hasMoreReelsRef.current) {
+        const result = results[resultIndex];
+        if (result.status === "fulfilled") {
+          const safeReels = Array.isArray(result.value) ? result.value : [];
+          if (!safeReels.length) {
+            hasMoreReelsRef.current = false;
+            setHasMoreReels(false);
+          } else {
+            setReels((previous) => {
+              const ids = new Set(previous.map((reel) => reel.id));
+              return [...previous, ...safeReels.filter((reel) => !ids.has(reel.id))];
+            });
+            reelsOffRef.current = reelOffset + REELS_PAGE;
+            if (safeReels.length < REELS_PAGE) {
+              hasMoreReelsRef.current = false;
+              setHasMoreReels(false);
+            }
+          }
+        } else {
+          console.error("[HomeView] Could not load the next reel page:", result.reason);
+        }
+      }
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
   }, []);
 
   const loadMoreNews = useCallback(async () => {
@@ -1167,8 +1223,8 @@ const HomeView = ({
                         : content,
                     });
                   }}
-                  onLoadMore={loadMorePosts}
-                  hasMore={hasMorePosts}
+                  onLoadMore={loadMoreFeed}
+                  hasMore={hasMorePosts || hasMoreReels}
                   isLoadingMore={loadingMore}
                   isActive={currentTab==="feed"}
                   setActiveHomeTab={handlePipelineNavigate}

@@ -355,6 +355,12 @@ export function getTopCategories(n = 5) {
     .map(x => x.cat);
 }
 
+export function getCategoryAffinity(category) {
+  if (!category) return 0;
+  const score = getScore(loadProfile().categories, String(category).toLowerCase());
+  return Math.max(0, Math.min(1, score / 100));
+}
+
 export function getSessionContext() {
   const h    = new Date().getHours();
   const sess = loadSession();
@@ -389,6 +395,6 @@ export function exportProfile() {
 
 export default {
   recordSignal, markAsSeen, rankItems, scoreItem,
-  getTopCategories, getSessionContext, getUnexploredCategories,
+  getTopCategories, getCategoryAffinity, getSessionContext, getUnexploredCategories,
   resetProfile, exportProfile, SIGNAL, MOOD_CATEGORIES, CATEGORY_ENGAGEMENT_BASE,
 };
