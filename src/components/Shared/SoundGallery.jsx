@@ -176,6 +176,31 @@ export function resolveCatalogAudioUrl(row, r2Base = R2_BASE) {
   return resolveAudioUrl({ ...row, audio_url: row?.audio_url || row?.url }, schema, r2Base);
 }
 
+export function buildAudioUrlCandidates(song) {
+  const url = song?.url;
+  if (!url || !/^https?:\/\//i.test(url)) return [];
+
+  const candidates = [url];
+  try {
+    const parsed = new URL(url);
+    const extension = /\.(mp3|wav|ogg|m4a|aac|flac)$/i;
+    const basePath = parsed.pathname.replace(extension, "");
+    const hasExtension = extension.test(parsed.pathname);
+    const alternatives = hasExtension
+      ? ["", ".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac"]
+      : [".mp3", ".m4a", ".wav", ".ogg", ".aac", ".flac", ""];
+
+    alternatives.forEach((suffix) => {
+      parsed.pathname = `${basePath}${suffix}`;
+      candidates.push(parsed.toString());
+    });
+  } catch {
+    return candidates;
+  }
+
+  return [...new Set(candidates)];
+}
+
 // ── String helpers ────────────────────────────────────────────────────────────
 function cleanName(n = "") {
   return n
@@ -214,15 +239,15 @@ const _listAudio = typeof Audio !== "undefined" ? new Audio() : null;
 let   _listOnEnded = null;
 let   _listOnError = null;
 
-function playListSong(url, onEnd, onError) {
-  if (!_listAudio || !url) return;
+function playListSong(urls, onEnd, onError) {
+  if (!_listAudio || !urls?.length) return;
   _listAudio.pause();
   if (_listOnEnded) { _listAudio.removeEventListener("ended", _listOnEnded); }
   if (_listOnError) { _listAudio.removeEventListener("error", _listOnError); }
-  _listAudio.src = url;
-  _listAudio.currentTime = 0;
   _listAudio.volume = 0.85;
   let finished = false;
+  let currentIndex = -1;
+  const failedCandidates = new Set();
   const finish = (callback) => {
     if (finished) return;
     finished = true;
@@ -232,11 +257,31 @@ function playListSong(url, onEnd, onError) {
     _listOnError = null;
     callback?.();
   };
+  const playCandidate = (index) => {
+    if (finished || index >= urls.length) {
+      finish(onError);
+      return;
+    }
+    currentIndex = index;
+    _listAudio.src = urls[index];
+    _listAudio.currentTime = 0;
+    _listAudio.load();
+    _listAudio.play().catch(() => {
+      if (currentIndex !== index || failedCandidates.has(index)) return;
+      failedCandidates.add(index);
+      playCandidate(index + 1);
+    });
+  };
   _listOnEnded = () => finish(onEnd);
-  _listOnError = () => finish(onError);
+  _listOnError = () => {
+    const failedIndex = currentIndex;
+    if (failedIndex < 0 || failedCandidates.has(failedIndex)) return;
+    failedCandidates.add(failedIndex);
+    playCandidate(failedIndex + 1);
+  };
   _listAudio.addEventListener("ended", _listOnEnded);
   _listAudio.addEventListener("error", _listOnError);
-  _listAudio.play().catch(() => finish(onError));
+  playCandidate(0);
 }
 
 function stopListAudio() {
@@ -704,9 +749,9 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
     if (playingId === song.id) { stopListAudio(); setPlayingId(null); return; }
     setPlaybackError("");
     setPlayingId(song.id);
-    playListSong(song.url, () => setPlayingId(null), () => {
+    playListSong(buildAudioUrlCandidates(song), () => setPlayingId(null), () => {
       setPlayingId(null);
-      setPlaybackError(`Could not play “${extractTitle(song.name)}”. Check the audio file URL and public access.`);
+      setPlaybackError(`Could not play “${extractTitle(song.name)}”. Tried the catalog URL and common audio-file extensions. Confirm the R2 public URL and object key are correct and publicly readable.`);
     });
   }, [playingId]);
 

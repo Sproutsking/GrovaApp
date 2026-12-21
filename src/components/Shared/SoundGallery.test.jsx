@@ -14,7 +14,12 @@ jest.mock("../../services/config/supabase", () => ({
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { supabase } from "../../services/config/supabase";
-import { AddSoundButton, resolveCatalogAudioUrl, SoundGalleryProvider } from "./SoundGallery";
+import {
+  AddSoundButton,
+  buildAudioUrlCandidates,
+  resolveCatalogAudioUrl,
+  SoundGalleryProvider,
+} from "./SoundGallery";
 
 beforeEach(() => {
   supabase.functions.invoke.mockResolvedValue({
@@ -60,6 +65,23 @@ describe("resolveCatalogAudioUrl", () => {
     })).toBe("https://cdn.example/track.mp3");
   });
 
+  it("tries the exact R2 object key when the generated URL added an extension", () => {
+    const candidates = buildAudioUrlCandidates({
+      url: "https://cdn.example/sounds/filename%20exactly%20as%20in%20r2.mp3",
+    });
+
+    expect(candidates).toContain("https://cdn.example/sounds/filename%20exactly%20as%20in%20r2");
+    expect(candidates[0]).toBe("https://cdn.example/sounds/filename%20exactly%20as%20in%20r2.mp3");
+  });
+
+  it("tries common audio extensions when the catalog URL is extensionless", () => {
+    const candidates = buildAudioUrlCandidates({
+      url: "https://cdn.example/sounds/filename",
+    });
+
+    expect(candidates).toContain("https://cdn.example/sounds/filename.mp3");
+    expect(candidates).toContain("https://cdn.example/sounds/filename.m4a");
+  });
 });
 
 it("shows tracks returned by the library without waiting for audio metadata probes", async () => {
