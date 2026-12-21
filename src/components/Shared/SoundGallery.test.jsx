@@ -96,3 +96,26 @@ it("shows tracks returned by the library without waiting for audio metadata prob
   expect(await screen.findByText("Track One")).toBeTruthy();
   expect(screen.getByText("All Sounds (1)")).toBeTruthy();
 });
+
+it("explains when R2 is not connected and only database catalog entries are shown", async () => {
+  supabase.functions.invoke.mockResolvedValue({
+    data: {
+      r2Configured: false,
+      sounds: [{
+        id: "catalog-track",
+        name: "Track One",
+        url: "https://cdn.example/track.mp3",
+      }],
+    },
+    error: null,
+  });
+  render(
+    <SoundGalleryProvider>
+      <AddSoundButton context="reel" />
+    </SoundGalleryProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /add sound/i }));
+
+  expect(await screen.findByText(/only sounds registered in the database are shown/i)).toBeTruthy();
+});

@@ -634,6 +634,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState(null);
   const [libraryUnavailable, setLibraryUnavailable] = useState(false);
+  const [catalogNotice, setCatalogNotice] = useState("");
   const [search,     setSearch]     = useState("");
   const [playingId,  setPlayingId]  = useState(null);
   const [playbackError, setPlaybackError] = useState("");
@@ -670,6 +671,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
     setLoading(true);
     setError(null);
     setLibraryUnavailable(false);
+    setCatalogNotice("");
     try {
       // Resolve server-side secrets through the Edge Function; never bundle them into React.
       const { data: serverCatalog, error: serverError } = await supabase.functions.invoke("sound-library", { method: "GET" });
@@ -680,9 +682,17 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
         }));
         setSongs(resolved);
         setLibraryUnavailable(resolved.length > 0 && resolved.every((song) => !song.url));
+        if (serverCatalog.r2Error) {
+          setCatalogNotice(`R2 listing failed: ${serverCatalog.r2Error}. Check the bucket name and read-only R2 token.`);
+        } else if (serverCatalog.r2Configured === false) {
+          setCatalogNotice("R2 is not connected to the sound catalog yet. Only sounds registered in the database are shown. Add the R2 read-only secrets to the Supabase sound-library function.");
+        } else if (serverCatalog.publicBaseConfigured === false) {
+          setCatalogNotice("R2 files were found, but the public audio base URL is missing. Configure SOUND_LIBRARY_PUBLIC_URL in Supabase function secrets.");
+        }
         return;
       }
 
+      setCatalogNotice("R2 bucket listing is unavailable; showing only sounds registered in the database. Deploy the latest sound-library function and configure its R2 secrets.");
       // Discover which optional columns exist (cached after first call)
       const schema = await probeSchema();
       const selectStr = buildSelect(schema);
@@ -809,6 +819,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
   // ── Shared list body ──────────────────────────────────────────────────────
   const ListBody = ({ compact = false }) => (
     <div className="sg4-list-wrap">
+      {catalogNotice && <div className="sg4-audio-alert" role="status">{catalogNotice}</div>}
       {/* Detail panel overlay */}
       {detailSong && (
         <div className="sg4-detail-overlay">
@@ -979,6 +990,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
           </div>
         ) : (
           <div className="sg4-list-wrap">
+            {catalogNotice && <div className="sg4-audio-alert" role="status">{catalogNotice}</div>}
             <div className="sg4-list">
               {loading && <Skeleton />}
               {!loading && error && <ErrorState onRetry={loadSongs} />}

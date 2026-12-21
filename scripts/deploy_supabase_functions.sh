@@ -15,6 +15,7 @@ WHITELIST=(
   "web3-verify-payment"
   "get-push-config"
   "send-push-fcm"
+  "sound-library"
 )
 
 if [[ ! "$SUPABASE_PROJECT_REF" =~ ^[a-z0-9]{20}$ ]]; then
