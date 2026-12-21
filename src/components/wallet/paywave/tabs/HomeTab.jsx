@@ -153,13 +153,15 @@ export default function HomeTab({
       <div className="ht-card" style={{
         borderRadius:20, marginBottom:12, position:"relative",
         overflow:"hidden",
-        background:"#111811",
-        border:"1px solid rgba(163,230,53,0.32)",
+        backgroundColor:"#050605",
+        backgroundImage:"linear-gradient(rgba(163,230,53,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(163,230,53,.04) 1px,transparent 1px)",
+        backgroundSize:"22px 22px",
+        border:"1px solid rgba(163,230,53,0.36)",
       }}>
         {/* Lime top strip */}
         <div style={{
           position:"absolute", top:0, left:0, right:0, height:2,
-          background:"linear-gradient(90deg,transparent,#84cc16 25%,#a3e635 50%,#65a30d 80%,transparent)",
+          background:"#a3e635",
         }} />
         <div style={{ position:"relative", padding:"16px 16px 14px" }}>
           {/* Meta row */}

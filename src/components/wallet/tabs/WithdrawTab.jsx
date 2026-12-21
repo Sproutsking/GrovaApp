@@ -64,8 +64,8 @@ const CSS = `
 .wd-sdot   { width:6px; height:6px; border-radius:50%; animation:wd-pulse 2s ease infinite }
 
 /* HERO */
-.wd-hero { background:linear-gradient(135deg,rgba(163,230,53,.09) 0%,rgba(163,230,53,.03) 100%); border:1px solid rgba(163,230,53,.15); border-radius:20px; padding:24px; margin-bottom:14px; position:relative; overflow:hidden }
-.wd-hero::before { content:''; position:absolute; top:-50px; right:-50px; width:140px; height:140px; border-radius:50%; background:rgba(163,230,53,.05); pointer-events:none }
+.wd-hero { background:#050605; background-image:linear-gradient(rgba(163,230,53,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(163,230,53,.035) 1px,transparent 1px); background-size:22px 22px; border:1px solid rgba(163,230,53,.3); border-radius:14px; padding:24px; margin-bottom:14px; position:relative; overflow:hidden }
+.wd-hero::before { content:none }
 .wd-hlabel { font-size:calc((10px) + 1px); font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:rgba(163,230,53,.55); margin-bottom:8px; font-family:'JetBrains Mono',monospace }
 .wd-hamt   { display:flex; align-items:baseline; gap:8px; margin-bottom:4px }
 .wd-hnum   { font-size:calc((46px) + 1px); font-weight:900; color:#fff; letter-spacing:-2.5px; font-variant-numeric:tabular-nums; line-height:1 }
@@ -95,7 +95,7 @@ const CSS = `
 .wd-tc.on { transform:translateY(-2px) }
 .wd-tc::after {
   content:''; position:absolute; inset:0; border-radius:13px;
-  background:radial-gradient(circle at 50% 0%, var(--tc-glow,transparent) 0%, transparent 70%);
+  background:none;
   pointer-events:none; transition:opacity .3s;
 }
 /* Corner badge — positioned top-right */
@@ -118,7 +118,7 @@ const CSS = `
 .wd-tc-eta  { font-size:calc((9px) + 1px); font-weight:700; opacity:.65 }
 
 /* CARD */
-.wd-card  { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); border-radius:16px; padding:18px; margin-bottom:12px }
+.wd-card  { background:#050505; border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:18px; margin-bottom:12px }
 .wd-clbl  { font-size:calc((9px) + 1px); font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:rgba(255,255,255,.3); margin-bottom:14px; font-family:'JetBrains Mono',monospace }
 
 /* AMOUNT INPUT */
@@ -166,7 +166,7 @@ const CSS = `
 .wd-fnote  { font-size:calc((10px) + 1px); color:rgba(255,255,255,.22); margin-top:10px; padding:8px 12px; border-radius:8px; background:rgba(255,255,255,.02); border:1px solid rgba(255,255,255,.06); line-height:1.65; font-family:'JetBrains Mono',monospace }
 
 /* PIN */
-.wd-pincard { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); border-radius:16px; padding:18px; margin-bottom:12px }
+.wd-pincard { background:#050505; border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:18px; margin-bottom:12px }
 .wd-pinh    { display:flex; align-items:center; gap:8px; margin-bottom:4px }
 .wd-pintit  { font-size:calc((13px) + 1px); font-weight:700 }
 .wd-pinsub  { font-size:calc((10px) + 1px); color:rgba(255,255,255,.3); font-family:'JetBrains Mono',monospace; margin-bottom:14px }
@@ -186,8 +186,8 @@ const CSS = `
 
 /* SUBMIT */
 .wd-submit  { width:fit-content; max-width:100%; margin:0 auto; padding:16px 24px; border-radius:14px; border:none; font-family:'Inter',sans-serif; font-size:calc((15px) + 1px); font-weight:800; cursor:pointer; transition:all .25s; letter-spacing:-.2px; display:flex; align-items:center; justify-content:center; gap:8px; box-sizing:border-box }
-.wd-submit.ok   { background:linear-gradient(135deg,#a3e635 0%,#65a30d 100%); color:#0a1200; box-shadow:0 8px 32px rgba(163,230,53,.25) }
-.wd-submit.ok:hover  { transform:translateY(-2px); box-shadow:0 14px 40px rgba(163,230,53,.35) }
+.wd-submit.ok   { background:#a3e635; color:#0a1200; box-shadow:none }
+.wd-submit.ok:hover  { transform:translateY(-1px); box-shadow:0 3px 12px rgba(163,230,53,.16) }
 .wd-submit.ok:active { transform:translateY(0) }
 .wd-submit.off  { background:rgba(255,255,255,.06); color:rgba(255,255,255,.2); cursor:not-allowed }
 .wd-submit.busy { background:rgba(255,255,255,.06); color:rgba(255,255,255,.3); cursor:not-allowed }
@@ -196,7 +196,7 @@ const CSS = `
 .wd-info { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border-radius:12px; margin-top:12px; background:rgba(96,165,250,.04); border:1px solid rgba(96,165,250,.12); font-size:calc((11px) + 1px); color:rgba(96,165,250,.7); line-height:1.65; font-family:'JetBrains Mono',monospace }
 
 /* HISTORY */
-.wd-hcard  { background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); border-radius:16px; padding:18px; margin-top:14px }
+.wd-hcard  { background:#050505; border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:18px; margin-top:14px }
 .wd-hhd    { display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none }
 .wd-hhlbl  { font-size:calc((10px) + 1px); font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:rgba(255,255,255,.3); font-family:'JetBrains Mono',monospace }
 .wd-hhcnt  { font-size:calc((9px) + 1px); font-weight:700; padding:2px 7px; border-radius:10px; background:rgba(163,230,53,.1); color:#a3e635; margin-left:8px }

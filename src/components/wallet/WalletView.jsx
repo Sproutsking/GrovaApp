@@ -220,7 +220,7 @@ const LAYOUT_CSS = `
       overflow-x: hidden;
       padding: 18px 14px 24px;
       gap: 18px;
-      background: linear-gradient(180deg, rgba(8,11,8,.99), rgba(5,6,5,.99));
+      background: #050605;
       border-left: 1px solid rgba(198,255,0,.12);
       scrollbar-width: none;
     }
@@ -231,7 +231,7 @@ const LAYOUT_CSS = `
   .wvs-kicker{font-size:calc((9px) + 1px);font-weight:800;letter-spacing:.15em;color:rgba(198,255,0,.66);}
   .wvs-heading{margin-top:5px;color:#f2f5ef;font-size:calc((18px) + 1px);font-weight:750;}
   .wvs-secure{display:flex;align-items:center;gap:5px;color:rgba(198,255,0,.74);font-size:calc((9px) + 1px);font-weight:700;}
-  .wvs-summary{padding:15px;border:1px solid rgba(198,255,0,.2);border-radius:12px;background:radial-gradient(ellipse at 90% 0%,rgba(198,255,0,.09),transparent 58%),linear-gradient(145deg,rgba(255,255,255,.04),rgba(255,255,255,.012));}
+  .wvs-summary{padding:15px;border:1px solid rgba(198,255,0,.3);border-radius:12px;background-color:#050605;background-image:linear-gradient(rgba(198,255,0,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(198,255,0,.03) 1px,transparent 1px);background-size:22px 22px;}
   .wvs-summary-label{font-size:calc((9px) + 1px);font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.42);}
   .wvs-summary-balance{display:flex;align-items:baseline;gap:8px;margin-top:8px;color:#f7f9f3;}
   .wvs-summary-balance strong{font-size:calc((30px) + 1px);font-weight:750;line-height:1;}

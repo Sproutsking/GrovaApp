@@ -75,10 +75,14 @@ from { opacity: 0; transform: translateY(10px); }
   min-height: 76px;
   margin: 12px 20px 18px;
   padding: 14px 16px;
-  border: 1px solid rgba(163,230,53,0.16);
+  border: 1px solid rgba(163,230,53,0.24);
   border-radius: 14px;
-  background: linear-gradient(110deg, rgba(163,230,53,0.075), rgba(255,255,255,0.025) 58%, rgba(255,255,255,0.012)), #0b0d0a;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.045);
+  background-color: #050605;
+  background-image:
+    linear-gradient(rgba(163,230,53,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(163,230,53,0.035) 1px, transparent 1px);
+  background-size: 22px 22px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.035);
 }
 .view-header::before {
   content: "";
@@ -88,8 +92,7 @@ from { opacity: 0; transform: translateY(10px); }
   left: 0;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: linear-gradient(180deg, #bef264, #65a30d);
-  box-shadow: 0 0 14px rgba(163,230,53,0.25);
+  background: #a3e635;
 }
 :is(.wv-shell, .wallet-shell) .view-title {
   font-size: calc((20px) + 1px);
@@ -220,7 +223,7 @@ from { opacity: 0; transform: translateY(10px); }
   max-width: calc(100% - 40px);
   margin: 0 auto 10px;
   padding: 14px 20px;
-  background: linear-gradient(135deg, #a3e635 0%, #84cc16 60%, #65a30d 100%);
+  background: #a3e635;
   border: none;
   border-radius: var(--radius-xs);
   color: var(--accent-contrast);
@@ -234,12 +237,12 @@ from { opacity: 0; transform: translateY(10px); }
   gap: 8px;
   letter-spacing: 0.01em;
   transition: filter 0.18s, transform 0.15s, box-shadow 0.18s;
-  box-shadow: 0 3px 20px var(--accent-shadow);
+  box-shadow: none;
 }
 :is(.wv-shell, .wallet-shell) .btn-primary:hover:not(:disabled), :is(.wv-shell, .wallet-shell) .btn-xev:hover:not(:disabled), :is(.wv-shell, .wallet-shell) .btn-lime:hover:not(:disabled) {
   filter: brightness(1.1);
   transform: translateY(-2px);
-  box-shadow: 0 6px 28px var(--accent-shadow);
+  box-shadow: 0 3px 12px rgba(163,230,53,0.14);
 }
 :is(.wv-shell, .wallet-shell) .btn-primary:disabled, :is(.wv-shell, .wallet-shell) .btn-xev:disabled, :is(.wv-shell, .wallet-shell) .btn-lime:disabled {
   opacity: 0.35;
@@ -577,8 +580,8 @@ from { opacity: 0; transform: translateY(10px); }
 /* ── BALANCE CARD ── */
 .balance-card {
   margin: 0 0 16px;
-  background: linear-gradient(135deg, rgba(132,204,22,0.1) 0%, rgba(34,211,238,0.05) 100%);
-  border: 1px solid rgba(132,204,22,0.22);
+  background: #050605;
+  border: 1px solid rgba(132,204,22,0.3);
   border-radius: var(--radius-lg);
   padding: 20px;
   position: relative;

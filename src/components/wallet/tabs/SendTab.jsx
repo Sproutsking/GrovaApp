@@ -37,14 +37,14 @@ function computeEPBurn(amount) {
 ───────────────────────────────────────────────────────────────── */
 const CSS = `
 /* ── recipient search ── */
-.st-input-row{display:flex;align-items:center;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);border-radius:14px;overflow:visible;position:relative;transition:border-color .2s,box-shadow .2s;}
+.st-input-row{display:flex;align-items:center;background:#050505;border:1px solid rgba(255,255,255,0.16);border-radius:12px;overflow:visible;position:relative;transition:border-color .2s,box-shadow .2s;}
 .st-input-row:focus-within{border-color:rgba(163,230,53,.35);box-shadow:0 0 0 3px rgba(163,230,53,.07);}
 .st-prefix{padding:0 0 0 14px;font-size:calc((16px) + 1px);font-weight:700;color:#a3e635;user-select:none;}
 .st-field{flex:1;padding:14px 12px;background:transparent;border:none;outline:none;font-size:calc((15px) + 1px);color:rgba(255,255,255,.85);font-weight:500;}
 .st-field::placeholder{color:rgba(255,255,255,.2);}
 .st-clear{width:34px;height:34px;margin-right:6px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:none;background:rgba(255,255,255,.05);color:rgba(255,255,255,.3);cursor:pointer;transition:all .15s;}
 .st-clear:hover{background:rgba(239,68,68,.1);color:#f87171;}
-.st-dropdown{position:absolute;top:calc(100% + 8px);left:0;right:0;background:rgba(7,9,12,.98);border:1px solid rgba(163,230,53,.15);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.65);z-index:200;animation:ddIn .18s cubic-bezier(.34,1.56,.64,1);backdrop-filter:blur(24px);}
+.st-dropdown{position:absolute;top:calc(100% + 8px);left:0;right:0;background:#050605;border:1px solid rgba(163,230,53,.3);border-radius:12px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.5);z-index:200;animation:ddIn .18s cubic-bezier(.34,1.56,.64,1);}
 @keyframes ddIn{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
 .st-result{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s;}
 .st-result:last-child{border-bottom:none;}
@@ -56,7 +56,7 @@ const CSS = `
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 
 /* ── recipient card ── */
-.rcpt-card{display:flex;align-items:center;gap:12px;padding:13px 14px;background:rgba(163,230,53,.04);border:1px solid rgba(163,230,53,.18);border-radius:14px;animation:cardIn .25s cubic-bezier(.34,1.56,.64,1);}
+.rcpt-card{display:flex;align-items:center;gap:12px;padding:13px 14px;background:#050605;border:1px solid rgba(163,230,53,.28);border-radius:12px;animation:cardIn .25s cubic-bezier(.34,1.56,.64,1);}
 @keyframes cardIn{from{opacity:0;transform:scale(.96) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .rcpt-name{font-size:calc((15px) + 1px);font-weight:700;color:rgba(255,255,255,.9);display:flex;align-items:center;gap:6px;}
 .rcpt-handle{font-size:calc((12px) + 1px);color:#a3e635;font-family:"DM Mono",monospace;margin-top:3px;}
@@ -66,7 +66,7 @@ const CSS = `
 .rcpt-chg-btn:hover{background:rgba(239,68,68,.07);color:#f87171;border-color:rgba(239,68,68,.15);}
 
 /* ── wallet address card ── */
-.waddr-card{display:flex;align-items:center;gap:12px;padding:13px 14px;background:rgba(34,211,238,.04);border:1px solid rgba(34,211,238,.15);border-radius:14px;animation:cardIn .25s cubic-bezier(.34,1.56,.64,1);}
+.waddr-card{display:flex;align-items:center;gap:12px;padding:13px 14px;background:#050708;border:1px solid rgba(34,211,238,.28);border-radius:12px;animation:cardIn .25s cubic-bezier(.34,1.56,.64,1);}
 .waddr-text{font-size:calc((11px) + 1px);font-family:"DM Mono",monospace;color:rgba(34,211,238,.65);word-break:break-all;line-height:1.6;}
 .waddr-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:100px;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.18);font-size:calc((9px) + 1px);font-weight:700;color:#22d3ee;text-transform:uppercase;letter-spacing:.08em;}
 
@@ -117,13 +117,13 @@ const CSS = `
   font-weight:700;
   letter-spacing:0.01em;
   transition:all .2s cubic-bezier(.4,0,.2,1);
-  box-shadow:0 4px 20px rgba(163,230,53,.2);
-  background:linear-gradient(135deg,#a3e635 0%,#7ec510 100%);
+  box-shadow:none;
+  background:#a3e635;
   color:#0c1800;
 }
 .st-action-btn:hover:not(:disabled){
   transform:translateY(-1px);
-  box-shadow:0 8px 28px rgba(163,230,53,.35);
+  box-shadow:0 3px 12px rgba(163,230,53,.16);
 }
 .st-action-btn:active:not(:disabled){
   transform:translateY(0);

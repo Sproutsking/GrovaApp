@@ -126,45 +126,40 @@ export const GLOBAL_STYLES = `
 
   /* ── Glass cards ── */
   .xg {
-    background: var(--s1);
-    border: 1px solid var(--b1);
+    background-color: #050505;
+    background-image:
+      linear-gradient(rgba(163,230,53,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(163,230,53,0.025) 1px, transparent 1px);
+    background-size: 22px 22px;
+    border: 1px solid rgba(255,255,255,0.14);
     border-radius: var(--r3);
     position: relative;
     overflow: hidden;
   }
   .xg::before {
-    content: '';
-    position: absolute; inset: 0;
-    background: linear-gradient(
-      150deg,
-      rgba(255,255,255,0.035) 0%,
-      rgba(255,255,255,0.006) 35%,
-      transparent 60%
-    );
-    pointer-events: none;
-    border-radius: inherit;
+    content: none;
   }
   .xg-lime {
-    background: linear-gradient(148deg,rgba(163,230,53,0.07) 0%,rgba(132,204,22,0.02) 100%);
-    border-color: var(--lime-ring);
+    background-color: #050605;
+    border-color: rgba(163,230,53,0.32);
   }
   .xg-gold {
-    background: linear-gradient(148deg,rgba(212,168,71,0.08) 0%,rgba(212,168,71,0.02) 100%);
-    border-color: var(--gold-ring);
+    background-color: #080705;
+    border-color: rgba(212,168,71,0.32);
   }
   .xg-click {
     cursor: pointer;
     transition: background .15s, border-color .15s, transform .1s;
   }
   .xg-click:hover {
-    background: var(--s2);
-    border-color: var(--b2);
+    background-color: #0b0c0b;
+    border-color: rgba(255,255,255,0.24);
   }
   .xg-click:active { transform: scale(0.988); }
 
   /* ── Buttons ── */
   .btn-p {
-    background: linear-gradient(135deg, var(--lime) 0%, var(--lime-d) 100%);
+    background: var(--lime);
     color: #060e02;
     font-family: var(--fd);
     font-weight: 800;
@@ -179,23 +174,17 @@ export const GLOBAL_STYLES = `
     justify-content: center;
     gap: 6px;
     transition: all .18s;
-    box-shadow: var(--lime-sh), inset 0 1px 0 rgba(255,255,255,0.2);
+    box-shadow: none;
     position: relative;
     overflow: hidden;
     white-space: nowrap;
   }
   .btn-p::after {
-    content: '';
-    position: absolute;
-    top: 0; left: -100%;
-    width: 55%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
-    transform: skewX(-20deg);
+    content: none;
   }
-  .btn-p:hover::after { left: 160%; transition: left .5s ease; }
   .btn-p:hover {
-    background: linear-gradient(135deg, var(--lime-b) 0%, var(--lime) 100%);
-    box-shadow: 0 8px 28px rgba(163,230,53,0.35);
+    background: var(--lime-b);
+    box-shadow: 0 3px 12px rgba(163,230,53,0.16);
     transform: translateY(-1px);
   }
   .btn-p:active { transform: scale(0.97) translateY(0); }

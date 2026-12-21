@@ -361,6 +361,17 @@ const CSS = `
     border-color: rgba(163,230,53,0.72);
   }
 
+  .ov-act-btn.deposit {
+    background: rgba(212,168,71,0.1);
+    border-color: rgba(212,168,71,0.46);
+    color: #f0d38e;
+  }
+  .ov-act-btn.deposit:hover {
+    background: rgba(212,168,71,0.17);
+    border-color: rgba(212,168,71,0.72);
+    color: #ffe6a9;
+  }
+
   /* Withdraw: red-orange */
   .ov-act-btn.withdraw {
     background: rgba(248,113,113,0.09);
@@ -396,6 +407,7 @@ const CSS = `
     flex-shrink: 0;
   }
   .ov-act-btn.primary .ov-act-icon  { background: rgba(163,230,53,0.16); border-color: rgba(163,230,53,0.22); }
+  .ov-act-btn.deposit .ov-act-icon  { background: rgba(212,168,71,0.14); border-color: rgba(212,168,71,0.28); }
   .ov-act-btn.withdraw .ov-act-icon { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.2); }
   .ov-act-btn.paywave .ov-act-icon  { background: rgba(34,211,238,0.12); border-color: rgba(34,211,238,0.2); }
 
@@ -410,10 +422,10 @@ const CSS = `
   }
 
   /* ── EP balance card ────────────────────────────────────────── */
-  .ov-asset-card{display:flex;align-items:center;gap:13px;padding:14px 16px;border-radius:15px;margin-bottom:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.15);transition:background .18s;position:relative;overflow:visible;}
-  .ov-asset-card:hover{background:rgba(255,255,255,0.065);}
-  .ov-asset-card.xev{border-color:rgba(163,230,53,0.25);background:rgba(163,230,53,0.045);}
-  .ov-asset-card.ep{border-color:rgba(34,211,238,0.24);background:rgba(34,211,238,0.045);}
+  .ov-asset-card{display:flex;align-items:center;gap:13px;padding:14px 16px;border-radius:15px;margin-bottom:8px;background:#050505;border:1px solid rgba(255,255,255,0.16);transition:background .18s,border-color .18s;position:relative;overflow:visible;}
+  .ov-asset-card:hover{background:#0b0c0b;border-color:rgba(255,255,255,0.24);}
+  .ov-asset-card.xev{border-color:rgba(163,230,53,0.32);}
+  .ov-asset-card.ep{border-color:rgba(34,211,238,0.3);}
   .ov-asset-card.flash-xev{animation:ovWaveXEV 0.7s ease;}
   .ov-asset-card.flash-ep{animation:ovWaveEP 0.7s ease;}
   @keyframes ovWaveXEV{0%{box-shadow:0 0 0 0 rgba(163,230,53,0);border-color:rgba(163,230,53,0.12);}30%{box-shadow:0 0 0 6px rgba(163,230,53,0.15);border-color:rgba(163,230,53,0.6);}60%{box-shadow:0 0 0 12px rgba(163,230,53,0.05);border-color:rgba(163,230,53,0.35);}100%{box-shadow:0 0 0 0 rgba(163,230,53,0);border-color:rgba(163,230,53,0.12);}}
@@ -429,8 +441,8 @@ const CSS = `
   .ov-asset-amount.ep{color:#67e8f9;}
   .ov-asset-fiat{font-size:calc((11px) + 1px);color:rgba(255,255,255,0.25);margin-top:3px;font-family:"DM Mono",monospace;}
   .ov-asset-chip{display:inline-block;padding:2px 7px;border-radius:100px;background:rgba(34,211,238,0.14);border:1px solid rgba(34,211,238,0.3);font-size:calc((9px) + 1px);font-weight:800;color:#67e8f9;letter-spacing:0.08em;margin-top:4px;}
-  .ov-paywave-card{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;background:linear-gradient(135deg,rgba(34,211,238,0.07) 0%,rgba(59,130,246,0.05) 100%);border:1px solid rgba(34,211,238,0.15);cursor:pointer;transition:all .2s;margin-bottom:0;}
-  .ov-paywave-card:hover{background:linear-gradient(135deg,rgba(34,211,238,0.11) 0%,rgba(59,130,246,0.08) 100%);border-color:rgba(34,211,238,0.28);transform:translateY(-1px);}
+  .ov-paywave-card{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;background:#050708;border:1px solid rgba(34,211,238,0.28);cursor:pointer;transition:background .2s,border-color .2s;margin-bottom:0;}
+  .ov-paywave-card:hover{background:#090d0e;border-color:rgba(34,211,238,0.42);}
   .ov-pw-logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,#0ea5e9,#3b82f6);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 16px rgba(14,165,233,0.3);}
   .ov-pw-name{font-size:calc((16px) + 1px);font-weight:800;color:rgba(255,255,255,0.9);}
   .ov-pw-desc{font-size:calc((12px) + 1px);color:rgba(255,255,255,0.32);margin-top:2px;}
@@ -590,7 +602,7 @@ export default function OverviewTab({
     { icon: WalletCards, label: "Assets", tab: "assets", variant: "default" },
     { icon: ArrowUpRight,  label: "Send",     tab: "send",     variant: "primary"  },
     { icon: ArrowDownLeft, label: "Receive",  tab: "receive",  variant: "default"  },
-    { icon: Download,      label: "Deposit",  tab: "deposit",  variant: "default"  },
+    { icon: Download,      label: "Deposit",  tab: "deposit",  variant: "deposit"  },
     { icon: ArrowUpToLine, label: "Withdraw", tab: "withdraw", variant: "withdraw" },
   ];
 
@@ -611,6 +623,7 @@ export default function OverviewTab({
         loading={loading}
         hideBalance={hideBalance}
         onToggleHide={() => setHide((h) => !h)}
+        onDeposit={() => setActiveTab("deposit")}
         username={username}
       />
 

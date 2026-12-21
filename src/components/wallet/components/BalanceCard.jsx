@@ -3,7 +3,7 @@
 // Tap the fiat value to open currency picker.
 
 import React, { useRef, useEffect, useState } from "react";
-import { Eye, EyeOff, Zap } from "lucide-react";
+import { Download, Eye, EyeOff, Zap } from "lucide-react";
 
 /* count-up animation */
 function useCountUp(target, ms = 900) {
@@ -24,7 +24,7 @@ function useCountUp(target, ms = 900) {
   return val;
 }
 
-export default function BalanceCard({ balance, loading, hideBalance, onToggleHide, username = "you" }) {
+export default function BalanceCard({ balance, loading, hideBalance, onToggleHide, onDeposit, username = "you" }) {
   const cardRef  = useRef(null);
   const sheenRef = useRef(null);
   const [mounted, setMounted] = useState(false);
@@ -105,6 +105,33 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
         }
         .fiat-btn:hover { background: rgba(132,204,22,0.09); }
         .fiat-btn:active { background: rgba(132,204,22,0.16); }
+        .wallet-balance-deposit {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          min-height: 34px;
+          padding: 0 11px;
+          border: 1px solid rgba(212,168,71,0.62);
+          border-radius: 9px;
+          background: #d4a847;
+          color: #171107;
+          font: 800 11px/1 'Manrope', sans-serif;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background .16s, border-color .16s, transform .16s, box-shadow .16s;
+        }
+        .wallet-balance-deposit:hover {
+          background: #e2bd68;
+          border-color: #e2bd68;
+          box-shadow: 0 3px 12px rgba(212,168,71,.18);
+          transform: translateY(-1px);
+        }
+        .wallet-balance-deposit:active { transform: translateY(0); }
+        .wallet-balance-deposit:focus-visible {
+          outline: 2px solid #f3d58c;
+          outline-offset: 2px;
+        }
       `}</style>
 
       {/* ────── CARD ────── */}
@@ -120,51 +147,16 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
           position: "relative",
           isolation: "isolate",
           overflow: "hidden",
-          background: "linear-gradient(125deg, #121b13 0%, #101512 45%, #1a1809 100%)",
-          border: "1px solid rgba(163,230,53,0.32)",
-          boxShadow: "0 12px 34px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.07)",
+          backgroundColor: "#050605",
+          backgroundImage: "linear-gradient(rgba(163,230,53,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(163,230,53,.055) 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+          border: "1px solid rgba(163,230,53,0.36)",
+          boxShadow: "0 8px 24px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.035)",
           animation: "cardIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both",
         }}
       >
-        {/* ambient glows */}
-        <div style={{ position:"absolute", top:"-70%", left:"-20%", width:"65%", height:"160%",
-          background:"radial-gradient(ellipse, rgba(132,204,22,0.22) 0%, transparent 65%)", pointerEvents:"none" }} />
-        <div style={{ position:"absolute", bottom:"-60%", right:"-8%", width:"50%", height:"140%",
-          background:"radial-gradient(ellipse, rgba(201,162,39,0.17) 0%, transparent 60%)", pointerEvents:"none" }} />
-
-        {/* grid lines */}
-        <svg style={{ position:"absolute", inset:0, width:"100%", height:"100%", borderRadius:15, pointerEvents:"none", opacity:0.75 }}>
-          <defs>
-            <pattern id="cg" width="34" height="34" patternUnits="userSpaceOnUse">
-              <path d="M 34 0 L 0 0 0 34" fill="none" stroke="rgba(163,230,53,0.06)" strokeWidth="1"/>
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#cg)" />
-        </svg>
-
-        {/* scan sweep */}
-        <div style={{
-          position:"absolute", left:0, right:0, height:"32%",
-          background:"linear-gradient(180deg,transparent,rgba(132,204,22,0.028),transparent)",
-          animation:"scanSlide 5.5s ease-in-out infinite", pointerEvents:"none",
-        }} />
-
         {/* mouse sheen */}
         <div ref={sheenRef} style={{ position:"absolute", inset:0, borderRadius:15, pointerEvents:"none" }} />
-
-        {/* top + left edges */}
-        <div style={{ position:"absolute", top:0, left:"7%", right:"7%", height:1,
-          background:"linear-gradient(90deg,transparent,rgba(255,255,255,0.16),transparent)", pointerEvents:"none" }} />
-        <div style={{ position:"absolute", left:0, top:"8%", bottom:"8%", width:1,
-          background:"linear-gradient(180deg,rgba(132,204,22,0.48),rgba(132,204,22,0.07),transparent)", pointerEvents:"none" }} />
-
-        {/* holographic bottom strip */}
-        <div style={{
-          position:"absolute", bottom:0, left:0, right:0, height:2, borderRadius:"0 0 15px 15px",
-          background:"linear-gradient(90deg,transparent,rgba(132,204,22,0.55) 16%,rgba(201,162,39,0.5) 36%,rgba(132,204,22,0.28) 54%,rgba(201,162,39,0.65) 74%,rgba(132,204,22,0.42) 92%,transparent)",
-          backgroundSize:"200% 100%",
-          animation:"holoShift 3s linear infinite",
-        }} />
 
         {/* ── CONTENT ROW ── */}
         <div style={{
@@ -179,7 +171,7 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
           <div style={{ display:"flex", flexDirection:"column", alignItems:"center", gap:5, flexShrink:0 }}>
             <div style={{
               width: 32, height: 32, borderRadius: 8,
-              background: "linear-gradient(135deg,rgba(132,204,22,0.18),rgba(132,204,22,0.05))",
+              background: "rgba(132,204,22,0.12)",
               border: "1px solid rgba(132,204,22,0.26)",
               display: "flex", alignItems: "center", justifyContent: "center",
               color: "#a3e635",
@@ -218,7 +210,7 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
           </div>
 
           {/* RIGHT — visibility control */}
-          <div style={{ display:"flex",alignItems:"center",flexShrink:0 }}>
+          <div style={{ display:"flex",flexDirection:"column",alignItems:"flex-end",gap:8,flexShrink:0 }}>
             <button
               onClick={onToggleHide}
               type="button"
@@ -235,6 +227,17 @@ export default function BalanceCard({ balance, loading, hideBalance, onToggleHid
             >
               {hideBalance ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
+            {onDeposit && (
+              <button
+                type="button"
+                className="wallet-balance-deposit"
+                onClick={onDeposit}
+                aria-label="Deposit"
+              >
+                <Download size={13} strokeWidth={2.5} />
+                Deposit
+              </button>
+            )}
           </div>
 
         </div>

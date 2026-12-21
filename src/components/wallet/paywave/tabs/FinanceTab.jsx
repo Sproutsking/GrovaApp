@@ -121,8 +121,10 @@ function Stake2EarnView({ pwBalance, onBack, onSuccess }) {
         <div className="xf-section xf-stack">
           {/* Active stake card */}
           <div style={{ borderRadius:14,
-            background:"linear-gradient(140deg,rgba(163,230,53,0.1),rgba(168,85,247,0.07))",
-            border:"1px solid rgba(163,230,53,0.18)", padding:16 }}>
+            backgroundColor:"#050605",
+            backgroundImage:"linear-gradient(rgba(163,230,53,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(163,230,53,.035) 1px,transparent 1px)",
+            backgroundSize:"22px 22px",
+            border:"1px solid rgba(163,230,53,0.28)", padding:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:9, marginBottom:12 }}>
               <div style={{ width:36, height:36, borderRadius:"50%",
                 background:"linear-gradient(135deg,#a3e635,#65a30d)",
@@ -861,7 +863,9 @@ export default function FinanceTab({ pwBalance, setPage }) {
 
       {/* Stake teaser */}
       <div style={{ borderRadius:13,
-        background:"linear-gradient(140deg,rgba(168,85,247,0.09),rgba(163,230,53,0.05))",
+        backgroundColor:"#070607",
+        backgroundImage:"linear-gradient(rgba(168,85,247,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(168,85,247,.035) 1px,transparent 1px)",
+        backgroundSize:"22px 22px",
         border:"1px solid rgba(168,85,247,0.17)", padding:"13px 13px",
         cursor:"pointer" }} onClick={()=>setPage("invest")}>
         <div style={{ display:"flex", alignItems:"center", gap:9, marginBottom:7 }}>
