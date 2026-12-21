@@ -3,11 +3,7 @@ jest.mock("../../services/config/supabase", () => ({
     functions: {
       invoke: jest.fn(),
     },
-    storage: {
-      from: jest.fn(() => ({
-        getPublicUrl: jest.fn(() => ({ data: { publicUrl: "https://storage.example/audio.mp3" } })),
-      })),
-    },
+    from: jest.fn(),
   },
 }));
 
@@ -24,11 +20,16 @@ import {
 beforeEach(() => {
   supabase.functions.invoke.mockResolvedValue({
     data: {
+      r2Configured: true,
       sounds: [{
-        id: "catalog-track",
+        id: "r2:track-one.mp3",
         name: "Track One",
         url: "https://cdn.example/track.mp3",
         duration: null,
+      }, {
+        id: "catalog-track",
+        name: "Unapproved database track",
+        url: "https://cdn.example/unapproved.mp3",
       }],
     },
     error: null,
@@ -95,9 +96,11 @@ it("shows tracks returned by the library without waiting for audio metadata prob
 
   expect(await screen.findByText("Track One")).toBeTruthy();
   expect(screen.getByText("All Sounds (1)")).toBeTruthy();
+  expect(screen.queryByText("Unapproved database track")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Trending|Pop|Hip-Hop|R&B|Afrobeats|Electronic|Chill/ })).toBeNull();
 });
 
-it("explains when R2 is not connected and only database catalog entries are shown", async () => {
+it("explains when the R2 bucket is not connected", async () => {
   supabase.functions.invoke.mockResolvedValue({
     data: {
       r2Configured: false,
@@ -117,5 +120,23 @@ it("explains when R2 is not connected and only database catalog entries are show
 
   fireEvent.click(screen.getByRole("button", { name: /add sound/i }));
 
-  expect(await screen.findByText(/only sounds registered in the database are shown/i)).toBeTruthy();
+  expect(await screen.findByText(/R2 is not connected/i)).toBeTruthy();
+  expect(screen.queryByText("Track One")).toBeNull();
+});
+
+it("does not fall back to unverified database tracks when the R2 function is unavailable", async () => {
+  supabase.functions.invoke.mockResolvedValue({
+    data: null,
+    error: { message: "Function unavailable" },
+  });
+  render(
+    <SoundGalleryProvider>
+      <AddSoundButton context="reel" />
+    </SoundGalleryProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /add sound/i }));
+
+  expect(await screen.findByText(/Function unavailable/)).toBeTruthy();
+  expect(supabase.from).not.toHaveBeenCalled();
 });
