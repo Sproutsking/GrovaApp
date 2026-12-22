@@ -43,4 +43,27 @@ describe("service worker registration modes", () => {
       expect.objectContaining({ scope: "/", updateViaCache: "none" }),
     );
   });
+
+  it("notifies the app about a waiting update without activating it automatically", async () => {
+    jest.useFakeTimers();
+    const waitingWorker = { postMessage: jest.fn() };
+    const registration = {
+      scope: "/",
+      update: jest.fn().mockResolvedValue(),
+      waiting: waitingWorker,
+      installing: null,
+      addEventListener: jest.fn(),
+    };
+    navigator.serviceWorker.register.mockResolvedValue(registration);
+    const onUpdate = jest.fn();
+    const { register } = await import("./serviceWorkerRegistration");
+
+    register({ onUpdate });
+    window.dispatchEvent(new Event("load"));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onUpdate).toHaveBeenCalledWith(registration);
+    expect(waitingWorker.postMessage).not.toHaveBeenCalled();
+  });
 });

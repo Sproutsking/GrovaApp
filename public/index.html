@@ -172,17 +172,33 @@
         display: block;
       }
       #xv-boot-recovery p {
-        margin: 0 0 14px;
+        margin: 0 0 16px;
+        color: #d7e4cf;
+        font-size: 14px;
+        line-height: 1.6;
       }
-      #xv-boot-recovery button {
+      .xv-boot-recovery-actions {
+        display: flex;
+        justify-content: center;
+        gap: 9px;
+      }
+      .xv-boot-recovery-actions button {
         min-height: 44px;
-        padding: 0 20px;
-        border: 0;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #a8e63d, #60a513);
-        color: #051100;
-        font: 700 14px system-ui, -apple-system, sans-serif;
+        padding: 0 16px;
+        border: 1px solid rgba(255,255,255,.16);
+        border-radius: 12px;
+        background: rgba(255,255,255,.06);
+        color: #e8f2e1;
+        font: 700 13px system-ui, -apple-system, sans-serif;
+        cursor: pointer;
       }
+      .xv-boot-recovery-actions .xv-boot-recovery-retry {
+        border-color: #b7ed68;
+        background: #a3e635;
+        color: #11170a;
+      }
+      .xv-boot-recovery-actions button:focus-visible { outline: 2px solid #d9f99d; outline-offset: 3px; }
+      @media (max-width: 420px) { .xv-boot-recovery-actions { flex-direction: column; } }
 
       .xv-premium-splash {
         position: fixed;
@@ -337,73 +353,21 @@
         display: flex;
         animation: xv_slideUp 0.4s cubic-bezier(0.23, 1, 0.32, 1);
       }
-
-      /* ── SW update banner ── */
-      #xv-update {
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        background: rgba(0, 0, 0, 0.97);
-        backdrop-filter: blur(24px);
-        -webkit-backdrop-filter: blur(24px);
-        border-top: 1px solid rgba(168, 230, 61, 0.14);
-        padding: 16px 20px;
-        padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-        z-index: 10000;
-        display: none;
-      }
-      #xv-update.show {
-        display: block;
-        animation: xv_slideUp 0.38s cubic-bezier(0.23, 1, 0.32, 1);
-      }
-      .xvu-inner {
-        max-width: 500px;
-        margin: 0 auto;
-        display: flex;
-        align-items: center;
-        gap: 14px;
-      }
-      .xvu-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
+      .xvi-text { flex: 1; min-width: 0; }
+      .xvi-title { color: #f1f5ed; font-size: 13px; font-weight: 800; line-height: 1.3; }
+      .xvi-subtitle { margin-top: 3px; color: #9ba795; font-size: 11px; line-height: 1.4; }
+      .xvi-btn {
         flex-shrink: 0;
-        background: linear-gradient(135deg, #a8e63d, #4d8800);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 18px;
-      }
-      .xvu-text {
-        flex: 1;
-      }
-      .xvu-title {
-        font-size: 14px;
-        font-weight: 600;
-        color: #e6ebe6;
-        margin-bottom: 2px;
-      }
-      .xvu-sub {
-        font-size: 12px;
-        color: #4a6a2a;
-      }
-      .xvu-btn {
-        padding: 10px 20px;
-        border-radius: 100px;
-        border: none;
-        font-size: 13px;
-        font-weight: 700;
+        min-height: 38px;
+        padding: 0 14px;
+        border: 1px solid rgba(190,242,100,.7);
+        border-radius: 11px;
+        background: #a3e635;
+        color: #11170a;
+        font: 800 12px system-ui, -apple-system, sans-serif;
         cursor: pointer;
-        background: linear-gradient(135deg, #a8e63d, #5a9a10);
-        color: #040604;
-        font-family: inherit;
-        transition: transform 0.15s;
-        flex-shrink: 0;
       }
-      .xvu-btn:hover {
-        transform: scale(1.04);
-      }
+      .xvi-btn:focus-visible, .xvi-dismiss:focus-visible { outline: 2px solid #d9f99d; outline-offset: 3px; }
 
       /* ── Snooze picker buttons ── */
       .xvc-snooze-btn {
@@ -525,9 +489,12 @@
             <div class="liquid-abs liquid-sheen"></div>
             <img class="liquid-abs liquid-logo" src="/logo192.png" alt="" fetchpriority="high" loading="eager" decoding="sync" />
           </div>
-          <div id="xv-boot-recovery" role="alert" aria-live="assertive">
-            <p id="xv-boot-recovery-message">Xeevia is taking longer than expected to start. Check your connection or reload the app.</p>
-            <button type="button" onclick="window.location.reload()">Reload app</button>
+          <div id="xv-boot-recovery" role="status" aria-live="polite">
+            <p id="xv-boot-recovery-message">We’re taking a little longer to get things ready. Your session is safe; we’ll continue as soon as everything is connected.</p>
+            <div class="xv-boot-recovery-actions">
+              <button type="button" onclick="window.__xvDismissBootRecovery()">Keep waiting</button>
+              <button type="button" class="xv-boot-recovery-retry" onclick="window.location.reload()">Refresh app</button>
+            </div>
           </div>
         </div>
       </div>
@@ -540,9 +507,14 @@
         if (recoveryMessage && message) recoveryMessage.textContent = message;
         splash.classList.add("xv-boot-recovery-visible");
       };
+      window.__xvDismissBootRecovery = function () {
+        var splash = document.getElementById("xv-boot-splash");
+        if (splash) splash.classList.remove("xv-boot-recovery-visible");
+        delete window.__xvDismissBootRecovery;
+      };
       window.__xvBootRecoveryTimer = window.setTimeout(function () {
         window.__xvShowBootRecovery();
-      }, 12000);
+      }, 20000);
       window.addEventListener("error", function (event) {
         var target = event.target;
         if (!target || target.tagName !== "SCRIPT" || !target.src) return;
@@ -551,7 +523,7 @@
         } catch (_) {
           return;
         }
-        window.__xvShowBootRecovery("Xeevia could not load an app file. Check your connection, then reload.");
+        window.__xvShowBootRecovery("We couldn’t load part of Xeevia. Check your connection and try refreshing the app.");
       }, true);
       window.__xvHideBootSplash = function () {
         var splash = document.getElementById("xv-boot-splash");
@@ -562,13 +534,14 @@
           splash.remove();
           delete window.__xvHideBootSplash;
           delete window.__xvShowBootRecovery;
+          delete window.__xvDismissBootRecovery;
           delete window.__xvBootRecoveryTimer;
         }, 250);
       };
     </script>
 
     <!-- Update card — smart snooze flow -->
-    <div id="xv-update-card" role="complementary" aria-label="Update Xeevia">
+    <div id="xv-update-card" role="status" aria-live="polite" aria-label="Update Xeevia">
       <div
         id="xvc-main"
         style="display: flex; align-items: center; gap: 14px; width: 100%"
@@ -577,9 +550,10 @@
           <img src="/logo192.png" alt="Xeevia" style="width:16px;height:16px;object-fit:contain"/>
         </div>
         <div class="xvi-text">
-          <div class="xvi-title">Update available for Xeevia</div>
+          <div class="xvi-title">You have a new Xeevia update</div>
+          <div class="xvi-subtitle">New features and improvements are ready when you are.</div>
         </div>
-        <button id="xvc-update-btn" class="xvi-btn">Update</button>
+        <button id="xvc-update-btn" class="xvi-btn">Update now</button>
         <button
           id="xvc-later-btn"
           class="xvi-dismiss"
@@ -618,36 +592,8 @@
       </div>
     </div>
 
-    <!-- SW update banner -->
-    <div id="xv-update" role="alert" aria-live="polite">
-      <div class="xvu-inner">
-        <div class="xvu-icon" aria-hidden>✦</div>
-        <div class="xvu-text">
-          <div class="xvu-title">New version ready</div>
-          <div class="xvu-sub">Tap to get the latest features</div>
-        </div>
-        <button id="xv-update-btn" class="xvu-btn">Update</button>
-      </div>
-    </div>
-
     <script>
       (function () {
-        // ── Detect standalone mode ──────────────────────────────────────────
-        function isStandalone() {
-          return (
-            window.matchMedia("(display-mode: standalone)").matches ||
-            window.matchMedia("(display-mode: fullscreen)").matches ||
-            window.navigator.standalone === true ||
-            document.referrer.includes("android-app://")
-          );
-        }
-
-        document
-          .getElementById("xv-update-btn")
-          .addEventListener("click", function () {
-            window.location.reload();
-          });
-
         // ── Update card with smart snooze ───────────────────────────────────
         var UPDATE_SNOOZE_KEY = "xv_update_snooze_until";
 
@@ -660,34 +606,33 @@
         );
 
         function doUpdate() {
-          // SET FLAG FIRST - before any async code
           try { 
             localStorage.setItem("xv_update_in_progress", "1");
             localStorage.setItem("xv_update_timestamp", String(Date.now()));
+          } catch(e) {}
+          window.__xvUpdateRequested = true;
+          try {
+            sessionStorage.setItem("xv_sw_update_requested", "1");
           } catch(e) {}
           
           if (navigator.serviceWorker && !isLocalhost) {
             navigator.serviceWorker.getRegistration().then(function (reg) {
               if (reg && reg.waiting) {
                 reg.waiting.postMessage({ type: "SKIP_WAITING" });
+                return;
               }
+              delete window.__xvUpdateRequested;
+              try { sessionStorage.removeItem("xv_sw_update_requested"); } catch(e) {}
+              window.location.reload();
+            }).catch(function () {
+              delete window.__xvUpdateRequested;
+              try { sessionStorage.removeItem("xv_sw_update_requested"); } catch(e) {}
+              window.location.reload();
             });
-          }
-          if ("caches" in window) {
-            caches
-              .keys()
-              .then(function (keys) {
-                return Promise.all(
-                  keys.map(function (k) {
-                    return caches.delete(k);
-                  }),
-                );
-              })
-              .then(function () {
-                window.location.reload(true);
-              });
           } else {
-            window.location.reload(true);
+            delete window.__xvUpdateRequested;
+            try { sessionStorage.removeItem("xv_sw_update_requested"); } catch(e) {}
+            window.location.reload();
           }
         }
         (function() {

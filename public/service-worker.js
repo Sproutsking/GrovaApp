@@ -672,7 +672,16 @@ self.addEventListener("notificationclick", (event) => {
       const acceptUrl = data.call_id
         ? `/messages?accept_call=${encodeURIComponent(data.call_id)}`
         : "/messages";
-      event.waitUntil(_focusOrOpen(acceptUrl));
+      event.waitUntil(
+        _focusOrOpen(acceptUrl).then((client) => {
+          if (client) {
+            client.postMessage({
+              type: "CALL_ACCEPTED_FROM_NOTIFICATION",
+              data: { call_id: data.call_id },
+            });
+          }
+        }),
+      );
       return;
     }
     if (action === "decline") {
@@ -692,7 +701,13 @@ self.addEventListener("notificationclick", (event) => {
       );
       return;
     }
-    event.waitUntil(_focusOrOpen("/messages"));
+    event.waitUntil(
+      _focusOrOpen("/messages").then((client) => {
+        if (client) {
+          client.postMessage({ type: "NOTIFICATION_CLICKED", url: "/messages", data });
+        }
+      }),
+    );
     return;
   }
 
@@ -810,15 +825,6 @@ async function _focusOrOpen(url) {
     try {
       await existing.focus();
     } catch (_) {}
-    if (existing.url !== absoluteUrl) {
-      try {
-        await existing.navigate(absoluteUrl);
-      } catch (_) {
-        try {
-          existing.postMessage({ type: "SW_NAVIGATE", url });
-        } catch (_2) {}
-      }
-    }
     return existing;
   }
 

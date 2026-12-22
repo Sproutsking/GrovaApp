@@ -629,7 +629,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
         setDeepLinkTarget({ type: "profile", id: targetId });
         setMountedTabs((p) => new Set([...p, "search"]));
       }
-    } else if (path === "/account") {
+    } else if (pathname === "/account") {
       setActiveTab("account");
       setMountedTabs((p) => new Set([...p, "account"]));
     }
@@ -644,7 +644,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
     const isAppLink = /^\/(post|reel|story|profile|community|invite)\//.test(path);
-    if (isAppLink || (path === "/messages" && params.has("openUser"))) {
+    if (isAppLink || path === "/account" || path === "/messages") {
       handleNotificationNavigate(window.location.href);
       return;
     }

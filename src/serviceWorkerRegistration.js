@@ -69,6 +69,14 @@ function _registerSW(swUrl, config) {
     })
     .then((registration) => {
       console.log("[SWReg] ✅ Registered, scope:", registration.scope);
+      let updateNoticeSent = false;
+      const notifyUpdateAvailable = () => {
+        if (updateNoticeSent || !registration.waiting) return;
+        updateNoticeSent = true;
+        if (typeof config?.onUpdate === "function") {
+          config.onUpdate(registration);
+        }
+      };
 
       // Signal to pushService that registration is complete
       window.dispatchEvent(
@@ -81,10 +89,10 @@ function _registerSW(swUrl, config) {
       // Hourly update check
       setInterval(() => registration.update().catch(() => {}), 3_600_000);
 
-      // Waiting SW found on page load — notify app, let user decide
+      // Keep updates waiting until the user chooses to apply them.
       if (registration.waiting) {
-        console.log("[SWReg] Waiting SW found on load");
-        registration.waiting.postMessage({ type: "SKIP_WAITING" });
+        console.log("[SWReg] Update ready — waiting for user action");
+        notifyUpdateAvailable();
       }
 
       // Watch for newly installed SWs
@@ -98,8 +106,8 @@ function _registerSW(swUrl, config) {
           if (newWorker.state !== "installed") return;
 
           if (navigator.serviceWorker.controller) {
-            console.log("[SWReg] New SW installed, waiting to activate");
-            newWorker.postMessage({ type: "SKIP_WAITING" });
+            console.log("[SWReg] Update installed — waiting for user action");
+            notifyUpdateAvailable();
           } else {
             console.log("[SWReg] First install — offline cache ready");
             if (typeof config?.onSuccess === "function") {
@@ -109,17 +117,20 @@ function _registerSW(swUrl, config) {
         });
       });
 
-      // Reload when new SW takes controller.
-      // sessionStorage flag survives the reload so we don't loop.
+      // Only reload the tab where the user explicitly requested the update.
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (config?.pushOnly) return;
-        const FLAG = "xv_sw_controller_changed";
-        if (sessionStorage.getItem(FLAG)) {
+        const FLAG = "xv_sw_update_requested";
+        let updateRequested = window.__xvUpdateRequested === true;
+        try {
+          updateRequested = updateRequested || sessionStorage.getItem(FLAG) === "1";
           sessionStorage.removeItem(FLAG);
-          return;
+        } catch (error) {
+          console.warn("[SWReg] Could not read update request state:", error);
         }
-        sessionStorage.setItem(FLAG, "1");
-        console.log("[SWReg] New SW took control — reloading for fresh content");
+        if (!updateRequested) return;
+        delete window.__xvUpdateRequested;
+        console.log("[SWReg] User requested update — loading fresh content");
         window.location.reload();
       });
     })

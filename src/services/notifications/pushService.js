@@ -58,6 +58,9 @@ class EventBus {
       }
     });
   }
+  hasListeners(event) {
+    return Boolean(this._map.get(event)?.size);
+  }
 }
 
 // ── VAPID key → Uint8Array (for legacy support) ────────────────────────────
@@ -92,6 +95,8 @@ let _bridgeAttached = false;
 let _visibilityListenerAdded = false;
 let _lastProvider = null;
 let _lastSubscriptionError = null;
+const _pendingNotificationClicks = [];
+const _pendingAcceptedCalls = [];
 
 // ── SW registration ───────────────────────────────────────────────────────────
 async function _getReg() {
@@ -129,11 +134,22 @@ function _attachBridge() {
         break;
 
       case "NOTIFICATION_CLICKED":
-        _bus.emit("notification_clicked", { url: msg.url, data: msg.data });
+        {
+          const click = { url: msg.url, data: msg.data };
+          if (_bus.hasListeners("notification_clicked")) {
+            _bus.emit("notification_clicked", click);
+          } else {
+            _pendingNotificationClicks.push(click);
+          }
+        }
         break;
 
       case "CALL_ACCEPTED_FROM_NOTIFICATION":
-        _bus.emit("call_accepted_from_notification", msg.data);
+        if (_bus.hasListeners("call_accepted_from_notification")) {
+          _bus.emit("call_accepted_from_notification", msg.data);
+        } else {
+          _pendingAcceptedCalls.push(msg.data);
+        }
         break;
 
       case "CALL_DECLINED_FROM_NOTIFICATION":
@@ -156,8 +172,14 @@ function _attachBridge() {
         break;
 
       case "SW_NAVIGATE":
-        if (msg.url)
-          _bus.emit("notification_clicked", { url: msg.url, data: {} });
+        if (msg.url) {
+          const click = { url: msg.url, data: {} };
+          if (_bus.hasListeners("notification_clicked")) {
+            _bus.emit("notification_clicked", click);
+          } else {
+            _pendingNotificationClicks.push(click);
+          }
+        }
         break;
 
       case "SW_POISON_PILL_RELOAD":
@@ -438,7 +460,22 @@ export const pushService = {
   },
 
   on(event, fn) {
-    return _bus.on(event, fn);
+    const unsubscribe = _bus.on(event, fn);
+    const pendingEvents = event === "notification_clicked"
+      ? _pendingNotificationClicks
+      : event === "call_accepted_from_notification"
+        ? _pendingAcceptedCalls
+        : null;
+    if (pendingEvents?.length) {
+      pendingEvents.splice(0).forEach((payload) => {
+        try {
+          fn(payload);
+        } catch (error) {
+          console.error(`[Push] ${event} handler threw:`, error);
+        }
+      });
+    }
+    return unsubscribe;
   },
   _emit(event, data) {
     _bus.emit(event, data);

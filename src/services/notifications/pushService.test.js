@@ -19,4 +19,46 @@ describe('pushService firebase config gating', () => {
 
     expect(pushService.getStatus().firebaseConfigured).toBe(false);
   });
+
+  it("delivers notification clicks received before the app subscribed", async () => {
+    const originalServiceWorker = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+    const listeners = {};
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        ready: new Promise(() => {}),
+        addEventListener: jest.fn((eventName, listener) => {
+          listeners[eventName] = listener;
+        }),
+        controller: null,
+      },
+    });
+
+    try {
+      jest.resetModules();
+      const { pushService } = await import("./pushService");
+      pushService.attachBridgeEarly();
+      listeners.message({
+        data: {
+          type: "NOTIFICATION_CLICKED",
+          url: "/messages?openUser=sender-1",
+          data: { type: "dm" },
+        },
+      });
+
+      const onClick = jest.fn();
+      pushService.on("notification_clicked", onClick);
+
+      expect(onClick).toHaveBeenCalledWith({
+        url: "/messages?openUser=sender-1",
+        data: { type: "dm" },
+      });
+    } finally {
+      if (originalServiceWorker) {
+        Object.defineProperty(navigator, "serviceWorker", originalServiceWorker);
+      } else {
+        delete navigator.serviceWorker;
+      }
+    }
+  });
 });

@@ -674,13 +674,34 @@ function showAppPrompt({ type, message, detail }) {
         updatePromptShown = true;
         clearPromptSchedule("update");
         localStorage.setItem("xv_update_timestamp", String(Date.now()));
+        window.__xvUpdateRequested = true;
+        try {
+          sessionStorage.setItem("xv_sw_update_requested", "1");
+        } catch (error) {
+          console.warn("[PWA] Could not persist update request state:", error);
+        }
         navigator.serviceWorker?.getRegistration?.().then((registration) => {
           if (registration?.waiting) {
             registration.waiting.postMessage({ type: "SKIP_WAITING" });
             return;
           }
+          delete window.__xvUpdateRequested;
+          try {
+            sessionStorage.removeItem("xv_sw_update_requested");
+          } catch (error) {
+            console.warn("[PWA] Could not clear update request state:", error);
+          }
           window.location.reload();
-        }).catch(() => window.location.reload());
+        }).catch((error) => {
+          console.warn("[PWA] Could not activate the waiting update:", error);
+          delete window.__xvUpdateRequested;
+          try {
+            sessionStorage.removeItem("xv_sw_update_requested");
+          } catch (storageError) {
+            console.warn("[PWA] Could not clear update request state:", storageError);
+          }
+          window.location.reload();
+        });
       });
     } else if (type === "push") {
       closeBanner(async () => {
@@ -809,11 +830,10 @@ window.addEventListener("sw:registered", (event) => {
       console.log("[App] Update card already shown recently this session, skipping duplicate prompt");
       return;
     }
+    sessionStorage.setItem(UPDATE_SHOWN_STORAGE_KEY, String(Date.now()));
   } catch (e) {}
 
-  if (!updatePromptShown && isPromptDue("update")) {
-    queuePrompt("update", "A fresh update is available. Refresh now to get the latest experience.");
-  }
+  window.__xvShowUpdate?.();
 });
 
 window.addEventListener("xv:request_account_switch", () => {
@@ -843,7 +863,6 @@ if (process.env.NODE_ENV === "development") {
 } else {
   serviceWorkerRegistration.register({
     onUpdate: (registration) => {
-      // Don't show update card if we just performed an update
       try {
         const updateTime = localStorage.getItem("xv_update_timestamp");
         if (updateTime && (Date.now() - Number(updateTime)) < 15000) {
@@ -852,14 +871,12 @@ if (process.env.NODE_ENV === "development") {
         }
       } catch (e) {}
 
-      const lastShown = sessionStorage.getItem("xv_update_shown");
-      if (lastShown && Date.now() - Number(lastShown) < 60_000) return;
-      sessionStorage.setItem("xv_update_shown", String(Date.now()));
-
-      if (registration?.waiting) {
-        try {
-          registration.waiting.postMessage({ type: "SKIP_WAITING" });
-        } catch (_) {}
+      try {
+        const lastShown = sessionStorage.getItem("xv_update_shown");
+        if (lastShown && Date.now() - Number(lastShown) < 60_000) return;
+        sessionStorage.setItem("xv_update_shown", String(Date.now()));
+      } catch (error) {
+        console.warn("[SWReg] Could not persist update notice state:", error);
       }
 
       if (typeof window.__xvShowUpdate === "function") {
@@ -868,7 +885,6 @@ if (process.env.NODE_ENV === "development") {
       }
 
       window.dispatchEvent(new CustomEvent("sw:registered", { detail: { registration } }));
-      return;
     },
 
     onSuccess: () => {
