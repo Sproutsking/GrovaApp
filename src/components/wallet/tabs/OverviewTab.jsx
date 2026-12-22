@@ -188,15 +188,17 @@ const CSS = `
   @keyframes ovMoreIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
   .ov-act-btn.more .ov-more-chevron { transition: transform .18s ease; }
   .ov-act-btn.more[aria-expanded="true"] .ov-more-chevron { transform: rotate(180deg); }
+  .ov-act-btn.more .ov-more-chevron {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    opacity: .55;
+  }
   @media(max-width:767px) {
     .ov-actions { gap: 6px; }
     .ov-more-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 8px; }
     .ov-actions .ov-act-btn,
-    .ov-more-actions .ov-act-btn { width: 100%; min-width: 0; gap: 5px; padding: 5px 4px; }
-    .ov-act-icon { width: 25px; height: 25px; border-radius: 7px; }
-    .ov-act-icon svg { width: 15px; height: 15px; }
-    .ov-act-label { font-size: 10px; }
-    .ov-more-actions .ov-act-btn { justify-content: flex-start; padding: 7px 8px; }
+    .ov-more-actions .ov-act-btn { width: 100%; min-width: 0; padding: 8px 5px; }
   }
 
   .ov-section-switcher {
@@ -272,13 +274,14 @@ const CSS = `
   .ov-act-btn {
     display: inline-flex;
     flex: 0 0 auto;
-    flex-direction: row;
+    position: relative;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    min-height: 44px;
+    gap: 7px;
+    min-height: 76px;
     max-width: 100%;
-    padding: 6px 14px;
+    padding: 10px 9px;
     border-radius: 12px;
     border: 1px solid rgba(255,255,255,0.28);
     background: rgba(255,255,255,0.07);
@@ -338,8 +341,8 @@ const CSS = `
 
   /* Icon circle */
   .ov-act-icon {
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     border-radius: 9px;
     display: inline-flex;
     align-items: center;
@@ -356,7 +359,7 @@ const CSS = `
   .ov-act-label {
     font-size: 13px;
     font-weight: 750;
-    text-align: left;
+    text-align: center;
     line-height: 1.25;
     white-space: nowrap;
     flex-shrink: 0;
