@@ -82,6 +82,26 @@ describe("admin team dashboard", () => {
     });
   });
 
+  it("does not offer admin addition to non-CEO users, even with add_team permission", () => {
+    render(
+      <TeamSection
+        adminData={{ role: "super_admin", user_id: "admin-profile", permissions: ["add_team"] }}
+        teamMgmt={{
+          team: [],
+          loading: false,
+          error: null,
+          load: jest.fn(),
+          searchUsers: jest.fn(),
+          addMember: jest.fn(),
+          removeMember: jest.fn(),
+          updateRole: jest.fn(),
+        }}
+      />
+    );
+
+    expect(screen.queryByRole("button", { name: "Add Member" })).toBeNull();
+  });
+
   it("shows a real online count and lists recently seen admins", () => {
     render(
       <AdminOnlinePanel

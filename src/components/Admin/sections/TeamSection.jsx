@@ -120,9 +120,9 @@ export default function TeamSection({ adminData, teamMgmt }) {
     updateRole,
   } = teamMgmt;
 
-  const canAdd    = can(adminData, PERMISSIONS.ADD_TEAM);
-  const canRemove = can(adminData, PERMISSIONS.REMOVE_TEAM);
   const isCEO     = adminData?.role === "ceo_owner";
+  const canAdd    = isCEO;
+  const canRemove = can(adminData, PERMISSIONS.REMOVE_TEAM);
 
   const [search, setSearch]           = useState("");
   const [showAdd, setShowAdd]         = useState(false);
