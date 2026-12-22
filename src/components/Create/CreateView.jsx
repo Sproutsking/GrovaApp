@@ -958,7 +958,7 @@ const CreateViewContent = ({
         {activeTab === "post" && (
           <div className="create-form">
 
-            <div className="form-group">
+            <div className="form-group create-post-type-group">
               <label className="form-label"><Wand2 size={12} /> Post Type</label>
               <div className="post-type-toggle">
                 <button className={`toggle-btn${!useTextCard ? " active" : ""}`}

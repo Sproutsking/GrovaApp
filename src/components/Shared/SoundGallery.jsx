@@ -14,6 +14,7 @@ import React, {
   memo,
   useMemo,
 } from "react";
+import { createPortal } from "react-dom";
 import { Music2, RefreshCw } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
 
@@ -227,12 +228,13 @@ export function SoundGalleryProvider({ children }) {
   return (
     <SoundCtx.Provider value={{ open, selected, openGallery, closeGallery, handleSelect, clearSound }}>
       {children}
-      {open && (
+      {open && typeof document !== "undefined" && createPortal(
         <SoundGalleryModal
           context={ctxRef.current}
           onSelect={handleSelect}
           onClose={closeGallery}
-        />
+        />,
+        document.body,
       )}
     </SoundCtx.Provider>
   );
@@ -270,19 +272,28 @@ const WaveBars = memo(({ playing, color = "#84cc16", size = "md", bars = 12 }) =
 WaveBars.displayName = "WaveBars";
 
 // ── Song Avatar ───────────────────────────────────────────────────────────────
-const SongAvatar = memo(({ name, size = 40 }) => {
+const SongAvatar = memo(({ name, artworkUrl, size = 40 }) => {
   const [c1, c2] = songColor(name);
-  const letter = extractTitle(name).charAt(0).toUpperCase() || "♪";
+  const [failedArtworkUrl, setFailedArtworkUrl] = useState(null);
+  const showArtwork = artworkUrl && failedArtworkUrl !== artworkUrl;
+
   return (
     <div style={{
       width: size, height: size, borderRadius: size * 0.28,
       background: `linear-gradient(135deg, ${c1}, ${c2})`,
       display: "flex", alignItems: "center", justifyContent: "center",
-      flexShrink: 0, fontSize: (size * 0.38) + 1, fontWeight: 800,
-      color: "rgba(255,255,255,0.9)", letterSpacing: "-0.5px",
+      flexShrink: 0, overflow: "hidden",
       boxShadow: `0 2px 8px ${c1}40`,
     }}>
-      {letter}
+      {showArtwork
+        ? <img
+            src={artworkUrl}
+            alt={`${extractTitle(name)} artwork`}
+            loading="lazy"
+            onError={() => setFailedArtworkUrl(artworkUrl)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        : <Music2 size={size * 0.42} aria-hidden="true" style={{ color: "rgba(255,255,255,.85)" }} />}
     </div>
   );
 });
@@ -300,22 +311,29 @@ const SongRow = memo(({ song, isPlaying, isSelected, onPlay, onSelect }) => {
   const title  = extractTitle(song.name);
   const artist = extractArtist(song.name) || "Grova Library";
   const hasUrl = !!song.url;
+  const previewLabel = `${isPlaying ? "Pause" : "Play"} preview of ${title}`;
 
   return (
     <div
       className={`sg4-row${isSelected ? " sg4-row--sel" : ""}${isPlaying ? " sg4-row--play" : ""}${!hasUrl ? " sg4-row--nourl" : ""}`}
-      onClick={hasUrl ? onPlay : undefined}
     >
       {/* Album art */}
-      <div className="sg4-row-art">
-        {isPlaying ? (
-          <div className="sg4-row-art-playing">
+      <button
+        type="button"
+        className="sg4-row-art"
+        onClick={onPlay}
+        disabled={!hasUrl}
+        aria-label={previewLabel}
+        aria-pressed={isPlaying}
+        title={previewLabel}
+      >
+        <SongAvatar name={song.name} artworkUrl={song.artworkUrl} size={40} />
+        {isPlaying && (
+          <span className="sg4-row-art-playing" aria-hidden="true">
             <WaveBars playing color="#84cc16" size="sm" bars={6} />
-          </div>
-        ) : (
-          <SongAvatar name={song.name} size={40} />
+          </span>
         )}
-      </div>
+      </button>
 
       {/* Info */}
       <div className="sg4-info">
@@ -575,6 +593,9 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
       const resolved = r2Sounds.map((song) => ({
         ...song,
         url: resolveCatalogAudioUrl(song),
+        artworkUrl: typeof song.artworkUrl === "string" && /^https?:\/\//i.test(song.artworkUrl)
+          ? song.artworkUrl
+          : null,
       }));
       setSongs(resolved);
       setLibraryUnavailable(resolved.length > 0 && resolved.every((song) => !song.url));
@@ -694,6 +715,9 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
         <div
           ref={sheetRef}
           className="sg4-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sg4-dialog-title"
           style={{
             transform: `translateY(${sheetY}px)`,
             transition: dragging ? "none" : "transform 0.35s cubic-bezier(0.34,1.4,0.64,1)",
@@ -710,7 +734,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#84cc16" strokeWidth="2" strokeLinecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
               </div>
               <div>
-                <div className="sg4-hdr-title">Sound Library</div>
+                <div id="sg4-dialog-title" className="sg4-hdr-title">Sound Library</div>
                 <div className="sg4-hdr-sub">
                 {loading ? "Loading…" :
                  error || libraryUnavailable ? "Unavailable" :
@@ -747,7 +771,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
   return (
     <>
       <div className="sg4-backdrop" onClick={onClose} />
-      <div className="sg4-popup">
+      <div className="sg4-popup" role="dialog" aria-modal="true" aria-labelledby="sg4-dialog-title">
         {/* Header */}
         <div className="sg4-phdr">
           <div className="sg4-phdr-left">
@@ -755,7 +779,7 @@ const SoundGalleryModal = memo(({ context, onSelect, onClose }) => {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#84cc16" strokeWidth="2" strokeLinecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
             </div>
             <div>
-              <div className="sg4-hdr-title">Sound Library</div>
+              <div id="sg4-dialog-title" className="sg4-hdr-title">Sound Library</div>
               <div className="sg4-hdr-sub">
                 {loading ? "Loading…" :
                  libraryUnavailable ? "Unavailable" :
@@ -1246,27 +1270,33 @@ const CSS = `
   display:flex; align-items:center; gap:12px;
   padding:9px 16px;
   border-bottom:1px solid rgba(255,255,255,.025);
-  cursor:pointer; transition:background .12s;
+  transition:background .12s;
   position:relative;
 }
 .sg4-row::after {
   content:""; position:absolute; inset:0;
   background:linear-gradient(90deg,transparent,rgba(132,204,22,.03),transparent);
-  background-size:200% 100%; opacity:0; transition:opacity .2s;
+  background-size:200% 100%; opacity:0; transition:opacity .2s; pointer-events:none;
 }
 .sg4-row:hover::after { opacity:1; }
 .sg4-row:hover       { background:rgba(255,255,255,.022); }
 .sg4-row--sel        { background:rgba(132,204,22,.06) !important; }
 .sg4-row--play       { background:rgba(132,204,22,.04) !important; }
-.sg4-row--nourl      { cursor:default; opacity:.45; }
+.sg4-row--nourl      { opacity:.45; }
 
 .sg4-row-art {
   width:40px; height:40px; flex-shrink:0;
   display:flex; align-items:center; justify-content:center;
+  position:relative; padding:0; border:0; border-radius:12px;
+  background:transparent; cursor:pointer; overflow:hidden; z-index:1;
+}
+.sg4-row-art:disabled { cursor:not-allowed; }
+.sg4-row-art:focus-visible {
+  outline:2px solid #a3e635; outline-offset:2px;
 }
 .sg4-row-art-playing {
-  width:40px; height:40px; border-radius:12px;
-  background:rgba(132,204,22,.1); border:1px solid rgba(132,204,22,.3);
+  position:absolute; inset:0; border-radius:12px;
+  background:rgba(0,0,0,.62); border:1px solid rgba(132,204,22,.3);
   display:flex; align-items:center; justify-content:center;
 }
 

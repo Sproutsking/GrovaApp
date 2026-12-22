@@ -50,13 +50,27 @@ async function listR2AudioObjects() {
     }));
     for (const object of page.Contents || []) {
       const key = object.Key?.trim();
-      if (!key || key.endsWith("/") || !/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(key)) continue;
+      if (!key || key.endsWith("/") || !/\.(mp3|wav|ogg|m4a|aac|flac|jpe?g|png|webp|avif)$/i.test(key)) continue;
       objects.push({ key, size: object.Size || 0 });
     }
     continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
   } while (continuationToken);
 
-  return { configured: true, objects };
+  const artworkByStem = new Map<string, string>();
+  for (const object of objects) {
+    if (/\.(jpe?g|png|webp|avif)$/i.test(object.key)) {
+      artworkByStem.set(object.key.replace(/\.[^.]+$/, "").toLowerCase(), object.key);
+    }
+  }
+
+  const sounds = objects
+    .filter((object) => /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(object.key))
+    .map((object) => ({
+      ...object,
+      artworkKey: artworkByStem.get(object.key.replace(/\.[^.]+$/, "").toLowerCase()) || null,
+    }));
+
+  return { configured: true, objects: sounds };
 }
 
 Deno.serve(async (request) => {
@@ -74,6 +88,7 @@ Deno.serve(async (request) => {
       id: `r2:${object.key}`,
       name: object.key,
       url: audioUrlForKey(object.key, base),
+      artworkUrl: object.artworkKey ? audioUrlForKey(object.artworkKey, base) : null,
       duration: null,
       size: object.size,
     }));

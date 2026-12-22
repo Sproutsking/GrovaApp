@@ -1,13 +1,5 @@
-jest.mock("../../services/config/supabase", () => ({
-  supabase: {
-    functions: {
-      invoke: jest.fn(),
-    },
-    from: jest.fn(),
-  },
-}));
-
 import React from "react";
+import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { supabase } from "../../services/config/supabase";
 import {
@@ -17,6 +9,15 @@ import {
   SoundGalleryProvider,
 } from "./SoundGallery";
 
+jest.mock("../../services/config/supabase", () => ({
+  supabase: {
+    functions: {
+      invoke: jest.fn(),
+    },
+    from: jest.fn(),
+  },
+}));
+
 beforeEach(() => {
   supabase.functions.invoke.mockResolvedValue({
     data: {
@@ -25,6 +26,7 @@ beforeEach(() => {
         id: "r2:track-one.mp3",
         name: "Track One",
         url: "https://cdn.example/track.mp3",
+        artworkUrl: "https://cdn.example/track.jpg",
         duration: null,
       }, {
         id: "catalog-track",
@@ -98,6 +100,28 @@ it("shows tracks returned by the library without waiting for audio metadata prob
   expect(screen.getByText("All Sounds (1)")).toBeTruthy();
   expect(screen.queryByText("Unapproved database track")).toBeNull();
   expect(screen.queryByRole("button", { name: /Trending|Pop|Hip-Hop|R&B|Afrobeats|Electronic|Chill/ })).toBeNull();
+  expect(screen.getByRole("img", { name: "Track One artwork" }).getAttribute("src")).toBe("https://cdn.example/track.jpg");
+  const soundDialog = screen.getByRole("dialog", { name: "Sound Library" });
+  expect(document.body).toContainElement(soundDialog);
+});
+
+it("plays and pauses a song preview from its artwork button", async () => {
+  const play = jest.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+  render(
+    <SoundGalleryProvider>
+      <AddSoundButton context="reel" />
+    </SoundGalleryProvider>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /add sound/i }));
+  const preview = await screen.findByRole("button", { name: "Play preview of Track One" });
+  fireEvent.click(preview);
+
+  expect(play).toHaveBeenCalled();
+  expect(await screen.findByRole("button", { name: "Pause preview of Track One" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Pause preview of Track One" }));
+  expect(screen.getByRole("button", { name: "Play preview of Track One" })).toBeTruthy();
 });
 
 it("explains when the R2 bucket is not connected", async () => {
