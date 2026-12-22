@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, Shield, Users } from "lucide-react";
 import { Section, Btn, Badge, Alert, C } from "../AdminUI.jsx";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const SECURITY_MODEL = [
   ["Trust boundaries", "The browser is untrusted. Authorization, wallet changes, admin lifecycle actions, alert visibility, and payment state must be enforced by Supabase RLS or authenticated server functions."],
@@ -31,7 +30,6 @@ export default function SecurityCenterSection({ adminData, securityCenter, team 
     try {
       await setViewers(alert.id, next);
       setNotice({ type: "success", msg: "Alert visibility updated." });
-      notifySavedSuccessfully("Alert visibility settings have been updated.");
     }
     catch (e) { setNotice({ type: "error", msg: e.message }); }
   };

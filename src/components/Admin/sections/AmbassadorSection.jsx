@@ -14,6 +14,7 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "../../../services/config/supabase";
 import { C } from "../AdminUI.jsx";
+import { notifyAdminAction } from "../../../contexts/ToastContext";
 import {
   useAdminAmbassadors,
   useAdminAmbassadorStats,
@@ -104,11 +105,20 @@ function AmbassadorAvailabilityControl({ adminData }) {
       const { data, error: saveError } = await supabase.rpc("admin_set_ambassador_visibility", {
         p_enabled: !enabled,
       });
-      if (saveError) setError(saveError.message);
-      else if (typeof data?.ambassador_enabled === "boolean") setEnabled(data.ambassador_enabled);
-      else setError("The server did not confirm the Ambassador availability change.");
+      if (saveError) {
+        setError(saveError.message);
+        notifyAdminAction("error", "Availability was not updated", saveError.message, 7000);
+      } else if (typeof data?.ambassador_enabled === "boolean") {
+        setEnabled(data.ambassador_enabled);
+        notifyAdminAction("success", "Availability updated", "Ambassador availability was saved.");
+      } else {
+        const message = "The server did not confirm the Ambassador availability change.";
+        setError(message);
+        notifyAdminAction("error", "Availability was not updated", message, 7000);
+      }
     } catch (saveError) {
       setError(saveError.message || "Could not update Ambassador availability.");
+      notifyAdminAction("error", "Availability was not updated", saveError.message || "Could not update Ambassador availability.", 7000);
     } finally {
       setSaving(false);
     }
@@ -370,7 +380,6 @@ function AmbassadorRow({ ambassador, onOverrideLevel, onSuspend, onRestore }) {
   const [expanded, setExpanded] = useState(false);
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
-  const [toast, setToast] = useState(null);
 
   const cfg = getLevelConfig(ambassador.current_level);
   const user = ambassador.user || {};
@@ -380,8 +389,12 @@ function AmbassadorRow({ ambassador, onOverrideLevel, onSuspend, onRestore }) {
   const initials = (user.full_name || user.username || "?").slice(0, 2).toUpperCase();
 
   const showToast = (text, ok = true) => {
-    setToast({ text, ok });
-    setTimeout(() => setToast(null), 3000);
+    notifyAdminAction(
+      ok ? "success" : "error",
+      ok ? "Action completed" : "Action failed",
+      text.replace(/^✓\s*/, ""),
+      7000,
+    );
   };
 
   const handleSuspend = async () => {
@@ -478,16 +491,6 @@ function AmbassadorRow({ ambassador, onOverrideLevel, onSuspend, onRestore }) {
         {/* Expanded detail */}
         {expanded && (
           <div style={{ borderTop: "1px solid #141414", padding: "16px 16px 14px", display: "flex", flexDirection: "column", gap: 14 }}>
-            {toast && (
-              <div style={{
-                padding: "7px 12px", borderRadius: 8,
-                background: toast.ok ? "rgba(52,211,153,.07)" : "rgba(248,113,113,.07)",
-                border: `1px solid ${toast.ok ? "rgba(52,211,153,.2)" : "rgba(248,113,113,.2)"}`,
-                fontSize: 12, fontWeight: 700,
-                color: toast.ok ? C.success : C.danger,
-              }}>{toast.text}</div>
-            )}
-
             {/* Stats mini grid */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
               {[
@@ -589,11 +592,14 @@ function PayoutQueue() {
   const [actionId, setActionId] = useState(null);
   const [rejectModal, setRejectModal] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
-  const [toast, setToast] = useState(null);
 
   const showToast = (text, ok = true) => {
-    setToast({ text, ok });
-    setTimeout(() => setToast(null), 3000);
+    notifyAdminAction(
+      ok ? "success" : "error",
+      ok ? "Action completed" : "Action failed",
+      text.replace(/^✓\s*/, ""),
+      7000,
+    );
   };
 
   const handleApprove = async (payout) => {
@@ -645,17 +651,6 @@ function PayoutQueue() {
           </button>
         </div>
       </div>
-
-      {toast && (
-        <div style={{
-          margin: "10px 18px 0",
-          padding: "7px 12px", borderRadius: 8,
-          background: toast.ok ? "rgba(52,211,153,.07)" : "rgba(248,113,113,.07)",
-          border: `1px solid ${toast.ok ? "rgba(52,211,153,.2)" : "rgba(248,113,113,.2)"}`,
-          fontSize: 12, fontWeight: 700,
-          color: toast.ok ? C.success : C.danger,
-        }}>{toast.text}</div>
-      )}
 
       {loading ? (
         <div style={{ padding: 32, textAlign: "center", color: C.muted, fontSize: 13 }}>Loading payouts…</div>

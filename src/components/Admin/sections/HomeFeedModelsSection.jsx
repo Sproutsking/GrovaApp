@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Activity, Check, Clock3, Layers3, LoaderCircle, Sparkles } from "lucide-react";
 import { C } from "../AdminUI.jsx";
+import { notifyAdminActionFailed, notifySavedSuccessfully } from "../../../contexts/ToastContext";
 import {
   HOME_FEED_MODELS,
   getActiveHomeFeedModel,
@@ -44,8 +45,10 @@ function HomeFeedModelsPanel() {
       const selectedModel = await setActiveHomeFeedModel(model);
       setActiveModel(selectedModel);
       setSaved(true);
+      notifySavedSuccessfully("The home feed model was updated.");
     } catch (saveError) {
       console.error("[AdminFeedModels] Could not save feed model:", saveError);
+      notifyAdminActionFailed(saveError, "Could not save the home feed model");
       setError(saveError.message || "Could not save the selected feed model.");
     } finally {
       setSavingModel(null);

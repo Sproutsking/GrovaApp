@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AdminOnlinePanel } from "../AdminUI.jsx";
+import { ToastProvider } from "../../../contexts/ToastContext";
 import TeamSection from "./TeamSection.jsx";
 
 describe("admin team dashboard", () => {
@@ -80,6 +81,39 @@ describe("admin team dashboard", () => {
         email: "new-admin@example.com",
       }));
     });
+  });
+
+  it("shows a common failure popup when adding a team member fails", async () => {
+    const addMember = jest.fn().mockRejectedValue(new Error("Only the CEO can manage admin access."));
+    const teamMgmt = {
+      team: [],
+      loading: false,
+      error: null,
+      load: jest.fn(),
+      searchUsers: jest.fn().mockResolvedValue([]),
+      addMember,
+      removeMember: jest.fn(),
+      updateRole: jest.fn(),
+    };
+
+    render(
+      <ToastProvider>
+        <TeamSection
+          adminData={{ role: "ceo_owner", user_id: "ceo-profile", permissions: ["all"] }}
+          teamMgmt={teamMgmt}
+        />
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Add Member" })[0]);
+    fireEvent.change(screen.getByPlaceholderText("admin@example.com"), {
+      target: { value: "new-admin@example.com" },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Add Member" }).at(-1));
+
+    const popup = await screen.findByRole("alert");
+    expect(popup.textContent).toContain("Only the CEO can manage admin access.");
+    expect(addMember).toHaveBeenCalled();
   });
 
   it("does not offer admin addition to non-CEO users, even with add_team permission", () => {

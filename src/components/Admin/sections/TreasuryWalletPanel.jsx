@@ -5,6 +5,7 @@ import { epTreasuryService } from "../../../services/wallet/epTreasuryService";
 import TransactionPinModal from "../../Modals/TransactionPinModal";
 import TwoFAModal from "../../Modals/TwoFAModal";
 import { C } from "../AdminUI.jsx";
+import { notifyAdminAction, notifyAdminActionFailed } from "../../../contexts/ToastContext";
 
 const PARTITIONS = ["operations", "growth", "xev_rewards", "reserve", "unallocated"];
 const fmt = (value) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -72,10 +73,30 @@ export default function TreasuryWalletPanel({ adminData }) {
 
   const submitSend = () => {
     const value = Number(amount);
-    if (!recipient) return setMessage({ ok: false, text: "Select an active recipient." });
-    if (!Number.isFinite(value) || value <= 0) return setMessage({ ok: false, text: "Enter a positive EP amount." });
-    if (!hasPin) return setMessage({ ok: false, text: "Set your transaction PIN before using the treasury wallet." });
-    if (!hasTwoFa) return setMessage({ ok: false, text: "Enable 2FA on the CEO account before sending treasury funds." });
+    if (!recipient) {
+      const text = "Select an active recipient.";
+      setMessage({ ok: false, text });
+      notifyAdminActionFailed(text, "Treasury transfer not started");
+      return;
+    }
+    if (!Number.isFinite(value) || value <= 0) {
+      const text = "Enter a positive EP amount.";
+      setMessage({ ok: false, text });
+      notifyAdminActionFailed(text, "Treasury transfer not started");
+      return;
+    }
+    if (!hasPin) {
+      const text = "Set your transaction PIN before using the treasury wallet.";
+      setMessage({ ok: false, text });
+      notifyAdminActionFailed(text, "Treasury transfer not started");
+      return;
+    }
+    if (!hasTwoFa) {
+      const text = "Enable 2FA on the CEO account before sending treasury funds.";
+      setMessage({ ok: false, text });
+      notifyAdminActionFailed(text, "Treasury transfer not started");
+      return;
+    }
     setMessage(null);
     setPinOpen(true);
   };
@@ -106,8 +127,10 @@ export default function TreasuryWalletPanel({ adminData }) {
       setMessage({ ok: true, text: `Sent ${fmt(amount)} EP to @${recipient.username}.` });
       setRecipient(null); setQuery(""); setAmount(""); setNotes(""); setPendingPin("");
       await load();
+      notifyAdminAction("success", "Treasury transfer complete", `Sent ${fmt(amount)} EP to @${recipient.username}.`);
     } catch (error) {
       setMessage({ ok: false, text: error.message });
+      notifyAdminActionFailed(error, "Treasury transfer failed");
     } finally {
       setBusy(false);
     }

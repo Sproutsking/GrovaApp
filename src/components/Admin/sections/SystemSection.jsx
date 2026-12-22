@@ -29,7 +29,6 @@ import {
   Tabs,
 } from "../AdminUI.jsx";
 import { can, PERMISSIONS } from "../permissions.js";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const REGIONS = [
   {
@@ -379,7 +378,6 @@ export function SystemSection({ adminData, platformSettings }) {
     try {
       await update(key, val);
       setAlert({ type: "success", msg: "Setting saved." });
-      notifySavedSuccessfully("The platform setting has been saved.");
       setTimeout(() => setAlert(null), 2000);
       return true;
     } catch (e) {

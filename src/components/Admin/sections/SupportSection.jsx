@@ -13,6 +13,7 @@ import {
   AlertCircle, TrendingUp, Users, Activity,
 } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
+import { notifyAdminAction } from "../../../contexts/ToastContext";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -562,30 +563,48 @@ function TicketDetail({ ticket: init, adminData, teamMembers, teamLoading, teamE
         setSendError("Your reply could not be sent. Please try again.");
         setSending(false);
       }
+      notifyAdminAction("error", "Reply not sent", error.message, 7000);
       return;
     }
     setReply("");
+    let statusUpdateFailure = null;
     if (["open", "in_progress"].includes(ticket.status)) {
       const { error: statusError } = await supabase.from("support_tickets")
         .update({ status: "waiting", updated_at: new Date().toISOString() }).eq("id", ticket.id);
-      if (statusError && mounted.current) setSendError("Reply sent, but ticket status could not be updated.");
+      if (statusError) {
+        statusUpdateFailure = statusError;
+        if (mounted.current) setSendError("Reply sent, but ticket status could not be updated.");
+      }
     }
     await loadMessages();
     if (mounted.current) setSending(false);
     onUpdate();
+    notifyAdminAction(
+      statusUpdateFailure ? "warning" : "success",
+      statusUpdateFailure ? "Reply sent with a warning" : "Reply sent",
+      statusUpdateFailure?.message || "The support reply was sent.",
+      statusUpdateFailure ? 7000 : 5000,
+    );
   };
 
   const addNote = async () => {
     if (!noteText.trim()) return;
     setActing(true);
-    await supabase.from("support_messages").insert({
-      ticket_id: ticket.id, user_id: adminData.user_id,
-      content: `[Internal Note] ${noteText.trim()}`,
-      is_staff: true, is_internal: true, staff_name: adminData.full_name || "Admin",
-    });
-    setNoteText(""); setShowNote(false);
-    if (mounted.current) setActing(false);
-    loadMessages();
+    try {
+      const { error } = await supabase.from("support_messages").insert({
+        ticket_id: ticket.id, user_id: adminData.user_id,
+        content: `[Internal Note] ${noteText.trim()}`,
+        is_staff: true, is_internal: true, staff_name: adminData.full_name || "Admin",
+      });
+      if (error) throw error;
+      setNoteText(""); setShowNote(false);
+      await loadMessages();
+      notifyAdminAction("success", "Internal note added", "The note is visible to support staff only.");
+    } catch (error) {
+      notifyAdminAction("error", "Could not add internal note", error.message, 7000);
+    } finally {
+      if (mounted.current) setActing(false);
+    }
   };
 
   const assignTicket = async () => {
@@ -593,38 +612,96 @@ function TicketDetail({ ticket: init, adminData, teamMembers, teamLoading, teamE
     setActing(true);
     const member = teamMembers.find((m) => m.user_id === assignee);
     const name = member?.full_name || "Admin";
-    await supabase.from("support_tickets").update({ assigned_to: assignee, assigned_to_name: name, status: "in_progress", updated_at: new Date().toISOString() }).eq("id", ticket.id);
-    await supabase.from("support_messages").insert({ ticket_id: ticket.id, user_id: adminData.user_id, content: `[Internal Note] Ticket assigned to ${name} by ${adminData.full_name || "Admin"}.`, is_staff: true, is_internal: true, staff_name: "System" });
-    setShowAssign(false);
-    if (mounted.current) setActing(false);
-    onUpdate(); loadMessages();
+    try {
+      const { error: assignError } = await supabase.from("support_tickets")
+        .update({ assigned_to: assignee, assigned_to_name: name, status: "in_progress", updated_at: new Date().toISOString() })
+        .eq("id", ticket.id);
+      if (assignError) throw assignError;
+      const { error: noteError } = await supabase.from("support_messages").insert({
+        ticket_id: ticket.id, user_id: adminData.user_id,
+        content: `[Internal Note] Ticket assigned to ${name} by ${adminData.full_name || "Admin"}.`,
+        is_staff: true, is_internal: true, staff_name: "System",
+      });
+      if (noteError) {
+        notifyAdminAction("warning", "Ticket assigned with a warning", `Assignment succeeded, but the audit note failed: ${noteError.message}`, 7000);
+      } else {
+        notifyAdminAction("success", "Ticket assigned", `Assigned to ${name}.`);
+      }
+      setShowAssign(false);
+      onUpdate();
+      await loadMessages();
+    } catch (error) {
+      notifyAdminAction("error", "Could not assign ticket", error.message, 7000);
+    } finally {
+      if (mounted.current) setActing(false);
+    }
   };
 
   const resolveTicket = async () => {
     setActing(true);
     const stamp = `Resolved by Support on ${new Date().toLocaleString()}`;
-    await supabase.from("support_tickets").update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: adminData.user_id, resolve_note: resolveNote.trim() || null, updated_at: new Date().toISOString() }).eq("id", ticket.id);
-    const msg = resolveNote.trim() ? `${resolveNote.trim()}\n\n— ${stamp}` : `This ticket has been resolved.\n\n— ${stamp}`;
-    await supabase.from("support_messages").insert({ ticket_id: ticket.id, user_id: adminData.user_id, content: msg, is_staff: true, is_internal: false, staff_name: "Support" });
-    setShowResolve(false); setResolveNote("");
-    if (mounted.current) setActing(false);
-    onUpdate();
+    try {
+      const { error: resolveError } = await supabase.from("support_tickets")
+        .update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: adminData.user_id, resolve_note: resolveNote.trim() || null, updated_at: new Date().toISOString() })
+        .eq("id", ticket.id);
+      if (resolveError) throw resolveError;
+      const msg = resolveNote.trim() ? `${resolveNote.trim()}\n\n— ${stamp}` : `This ticket has been resolved.\n\n— ${stamp}`;
+      const { error: messageError } = await supabase.from("support_messages").insert({
+        ticket_id: ticket.id, user_id: adminData.user_id, content: msg,
+        is_staff: true, is_internal: false, staff_name: "Support",
+      });
+      if (messageError) {
+        notifyAdminAction("warning", "Ticket resolved with a warning", `The status changed, but the resolution message failed: ${messageError.message}`, 7000);
+      } else {
+        notifyAdminAction("success", "Ticket resolved", "The resolution was recorded.");
+      }
+      setShowResolve(false); setResolveNote("");
+      onUpdate();
+    } catch (error) {
+      notifyAdminAction("error", "Could not resolve ticket", error.message, 7000);
+    } finally {
+      if (mounted.current) setActing(false);
+    }
   };
 
   const setPriority = async (priority) => {
-    await supabase.from("support_tickets").update({ priority, updated_at: new Date().toISOString() }).eq("id", ticket.id);
-    onUpdate();
+    try {
+      const { error } = await supabase.from("support_tickets")
+        .update({ priority, updated_at: new Date().toISOString() })
+        .eq("id", ticket.id);
+      if (error) throw error;
+      onUpdate();
+      notifyAdminAction("success", "Priority updated", `Ticket priority set to ${priority}.`);
+    } catch (error) {
+      notifyAdminAction("error", "Could not update priority", error.message, 7000);
+    }
   };
 
   const closeTicket = async () => {
     if (!window.confirm("Close this ticket?")) return;
-    await supabase.from("support_tickets").update({ status: "closed", closed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", ticket.id);
-    onUpdate(); onClose();
+    try {
+      const { error } = await supabase.from("support_tickets")
+        .update({ status: "closed", closed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", ticket.id);
+      if (error) throw error;
+      onUpdate(); onClose();
+      notifyAdminAction("success", "Ticket closed", "The ticket was closed successfully.");
+    } catch (error) {
+      notifyAdminAction("error", "Could not close ticket", error.message, 7000);
+    }
   };
 
   const reopenTicket = async () => {
-    await supabase.from("support_tickets").update({ status: "open", updated_at: new Date().toISOString() }).eq("id", ticket.id);
-    onUpdate();
+    try {
+      const { error } = await supabase.from("support_tickets")
+        .update({ status: "open", updated_at: new Date().toISOString() })
+        .eq("id", ticket.id);
+      if (error) throw error;
+      onUpdate();
+      notifyAdminAction("success", "Ticket reopened", "The ticket is open again.");
+    } catch (error) {
+      notifyAdminAction("error", "Could not reopen ticket", error.message, 7000);
+    }
   };
 
   const isActive = ["open", "in_progress", "waiting"].includes(ticket.status);

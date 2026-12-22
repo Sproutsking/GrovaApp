@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Crown, RefreshCw, Save, ShieldCheck, Upload } from "lucide-react";
 import { C } from "../AdminUI.jsx";
 import { foundersCardService, parseFoundersCardsCsv } from "../../../services/foundersCardService";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
+import { notifyAdminActionFailed, notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const TIER_ORDER = ["Silver", "Gold", "Diamond", "VIP"];
 
@@ -190,6 +190,7 @@ export default function FoundersCardsSection() {
       notifySavedSuccessfully(`${tier} Founders Card settings are up to date.`);
     } catch (saveError) {
       updateConfiguredTier(tier, configuredTier);
+      notifyAdminActionFailed(saveError, `Could not save ${tier} Founders Card settings`);
       setError(saveError.message || `Could not save ${tier} settings.`);
     } finally {
       setSavingTier(null);
@@ -201,7 +202,9 @@ export default function FoundersCardsSection() {
     const configuredTier = config?.tiers?.find((item) => item.tier === tierName);
     if (!configuredTier) return;
     if (enabled && (!registryReady || configuredTier.price_currency !== "USD")) {
-      setError("Import the complete registry and save a confirmed USD price before enabling sales.");
+      const message = "Import the complete registry and save a confirmed USD price before enabling sales.";
+      notifyAdminActionFailed(message, "Could not enable card sales");
+      setError(message);
       return;
     }
 
@@ -224,6 +227,7 @@ export default function FoundersCardsSection() {
       notifySavedSuccessfully(`${tierName} card sales are ${enabled ? "enabled" : "paused"}.`);
     } catch (saveError) {
       updateConfiguredTier(tierName, { sale_enabled: previousEnabled });
+      notifyAdminActionFailed(saveError, `Could not update ${tierName} card sales`);
       setDrafts((current) => ({
         ...current,
         [tierName]: { ...current[tierName], sale_enabled: previousEnabled },
@@ -245,6 +249,7 @@ export default function FoundersCardsSection() {
       notifySavedSuccessfully("The reservation and late-payment policy is saved.");
       await load();
     } catch (saveError) {
+      notifyAdminActionFailed(saveError, "Could not save the reservation policy");
       setError(saveError.message || "Could not save the founders-card policy.");
     } finally {
       setSavingPolicy(false);
@@ -265,6 +270,7 @@ export default function FoundersCardsSection() {
       notifySavedSuccessfully(`${Number(count).toLocaleString()} Founders Card serials were registered.`);
       await load();
     } catch (importError) {
+      notifyAdminActionFailed(importError, "Could not import the Founders Card registry");
       setError(importError.message || "Could not import the founders-card registry.");
     } finally {
       setImporting(false);

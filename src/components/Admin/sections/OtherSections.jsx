@@ -73,6 +73,7 @@ import {
   EmptyState,
 } from "../AdminUI.jsx";
 import { can, PERMISSIONS } from "../permissions.js";
+import { notifyAdminAction, notifyAdminActionFailed } from "../../../contexts/ToastContext";
 import {
   useTable,
   useTransactions,
@@ -1523,8 +1524,10 @@ export function NotificationsSection({ adminData, broadcaster, platformSettings 
         specificEmails: "",
       });
       setAlert({ type: "success", msg: "Notification sent to user feeds." });
+      notifyAdminAction("success", "Notification sent", "Your message was sent to user feeds.");
       reload();
     } catch (e) {
+      notifyAdminActionFailed(e, "Could not send notification");
       setAlert({ type: "error", msg: e.message });
     } finally {
       setSending(false);

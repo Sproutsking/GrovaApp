@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Crown, Search, Sparkles } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
 import { C } from "../AdminUI.jsx";
+import { notifyAdminActionFailed, notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const TIERS = ["silver", "gold", "diamond"];
 
@@ -164,8 +165,10 @@ export default function AdminBoostsSection({ adminData }) {
         epCost: data.ep_cost,
         usdCost: data.price_usd,
       });
+      notifySavedSuccessfully("The profile boost was granted successfully.");
       setReason("");
     } catch (error) {
+      notifyAdminActionFailed(error, "Could not grant profile boost");
       setResult({ error: error.message || "Could not grant this boost." });
     } finally {
       setSubmitting(false);

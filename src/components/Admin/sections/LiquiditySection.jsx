@@ -30,7 +30,7 @@ import liquidityService, {
 } from "../../../services/economy/liquidityService";
 import { supabase } from "../../../services/config/supabase";
 import TreasuryWalletPanel from "./TreasuryWalletPanel.jsx";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
+import { notifyAdminAction } from "../../../contexts/ToastContext";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 const fmtEP = (n) =>
@@ -393,7 +393,6 @@ export default function LiquiditySection({ adminData }) {
   const [error, setError] = useState(null);
   const [history, setHistory] = useState([]);
   const [activeTab, setActiveTab] = useState("overview");
-  const [toast, setToast] = useState(null);
 
   // Config edit state — field names now match the REAL liquidity_config
   // schema: ep_per_usd, platform_fee_pct, silver/gold/diamond_max_usd,
@@ -408,8 +407,12 @@ export default function LiquiditySection({ adminData }) {
   const [queueStats, setQueueStats] = useState(null);
 
   const showToast = (text, ok = true) => {
-    setToast({ text, ok });
-    setTimeout(() => setToast(null), 4000);
+    notifyAdminAction(
+      ok ? "success" : "error",
+      ok ? "Action completed" : "Action failed",
+      text.replace(/^✓\s*/, ""),
+      7000,
+    );
   };
 
   // ── Load dashboard ──────────────────────────────────────────────────────────
@@ -517,7 +520,6 @@ export default function LiquiditySection({ adminData }) {
         },
       );
       showToast("✓ Config saved");
-      notifySavedSuccessfully("Liquidity configuration has been saved.");
       await load();
     } catch (e) {
       showToast(e.message, false);
@@ -1458,36 +1460,6 @@ export default function LiquiditySection({ adminData }) {
         </div>
       )}
 
-      {/* ── Toast ── */}
-      {toast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: 28,
-            right: 28,
-            zIndex: 10800,
-            padding: "13px 20px",
-            borderRadius: 14,
-            background: toast.ok
-              ? "rgba(52,211,153,.08)"
-              : "rgba(248,113,113,.08)",
-            border: `1px solid ${toast.ok ? "rgba(52,211,153,.3)" : "rgba(248,113,113,.3)"}`,
-            fontSize: 13,
-            fontWeight: 700,
-            color: toast.ok ? C.success : C.danger,
-            boxShadow: "0 8px 32px rgba(0,0,0,.7)",
-            animation: "liqFadeUp .3s ease both",
-            backdropFilter: "blur(8px)",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            maxWidth: 380,
-          }}
-        >
-          {toast.ok ? <CheckCircle size={14} /> : <AlertTriangle size={14} />}
-          {toast.text}
-        </div>
-      )}
     </div>
   );
 }

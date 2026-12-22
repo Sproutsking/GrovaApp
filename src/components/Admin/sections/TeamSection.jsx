@@ -18,7 +18,7 @@ import {
 import {
   can, PERMISSIONS, ROLE_META, ROLE_PERMISSIONS, getVisibleSections,
 } from "../permissions.js";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
+import { notifyAdminAction, notifyAdminActionFailed } from "../../../contexts/ToastContext";
 
 // ─── XA Badge component — used across TeamSection ─────────────────────────
 // Displays the admin's permanent Xeevia ID (XA-01, XA-02 ...)
@@ -186,6 +186,7 @@ export default function TeamSection({ adminData, teamMgmt }) {
     setAddError("");
     if (!newMember.userId && !newMember.email.trim()) {
       setAddError("Select an existing user or enter their account email.");
+      notifyAdminAction("error", "Add team member failed", "Select an existing user or enter their account email.", 7000);
       return;
     }
     setAdding(true);
@@ -197,7 +198,9 @@ export default function TeamSection({ adminData, teamMgmt }) {
       setSelectedUser(null);
       setAlert({ type: "success", msg: "Team member added. XA-ID auto-assigned by the database." });
     } catch (err) {
-      setAddError(err.message);
+      const message = err?.message || "Failed to add team member.";
+      setAddError(message);
+      notifyAdminActionFailed(err, "Add team member failed");
     } finally {
       setAdding(false);
     }
@@ -236,6 +239,14 @@ export default function TeamSection({ adminData, teamMgmt }) {
         ? `${seeded} added; ${failures.length} could not be added. ${failures.join(" ")}`
         : `Preset admins synced (${seeded} added). XA-IDs auto-assigned.`,
     });
+    notifyAdminAction(
+    failures.length ? "error" : "success",
+    failures.length ? "Preset admins partially added" : "Preset admins synced",
+    failures.length
+      ? `${seeded} added; ${failures.length} failed. ${failures.join(" ")}`
+      : `${seeded} preset admins are active.`,
+    7000,
+    );
   };
 
   const handleSaveEdit = async () => {
@@ -249,7 +260,6 @@ export default function TeamSection({ adminData, teamMgmt }) {
       await updateRole(editMember.id, editMember.role, permissions);
       setEditMember(null);
       setAlert({ type: "success", msg: "Member updated." });
-      notifySavedSuccessfully("Team member access settings have been updated.");
     } catch (err) {
       setAlert({ type: "error", msg: err.message });
     }
@@ -642,7 +652,6 @@ export function CEOPanel({ adminData, stats, teamMgmt, platformSettings }) {
     try {
       await update(key, value);
       setAlert({ type: "success", msg: "Platform setting updated." });
-      notifySavedSuccessfully("The platform setting has been updated.");
     } catch (e) {
       setAlert({ type: "error", msg: e.message });
     } finally {
@@ -677,7 +686,6 @@ export function CEOPanel({ adminData, stats, teamMgmt, platformSettings }) {
       const payload = Array.isArray(agents) ? JSON.stringify(agents) : agents;
       await update("notification_agents", payload);
       setAlert({ type: "success", msg: "Notification agents saved." });
-      notifySavedSuccessfully("Notification agents are saved.");
     } catch (e) {
       setAlert({ type: "error", msg: e.message });
     } finally {

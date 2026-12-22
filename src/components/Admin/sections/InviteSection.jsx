@@ -23,7 +23,7 @@ import {
   fetchPaywallConfig,
   updatePaywallConfig,
 } from "../../../services/auth/paywallDataService";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
+import { notifyAdminAction, notifyAdminActionFailed, notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 // ── APP URL ───────────────────────────────────────────────────────────────────
 const APP_URL =
@@ -697,11 +697,13 @@ function WaitlistManagerModal({ invite, onClose, onUpdate }) {
   const [actionState, setActionState] = useState({});
   const [bulkN, setBulkN] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [toast, setToast] = useState(null);
-
   const showToast = (text, ok = true) => {
-    setToast({ text, ok });
-    setTimeout(() => setToast(null), 3000);
+    notifyAdminAction(
+      ok ? "success" : "error",
+      ok ? "Action completed" : "Action failed",
+      text.replace(/^Error:\s*/, ""),
+      7000,
+    );
   };
 
   const mutate = async (fn, msg) => {
@@ -889,24 +891,6 @@ function WaitlistManagerModal({ invite, onClose, onUpdate }) {
               ×
             </button>
           </div>
-          {toast && (
-            <div
-              style={{
-                marginTop: 10,
-                padding: "8px 12px",
-                borderRadius: 9,
-                background: toast.ok
-                  ? "rgba(163,230,53,.07)"
-                  : "rgba(239,68,68,.07)",
-                border: `1px solid ${toast.ok ? "rgba(163,230,53,.2)" : "rgba(239,68,68,.2)"}`,
-                fontSize: 13,
-                fontWeight: 600,
-                color: toast.ok ? "#a3e635" : "#f87171",
-              }}
-            >
-              {toast.text}
-            </div>
-          )}
         </div>
         <div style={{ overflowY: "auto", flex: 1, padding: "12px 24px" }}>
           {pending.length === 0 ? (
@@ -1270,6 +1254,7 @@ function PublicEntryCard({ config, onConfigUpdate }) {
       setTimeout(() => setSaveState("idle"), 2000);
     } catch (e) {
       console.error("[PublicEntryCard] save error:", e?.message);
+      notifyAdminActionFailed(e, "Could not save entry settings");
       setSaveState("error");
       setTimeout(() => setSaveState("idle"), 3000);
     }
@@ -1948,6 +1933,7 @@ function InviteCard({ invite, ngnRate = 1580, onOptimisticUpdate, onDelete }) {
       setTimeout(() => setSaveState("idle"), 2000);
     } catch (e) {
       console.error("[InviteCard] save error:", e?.message);
+      notifyAdminActionFailed(e, "Could not save invite settings");
       setSaveState("error");
       setTimeout(() => setSaveState("idle"), 3000);
     }
@@ -1966,7 +1952,8 @@ function InviteCard({ invite, ngnRate = 1580, onOptimisticUpdate, onDelete }) {
       setSaveState("saved");
       notifySavedSuccessfully("Invite availability has been updated.");
       setTimeout(() => setSaveState("idle"), 1500);
-    } catch {
+    } catch (e) {
+      notifyAdminActionFailed(e, "Could not update invite availability");
       setSaveState("error");
       setTimeout(() => setSaveState("idle"), 3000);
     }
@@ -1987,7 +1974,9 @@ function InviteCard({ invite, ngnRate = 1580, onOptimisticUpdate, onDelete }) {
         .eq("id", invite.id);
       if (error) throw error;
       onDelete?.(invite.id);
-    } catch {
+      notifyAdminAction("success", "Invite deleted", `Invite ${meta.invite_name || invite.code} was deleted.`);
+    } catch (error) {
+      notifyAdminActionFailed(error, "Could not delete invite");
       setDeleting(false);
     }
   };
@@ -2542,8 +2531,10 @@ function CreateInviteDrawer({ onClose, onCreate, ngnRate = 1580 }) {
         .single();
       if (error) throw error;
       onCreate?.(enrichInvite(data));
+      notifySavedSuccessfully("The invite was created and is ready to use.");
       onClose();
     } catch (e) {
+      notifyAdminActionFailed(e, "Could not create invite");
       setErr(e?.message ?? "Failed to create invite.");
     } finally {
       setCreating(false);

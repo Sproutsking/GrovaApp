@@ -5,7 +5,6 @@ import React, {
   useState,
   useCallback,
   useEffect,
-  useRef,
 } from "react";
 import {
   CheckCircle,
@@ -17,11 +16,24 @@ import {
 } from "lucide-react";
 
 const ToastContext = createContext(null);
-const SAVE_SUCCESS_EVENT = "xeevia:save-success";
+const ADMIN_ACTION_EVENT = "xeevia:admin-action";
+
+export function notifyAdminAction(type, message, description, duration = 5000) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(ADMIN_ACTION_EVENT, {
+    detail: { type, message, description, duration },
+  }));
+}
+
+export function notifyAdminActionFailed(error, message = "Action failed") {
+  const description = typeof error === "string"
+    ? error
+    : error?.message || "The action could not be completed.";
+  notifyAdminAction("error", message, description, 7000);
+}
 
 export function notifySavedSuccessfully(description = "Your changes have been saved.") {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(SAVE_SUCCESS_EVENT, { detail: { description } }));
+  notifyAdminAction("success", "Saved successfully", description);
 }
 
 export const useToast = () => {
@@ -348,6 +360,8 @@ const AdvancedToast = ({
       <div
         className="advanced-toast"
         style={positions[position]}
+        role={type === "error" ? "alert" : "status"}
+        aria-live={type === "error" ? "assertive" : "polite"}
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
       >
@@ -394,25 +408,6 @@ const AdvancedToast = ({
 
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
-  const [saveSuccess, setSaveSuccess] = useState(null);
-  const saveSuccessTimer = useRef(null);
-
-  useEffect(() => {
-    const handleSaveSuccess = (event) => {
-      const description = typeof event.detail?.description === "string"
-        ? event.detail.description
-        : "Your changes have been saved.";
-      setSaveSuccess({ id: Date.now() + Math.random(), description });
-      clearTimeout(saveSuccessTimer.current);
-      saveSuccessTimer.current = setTimeout(() => setSaveSuccess(null), 2200);
-    };
-
-    window.addEventListener(SAVE_SUCCESS_EVENT, handleSaveSuccess);
-    return () => {
-      window.removeEventListener(SAVE_SUCCESS_EVENT, handleSaveSuccess);
-      clearTimeout(saveSuccessTimer.current);
-    };
-  }, []);
 
   const showToast = useCallback(
     ({
@@ -435,7 +430,13 @@ export const ToastProvider = ({ children }) => {
         showProgress,
       };
 
-      setToasts((prev) => [...prev, newToast]);
+      setToasts((prev) => [
+        ...prev.filter((toast) => (
+          toast.type !== type ||
+          toast.description !== description
+        )),
+        newToast,
+      ]);
 
       if (duration) {
         setTimeout(() => {
@@ -447,6 +448,23 @@ export const ToastProvider = ({ children }) => {
     },
     [],
   );
+
+  useEffect(() => {
+    const handleAdminAction = (event) => {
+      const { type, message, description, duration } = event.detail || {};
+      if (!["success", "error", "warning", "info"].includes(type) || typeof message !== "string") return;
+      showToast({
+        type,
+        message,
+        description,
+        duration: Number.isFinite(duration) ? duration : 5000,
+        position: "top-right",
+      });
+    };
+
+    window.addEventListener(ADMIN_ACTION_EVENT, handleAdminAction);
+    return () => window.removeEventListener(ADMIN_ACTION_EVENT, handleAdminAction);
+  }, [showToast]);
 
   useEffect(() => {
     const handleFollowError = (event) => {
@@ -519,47 +537,6 @@ export const ToastProvider = ({ children }) => {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {saveSuccess && (
-        <div className="save-success-overlay" key={saveSuccess.id} role="status" aria-live="polite">
-          <div className="save-success-card">
-            <div className="save-success-icon"><CheckCircle size={28} strokeWidth={2.2} /></div>
-            <strong>Saved successfully</strong>
-            <span>{saveSuccess.description}</span>
-          </div>
-          <style>{`
-            @keyframes saveSuccessBackdrop { from { opacity: 0; } to { opacity: 1; } }
-            @keyframes saveSuccessCard { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-            @keyframes saveSuccessCheck { 0% { opacity: 0; transform: scale(.55) rotate(-12deg); } 70% { opacity: 1; transform: scale(1.12) rotate(3deg); } 100% { transform: scale(1) rotate(0); } }
-            .save-success-overlay {
-              position: fixed; inset: 0; z-index: 120000;
-              display: grid; place-items: center; padding: 18px;
-              background: rgba(0,0,0,.36); backdrop-filter: blur(3px);
-              animation: saveSuccessBackdrop .16s ease-out;
-              pointer-events: none;
-            }
-            .save-success-card {
-              box-sizing: border-box; display: grid; justify-items: center; gap: 8px;
-              width: min(100%, 310px); padding: 22px 20px 19px;
-              border: 1px solid rgba(163,230,53,.28); border-radius: 18px;
-              background: linear-gradient(145deg, #151a11, #0d100c);
-              color: #f4f7ef; text-align: center;
-              box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 34px rgba(163,230,53,.09);
-              animation: saveSuccessCard .24s cubic-bezier(.16,1,.3,1);
-            }
-            .save-success-icon {
-              display: grid; place-items: center; width: 52px; height: 52px;
-              margin-bottom: 2px; border: 1px solid rgba(163,230,53,.3);
-              border-radius: 50%; background: rgba(163,230,53,.1); color: #a3e635;
-              animation: saveSuccessCheck .42s cubic-bezier(.16,1,.3,1) both;
-            }
-            .save-success-card strong { font-size: 15px; font-weight: 850; letter-spacing: -.01em; }
-            .save-success-card span { color: rgba(235,240,229,.67); font-size: 12px; line-height: 1.45; }
-            @media (prefers-reduced-motion: reduce) {
-              .save-success-overlay, .save-success-card, .save-success-icon { animation: none; }
-            }
-          `}</style>
-        </div>
-      )}
       {toasts.map((toast) => (
         <AdvancedToast
           key={toast.id}

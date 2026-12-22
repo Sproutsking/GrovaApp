@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, Edit3, Plus, RefreshCw, Save, X } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
 import { C } from "../AdminUI.jsx";
+import { notifyAdminAction, notifyAdminActionFailed } from "../../../contexts/ToastContext";
 
 const tiers = ["silver", "gold", "diamond"];
 const card = { background: "#0f0f0f", border: "1px solid #1d1d1d", borderRadius: 14, padding: 18 };
@@ -83,12 +84,16 @@ export default function PremiumReferralAdmin({ adminData }) {
         : await supabase.rpc("admin_set_premium_referral_tiers", {
           p_tier_settings: tierRules,
         });
-      if (rpcError) setError(rpcError.message);
-      else {
+      if (rpcError) {
+        setError(rpcError.message);
+        notifyAdminActionFailed(rpcError, "Could not save referral settings");
+      } else {
         setNotice("Premium referral milestones saved.");
+        notifyAdminAction("success", "Referral settings saved", "Premium referral milestones were updated.");
         await reload();
       }
     } catch (saveError) {
+      notifyAdminActionFailed(saveError, "Could not save referral settings");
       setError(saveError.message || "Could not save premium referral milestones.");
     } finally {
       setBusy("");
@@ -110,9 +115,12 @@ export default function PremiumReferralAdmin({ adminData }) {
         p_reward_days: Number(mission.rewardDays),
         p_is_active: mission.isActive,
       });
-      if (rpcError) setError(rpcError.message);
-      else {
+      if (rpcError) {
+        setError(rpcError.message);
+        notifyAdminActionFailed(rpcError, "Could not save referral mission");
+      } else {
         setNotice(mission.id ? "Mission updated." : "Mission created.");
+        notifyAdminAction("success", mission.id ? "Mission updated" : "Mission created", "The referral mission was saved.");
         setMission({
           id: null, title: "", description: "", proofInstructions: "",
           rewardTier: "silver", rewardDays: 30, isActive: true,
@@ -120,6 +128,7 @@ export default function PremiumReferralAdmin({ adminData }) {
         await reload();
       }
     } catch (saveError) {
+      notifyAdminActionFailed(saveError, "Could not save referral mission");
       setError(saveError.message || "Could not save the referral mission.");
     } finally {
       setBusy("");
@@ -139,12 +148,20 @@ export default function PremiumReferralAdmin({ adminData }) {
       : { p_proof_id: id, p_approve: approve, p_note: "" };
     try {
       const { error: rpcError } = await supabase.rpc(rpc, params);
-      if (rpcError) setError(rpcError.message);
-      else {
+      if (rpcError) {
+        setError(rpcError.message);
+        notifyAdminActionFailed(rpcError, "Could not review referral submission");
+      } else {
         setNotice(`${kind === "mission" ? "Mission submission" : "Tier proof"} ${approve ? "approved and funded" : "rejected"}.`);
+        notifyAdminAction(
+          "success",
+          approve ? "Submission approved" : "Submission rejected",
+          `${kind === "mission" ? "Mission submission" : "Tier proof"} ${approve ? "approved and funded" : "rejected"}.`,
+        );
         await reload();
       }
     } catch (reviewError) {
+      notifyAdminActionFailed(reviewError, "Could not review referral submission");
       setError(reviewError.message || "Could not review the referral submission.");
     } finally {
       setBusy("");

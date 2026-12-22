@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Settings, Save, AlertCircle, Plus, Trash2, Eye } from "lucide-react";
 import { supabase } from "../../../services/config/supabase";
 import { useAuth } from "../../Auth/AuthContext";
-import { notifySavedSuccessfully } from "../../../contexts/ToastContext";
+import { notifyAdminActionFailed, notifySavedSuccessfully } from "../../../contexts/ToastContext";
 
 const FeeConfigManager = () => {
   const { profile } = useAuth();
@@ -74,6 +74,7 @@ const FeeConfigManager = () => {
   const handleSave = async (feeId) => {
     if (!editValues.fee_percentage || Number(editValues.fee_percentage) < 0) {
       setError('Invalid fee percentage');
+      notifyAdminActionFailed("Enter a valid non-negative fee percentage.", "Invalid fee settings");
       return;
     }
 
@@ -97,6 +98,7 @@ const FeeConfigManager = () => {
       fetchAuditLog();
       setTimeout(() => setSuccess(null), 3000);
     } catch (e) {
+      notifyAdminActionFailed(e, "Could not update PayWave fees");
       setError(e.message || 'Failed to update fee');
     } finally {
       setLoading(false);

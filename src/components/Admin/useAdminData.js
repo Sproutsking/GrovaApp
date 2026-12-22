@@ -25,6 +25,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../../services/config/supabase";
+import { notifyAdminAction, notifyAdminActionFailed } from "../../contexts/ToastContext";
 import { ROLE_PERMISSIONS } from "./permissions.js";
 
 let _override = null;
@@ -41,9 +42,20 @@ function sb() {
 // builder (that's what caused the original bug).
 async function safeCall(fn, fallbackMessage) {
   try {
-    return await fn();
+    const result = await fn();
+    const operation = fallbackMessage
+      ?.replace(/^(?:Failed to|Could not)\s+/i, "")
+      .replace(/\s+failed\.?$/i, "")
+      .replace(/\.$/, "");
+    notifyAdminAction(
+      "success",
+      "Action completed",
+      operation ? `${operation[0].toUpperCase()}${operation.slice(1)} completed successfully.` : "Your changes were saved.",
+    );
+    return result;
   } catch (e) {
     const msg = e?.message || e?.error_description || fallbackMessage || "Action failed.";
+    notifyAdminActionFailed(msg, "Admin action failed");
     throw new Error(msg);
   }
 }
@@ -1915,16 +1927,6 @@ export function useTeam() {
             ? "The selected Xeevia account could not be found."
             : "No Xeevia account found with this email. The user must sign up first.",
         );
-      const { data: existing, error: existingErr } = await sb()
-        .from("admin_team")
-        .select("id, status")
-        .eq("user_id", profile.id)
-        .maybeSingle();
-      if (existingErr) throw existingErr;
-      if (existing?.status === "active") {
-        throw new Error("This user is already an active admin team member.");
-      }
-
       const { error } = await sb().rpc("manage_admin_member", {
         p_action: "add",
         p_user_id: profile.id,
