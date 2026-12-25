@@ -4,7 +4,7 @@
 // All other logic (real-time badges, typing animation, messages) unchanged.
 // ============================================================================
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from "react";
 import {
   Clock, Bell, HelpCircle, Gamepad2, Coins, Radio, BarChart2, TrendingUp, MessageCircleMore,
   UserCircle, Fingerprint, LayoutDashboard, Settings, Image, Film, Compass, BookOpen,
@@ -13,12 +13,13 @@ import notificationService from "../../services/notifications/notificationServic
 import conversationState from "../../services/messages/ConversationStateManager";
 import onlineStatusService from "../../services/messages/onlineStatusService";
 import { fetchDirectMessageUnreadSummary } from "../../services/messages/unreadMessageService";
-import DMMessagesView from "../Messages/DMMessagesView";
 import AvatarDropdown from "../Shared/AvatarDropdown";
 import { supabase } from "../../services/config/supabase";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import { getBoostNameDesign } from "../../services/boost/boostThemes";
 import useTrinitylens from "../../hooks/useTrinitylens";
+
+const DMMessagesView = lazy(() => import("../Messages/DMMessagesView"));
 
 // ── Boost tier colours ────────────────────────────────────────────────────────
 const TIER_GREETING_COLORS = {
@@ -462,18 +463,20 @@ const DesktopHeader = ({
       </header>
 
       {showMessages && (
-        <DMMessagesView
-          currentUser={{
-            id:       userId || currentUser?.id,
-            name:     currentUser?.name     || currentUser?.fullName || "User",
-            fullName: currentUser?.fullName || currentUser?.name     || "User",
-            username: currentUser?.username || profile?.username     || "user",
-            avatar:   avatarUrl             || currentUser?.avatar,
-            avatarId: profile?.avatar_id    || currentUser?.avatarId,
-            verified: currentUser?.verified || profile?.verified     || false,
-          }}
-          onClose={() => setShowMessages(false)}
-        />
+        <Suspense fallback={null}>
+          <DMMessagesView
+            currentUser={{
+              id:       userId || currentUser?.id,
+              name:     currentUser?.name     || currentUser?.fullName || "User",
+              fullName: currentUser?.fullName || currentUser?.name     || "User",
+              username: currentUser?.username || profile?.username     || "user",
+              avatar:   avatarUrl             || currentUser?.avatar,
+              avatarId: profile?.avatar_id    || currentUser?.avatarId,
+              verified: currentUser?.verified || profile?.verified     || false,
+            }}
+            onClose={() => setShowMessages(false)}
+          />
+        </Suspense>
       )}
     </>
   );

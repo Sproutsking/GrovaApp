@@ -2,6 +2,7 @@ export const DEFAULT_ROUTE = Object.freeze({
   tab: 'home',
   homeSection: 'newsfeed',
   accountSection: 'profile',
+  homeTab: 'feed',
 });
 
 export const HISTORY_INDEX_KEY = '__xv_history_index';
@@ -64,11 +65,16 @@ export function normalizeRoute(route = {}) {
     tab: route.tab || DEFAULT_ROUTE.tab,
     homeSection: route.homeSection || DEFAULT_ROUTE.homeSection,
     accountSection: route.accountSection || DEFAULT_ROUTE.accountSection,
+    homeTab: route.homeTab || (
+      route.homeSection === 'reels' || route.homeSection === 'stories'
+        ? route.homeSection
+        : DEFAULT_ROUTE.homeTab
+    ),
   };
 
   return {
     ...next,
-    key: `${next.tab}:${next.homeSection}:${next.accountSection}`,
+    key: `${next.tab}:${next.homeSection}:${next.accountSection}:${next.homeTab}`,
   };
 }
 

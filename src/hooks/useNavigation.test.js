@@ -9,6 +9,7 @@ const NavigationHarness = () => {
   const [activeTab, setActiveTab] = useState("home");
   const [homeSection, setHomeSection] = useState("newsfeed");
   const [accountSection, setAccountSection] = useState("profile");
+  const [activeHomeTab, setActiveHomeTab] = useState("feed");
   const { navigationDirection } = useNavigation(
     activeTab,
     homeSection,
@@ -16,13 +17,16 @@ const NavigationHarness = () => {
     setActiveTab,
     setHomeSection,
     setAccountSection,
+    activeHomeTab,
+    setActiveHomeTab,
   );
 
   return (
     <>
       <button type="button" onClick={() => setActiveTab("wallet")}>Open Wallet</button>
       <button type="button" onClick={() => setActiveTab("explore")}>Open Explore</button>
-      <output data-testid="active-route">{`${activeTab}|${navigationDirection}`}</output>
+      <button type="button" onClick={() => setActiveHomeTab("stories")}>Open Home Stories</button>
+      <output data-testid="active-route">{`${activeTab}|${navigationDirection}|${activeHomeTab}`}</output>
     </>
   );
 };
@@ -53,12 +57,38 @@ describe("useNavigation", () => {
 
     act(() => window.history.back());
     await waitFor(() => {
-      expect(screen.getByTestId("active-route")).toHaveTextContent("wallet|back");
+      expect(screen.getByTestId("active-route")).toHaveTextContent("wallet|back|feed");
     });
 
     act(() => window.history.forward());
     await waitFor(() => {
-      expect(screen.getByTestId("active-route")).toHaveTextContent("explore|forward");
+      expect(screen.getByTestId("active-route")).toHaveTextContent("explore|forward|feed");
+    });
+  });
+
+  it("records Home subsections and restores them after visiting another app section", async () => {
+    render(
+      <BackNavigationProvider>
+        <NavigationHarness />
+      </BackNavigationProvider>,
+    );
+    await waitFor(() => expect(getHistoryIndex(window.history.state)).toBe(0));
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Home Stories" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-route")).toHaveTextContent("home|forward|stories");
+      expect(getHistoryIndex(window.history.state)).toBe(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Open Wallet" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-route")).toHaveTextContent("wallet|forward|stories");
+      expect(getHistoryIndex(window.history.state)).toBe(2);
+    });
+
+    act(() => window.history.back());
+    await waitFor(() => {
+      expect(screen.getByTestId("active-route")).toHaveTextContent("home|back|stories");
     });
   });
 });

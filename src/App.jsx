@@ -62,6 +62,7 @@ import MessageNotificationService  from "./services/messages/MessageNotification
 import callService                 from "./services/messages/callService";
 import { useNavigation }           from "./hooks/useNavigation";
 import { useBackButton }           from "./hooks/useBackButton";
+import useRegisterBack             from "./hooks/useRegisterBack";
 import { usePullToRefresh }        from "./hooks/usePullToRefresh";
 import { shouldShowTrendingSidebar } from "./utils/responsiveLayout";
 import { ToastProvider }           from "./contexts/ToastContext";
@@ -79,10 +80,10 @@ import MobileBottomNav from "./components/Shared/MobileBottomNav";
 import PullToRefreshIndicator from "./components/Shared/PullToRefreshIndicator";
 import Sidebar from "./components/Shared/Sidebar";
 import AdminSidebar from "./components/Shared/AdminSidebar";
-import HomeViewRouter from "./components/Home/HomeViewRouter";
 import TrendingSidebar from "./components/Shared/TrendingSidebar";
 import xrcService from "./services/xrc";
 
+const HomeViewRouter = lazy(() => import("./components/Home/HomeViewRouter"));
 const SupportSidebar = lazy(() => import("./components/Shared/SupportSidebar"));
 const NotificationSidebar = lazy(() => import("./components/Shared/NotificationSidebar"));
 const InAppNotificationToast = lazy(() => import("./components/Shared/InAppNotificationToast"));
@@ -430,8 +431,53 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const { isAtRoot, navigationDirection } = useNavigation(
     activeTab, homeSection, accountSection,
     setActiveTab, setHomeSection, setAccountSection,
+    activeHomeTab, setActiveHomeTab,
   );
   const { showExitPrompt } = useBackButton(isAtRoot);
+
+  useRegisterBack(() => {
+    if (showAdsCentre) {
+      setShowAdsCentre(false);
+      return true;
+    }
+    if (showAdminDashboard) {
+      setShowAdminDashboard(false);
+      return true;
+    }
+    if (showMessages) {
+      setShowMessages(false);
+      setDmTargetUserId(null);
+      setDmTargetGroupId(null);
+      setDmFocusComposer(false);
+      return true;
+    }
+    if (showNotifications) {
+      setShowNotifications(false);
+      return true;
+    }
+    if (showSupport) {
+      setShowSupport(false);
+      return true;
+    }
+    if (overlayTab) {
+      setOverlayTab(null);
+      setStreamSession(null);
+      return true;
+    }
+    if (deepLinkTarget) {
+      setDeepLinkTarget(null);
+      return true;
+    }
+    return false;
+  }, [
+    showAdsCentre,
+    showAdminDashboard,
+    showMessages,
+    showNotifications,
+    showSupport,
+    overlayTab,
+    deepLinkTarget,
+  ]);
 
   // ── Resize ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -588,20 +634,24 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     const profileMatch   = pathname.match(/^\/profile\/([^/]+)$/);
     const communityMatch = pathname.match(/^\/community\/([^/]+)$/);
     const inviteMatch    = pathname.match(/^\/invite\/([^/]+)$/);
+    const walletMatch    = pathname.match(/^\/wallet(?:\/([^/]+))?\/?$/);
 
     if (shareMatch) {
       const [, sharedType, sharedId] = shareMatch;
       handleNotificationNavigate(`/${sharedType}/${sharedId}`);
     } else if (postMatch) {
       setActiveTab("home"); setHomeSection("newsfeed");
+      setActiveHomeTab("feed");
       setDeepLinkTarget({ type: "post", id: decodeURIComponent(postMatch[1]) });
       setMountedTabs((p) => new Set([...p, "home"]));
     } else if (reelMatch) {
       setActiveTab("home"); setHomeSection("reels");
+      setActiveHomeTab("reels");
       setDeepLinkTarget({ type: "reel", id: decodeURIComponent(reelMatch[1]) });
       setMountedTabs((p) => new Set([...p, "home"]));
     } else if (storyMatch) {
       setActiveTab("home"); setHomeSection("stories");
+      setActiveHomeTab("stories");
       setDeepLinkTarget({ type: "story", id: decodeURIComponent(storyMatch[1]) });
       setMountedTabs((p) => new Set([...p, "home"]));
     } else if (communityMatch) {
@@ -619,6 +669,22 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       setActiveTab("community");
       setMountedTabs((p) => new Set([...p, "community"]));
       window.dispatchEvent(new CustomEvent("community:invite", { detail: { inviteCode } }));
+    } else if (walletMatch) {
+      const walletSection = walletMatch[1];
+      const walletDestinations = {
+        collections: "collections",
+        "founders-cards": "foundersCards",
+        send: "send",
+        deposit: "deposit",
+        "deposit-confirm": "deposit",
+        receive: "receive",
+        settings: "settings",
+        withdraw: "withdraw",
+        paywave: "paywave",
+      };
+      setWalletDestination(walletDestinations[walletSection] || null);
+      setActiveTab("wallet");
+      setMountedTabs((p) => new Set([...p, "wallet"]));
     } else if (profileMatch) {
       const targetId = decodeURIComponent(profileMatch[1]);
       if (targetId === user?.id) {
@@ -643,7 +709,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     if (!user?.id || !profile) return;
     const path = window.location.pathname;
     const params = new URLSearchParams(window.location.search);
-    const isAppLink = /^\/(post|reel|story|profile|community|invite)\//.test(path);
+    const isAppLink = /^\/(post|reel|story|profile|community|invite)\//.test(path)
+      || /^\/wallet(?:\/|$)/.test(path);
     if (isAppLink || path === "/account" || path === "/messages") {
       handleNotificationNavigate(window.location.href);
       return;
@@ -2065,7 +2132,7 @@ function AppRouter() {
         (authLoadStalled ||
           (startupTimedOut && !initialHomeReady) ||
           (!loading &&
-            (!hasAuthUser || (hasStartupSession && initialHomeReady) || profileLoadError))))
+            (!hasAuthUser || hasStartupSession || profileLoadError))))
     ) {
       releaseBootSplash();
     }

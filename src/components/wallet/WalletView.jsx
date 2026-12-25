@@ -719,12 +719,31 @@ const WalletView = ({
   }, [activeTab, showPayWave]);
 
   useEffect(() => {
-    if (walletDestination !== "collections") return;
-    setFoundersInitialScreen("marketplace");
-    setFoundersRequestId((current) => current + 1);
-    handleTabChange("foundersCards");
+    if (!walletDestination) return;
+
+    if (walletDestination === "collections") {
+      setFoundersInitialScreen("marketplace");
+      setFoundersRequestId((current) => current + 1);
+      handleTabChange("foundersCards");
+    } else if (walletDestination === "paywave") {
+      if (!nativeCurrency) return;
+      if (showPayWave) {
+        setShowPayWaveV(true);
+      } else {
+        setWalletNotice("PayWave is not available for this account.");
+      }
+    } else {
+      handleTabChange(walletDestination);
+    }
+
     onWalletDestinationHandled?.();
-  }, [walletDestination, onWalletDestinationHandled, handleTabChange]);
+  }, [
+    walletDestination,
+    nativeCurrency,
+    showPayWave,
+    onWalletDestinationHandled,
+    handleTabChange,
+  ]);
 
   const closePayWave = useCallback(() => {
     if (window.history.state?.paywave) {

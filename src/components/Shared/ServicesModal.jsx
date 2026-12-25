@@ -22,6 +22,7 @@ import {
 import ComingSoonModal from "./ComingSoonModal";
 import MerchandiseShop from "./MerchandiseShop";
 import useAmbassadorProgramAvailability from "../Ambassador/useAmbassadorProgramAvailability";
+import useRegisterBack from "../../hooks/useRegisterBack";
 
 const OracleIcon = () => <span style={{ fontSize: 16, lineHeight: 1 }}>⛓</span>;
 
@@ -205,6 +206,22 @@ const ServicesModal = ({ onClose, setActiveTab, setActiveHomeTab, currentUser, x
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     closeTimerRef.current = setTimeout(onClose, 180);
   };
+
+  useRegisterBack(() => {
+    if (showMerchandise) {
+      setShowMerchandise(false);
+      return true;
+    }
+    if (comingSoonFeature) {
+      setComingSoonFeature(null);
+      return true;
+    }
+    if (!closing) {
+      close();
+      return true;
+    }
+    return false;
+  }, [showMerchandise, comingSoonFeature, closing]);
 
   const navigate = (id) => {
     if (id === "merchandise") {

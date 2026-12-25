@@ -40,6 +40,14 @@ describe('navigationHistory', () => {
     expect(shouldSkipRoutePush(current, next)).toBe(true);
   });
 
+  it('treats Home subsections as distinct history routes', () => {
+    const feed = normalizeRoute({ tab: 'home', homeTab: 'feed' });
+    const stories = normalizeRoute({ tab: 'home', homeTab: 'stories' });
+
+    expect(shouldSkipRoutePush(feed, stories)).toBe(false);
+    expect(normalizeRoute({ tab: 'home', homeSection: 'reels' }).homeTab).toBe('reels');
+  });
+
   it('keeps history indexes sequential when pushing and replacing navigation state', () => {
     window.history.replaceState({}, '', window.location.href);
     ensureHistoryIndex();

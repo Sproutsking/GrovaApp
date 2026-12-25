@@ -13,7 +13,16 @@ import {
   shouldSkipRoutePush,
 } from '../utils/navigationHistory';
 
-export const useNavigation = (activeTab, homeSection, accountSection, setActiveTab, setHomeSection, setAccountSection) => {
+export const useNavigation = (
+  activeTab,
+  homeSection,
+  accountSection,
+  setActiveTab,
+  setHomeSection,
+  setAccountSection,
+  activeHomeTab,
+  setActiveHomeTab,
+) => {
   const lastPushedRouteRef = useRef(null);
   const lastHistoryIndexRef = useRef(getHistoryIndex(window.history.state) ?? 0);
   const [navigationDirection, setNavigationDirection] = useState('forward');
@@ -42,13 +51,18 @@ export const useNavigation = (activeTab, homeSection, accountSection, setActiveT
     return normalizeRoute({ tab, homeSection: 'newsfeed', accountSection: 'profile' });
   }, []);
 
-  const updateLocation = useCallback((tab, homeSec, accSec) => {
+  const updateLocation = useCallback((tab, homeSec, accSec, homeTab) => {
     let historyState = ensureHistoryIndex();
     if (!historyState.__back_navigation && !historyState.__app_route && historyState.type !== 'app-route') {
       historyState = replaceHistoryState({ ...historyState, __back_navigation: true });
     }
 
-    const route = normalizeRoute({ tab, homeSection: homeSec, accountSection: accSec });
+    const route = normalizeRoute({
+      tab,
+      homeSection: homeSec,
+      accountSection: accSec,
+      homeTab,
+    });
     const path = buildHashPath(route);
     const currentPath = window.location.hash || '#';
     const currentRoute = getStateFromLocation();
@@ -78,8 +92,8 @@ export const useNavigation = (activeTab, homeSection, accountSection, setActiveT
   }, [getStateFromLocation]);
 
   useEffect(() => {
-    updateLocation(activeTab, homeSection, accountSection);
-  }, [activeTab, homeSection, accountSection, updateLocation]);
+    updateLocation(activeTab, homeSection, accountSection, activeHomeTab);
+  }, [activeTab, homeSection, accountSection, activeHomeTab, updateLocation]);
 
   useEffect(() => {
     const handlePopState = (event) => {
@@ -101,6 +115,7 @@ export const useNavigation = (activeTab, homeSection, accountSection, setActiveT
       setActiveTab(nextRoute.tab);
       setHomeSection(nextRoute.homeSection);
       setAccountSection(nextRoute.accountSection);
+      setActiveHomeTab?.(nextRoute.homeTab);
       lastPushedRouteRef.current = nextRoute;
     };
 
@@ -114,15 +129,30 @@ export const useNavigation = (activeTab, homeSection, accountSection, setActiveT
       setHomeSection(initialState.homeSection);
       setAccountSection(initialState.accountSection);
     }
+    if (initialState.homeTab !== activeHomeTab) {
+      setActiveHomeTab?.(initialState.homeTab);
+    }
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
     };
-  }, [getStateFromLocation, setActiveTab, setHomeSection, setAccountSection, activeTab, homeSection, accountSection]);
+  }, [
+    getStateFromLocation,
+    setActiveTab,
+    setHomeSection,
+    setAccountSection,
+    setActiveHomeTab,
+    activeTab,
+    homeSection,
+    accountSection,
+    activeHomeTab,
+  ]);
 
   const isAtRoot = useCallback(() => {
-    return activeTab === 'home' && homeSection === 'newsfeed';
-  }, [activeTab, homeSection]);
+    return activeTab === 'home'
+      && homeSection === 'newsfeed'
+      && (!activeHomeTab || activeHomeTab === 'feed');
+  }, [activeTab, homeSection, activeHomeTab]);
 
   return { isAtRoot, navigationDirection };
 };

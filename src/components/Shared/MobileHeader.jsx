@@ -4,7 +4,7 @@
 // All other logic (real-time badges, typing animation) unchanged.
 // ============================================================================
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from "react";
 import {
   Bell, HeadsetIcon, Clock, TrendingUp, Gamepad2, Coins, Radio, BarChart2, MessageCircleMore,
 } from "lucide-react";
@@ -12,13 +12,14 @@ import notificationService from "../../services/notifications/notificationServic
 import conversationState from "../../services/messages/ConversationStateManager";
 import onlineStatusService from "../../services/messages/onlineStatusService";
 import { fetchDirectMessageUnreadSummary } from "../../services/messages/unreadMessageService";
-import MobileTrendingModal from "./MobileTrendingModal";
-import DMMessagesView from "../Messages/DMMessagesView";
 import AvatarDropdown from "../Shared/AvatarDropdown";
 import { supabase } from "../../services/config/supabase";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import { getBoostNameDesign } from "../../services/boost/boostThemes";
 import useTrinitylens from "../../hooks/useTrinitylens";
+
+const MobileTrendingModal = lazy(() => import("./MobileTrendingModal"));
+const DMMessagesView = lazy(() => import("../Messages/DMMessagesView"));
 
 // ── Boost colours ─────────────────────────────────────────────────────────────
 const TIER_GREETING_COLORS = {
@@ -376,25 +377,31 @@ const MobileHeader = ({
         )}
       </header>
 
-      <MobileTrendingModal
-        isOpen={showTrendingModal}
-        onClose={() => setShowTrendingModal(false)}
-        currentUser={currentUser}
-      />
+      {showTrendingModal && (
+        <Suspense fallback={null}>
+          <MobileTrendingModal
+            isOpen={showTrendingModal}
+            onClose={() => setShowTrendingModal(false)}
+            currentUser={currentUser}
+          />
+        </Suspense>
+      )}
 
       {showMessages && (
-        <DMMessagesView
-          currentUser={{
-            id:       userId || currentUser?.id,
-            name:     currentUser?.name     || currentUser?.fullName || "User",
-            fullName: currentUser?.fullName || currentUser?.name     || "User",
-            username: currentUser?.username || profile?.username     || "user",
-            avatar:   avatarUrl             || currentUser?.avatar,
-            avatarId: profile?.avatar_id    || currentUser?.avatarId,
-            verified: currentUser?.verified || profile?.verified     || false,
-          }}
-          onClose={() => setShowMessages(false)}
-        />
+        <Suspense fallback={null}>
+          <DMMessagesView
+            currentUser={{
+              id:       userId || currentUser?.id,
+              name:     currentUser?.name     || currentUser?.fullName || "User",
+              fullName: currentUser?.fullName || currentUser?.name     || "User",
+              username: currentUser?.username || profile?.username     || "user",
+              avatar:   avatarUrl             || currentUser?.avatar,
+              avatarId: profile?.avatar_id    || currentUser?.avatarId,
+              verified: currentUser?.verified || profile?.verified     || false,
+            }}
+            onClose={() => setShowMessages(false)}
+          />
+        </Suspense>
       )}
     </>
   );

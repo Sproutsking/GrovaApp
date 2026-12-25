@@ -226,21 +226,21 @@ const ReactionPanel = ({
       return;
     }
 
-    // ── Like: pre-flight EP check (uses 30 s cache, no extra DB hit) ─────
-    const affordable = await canAffordEngagement(currentUser.id, 'like');
-    if (!affordable) {
-      showEpError(`Need ${EP_COSTS.like} EP to like.`);
-      setIsLiking(false);
-      return;
-    }
-
-    // Show the response immediately, but persist before settling EP.
+    // Update the UI before any network work; revert if the pre-flight check fails.
     burstLike(burstPosition);
     setLiked(true);
     setLikeCount(c => c + 1);
 
     let persistedLike = false;
     try {
+      const affordable = await canAffordEngagement(currentUser.id, 'like');
+      if (!affordable) {
+        setLiked(false);
+        setLikeCount(c => Math.max(0, c - 1));
+        showEpError(`Need ${EP_COSTS.like} EP to like.`);
+        return;
+      }
+
       const likeResult = await LikeModel.toggleLike(content.type, content.id, currentUser.id, { notify: false });
       persistedLike = likeResult.liked;
 
