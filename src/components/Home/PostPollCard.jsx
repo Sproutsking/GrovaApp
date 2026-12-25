@@ -206,42 +206,42 @@ const PostPollCard = ({ postId, poll, currentUser, creatorId }) => {
 };
 
 const CARD_CSS = `
-.post-poll-card{position:relative;isolation:isolate;box-sizing:border-box;margin:14px 14px 16px;padding:18px;border:1px solid #292d29;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 100% 0,rgba(132,204,22,.055),transparent 48%),#090a09;box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 22px rgba(0,0,0,.22);color:#f3f6ef;font-family:inherit}
+.post-poll-card{position:relative;isolation:isolate;box-sizing:border-box;margin:14px 14px 16px;padding:12px;border:1px solid #242729;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at 100% 0,rgba(132,204,22,.025),transparent 48%),#070707;box-shadow:inset 0 1px 0 rgba(255,255,255,.018),0 6px 18px rgba(0,0,0,.2);color:#f3f6ef;font-family:inherit}
 .post-poll-card:before{content:"";position:absolute;top:0;left:18px;right:18px;height:1px;background:linear-gradient(90deg,transparent,rgba(190,242,100,.48),transparent);pointer-events:none}
-.post-poll-card-topline{display:flex;align-items:center;gap:10px}
-.post-poll-card-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #425431;border-radius:12px;background:#20291a;box-shadow:0 4px 12px rgba(0,0,0,.15);color:#bef264}
+.post-poll-card-topline{display:flex;align-items:center;gap:8px}
+.post-poll-card-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:1px solid #30372c;border-radius:10px;background:#10110f;box-shadow:0 3px 9px rgba(0,0,0,.18);color:#bef264}
 .post-poll-card-label{display:grid;gap:3px}
 .post-poll-card-label strong{color:#c3ef79;font-size:9px;font-weight:850;letter-spacing:.15em}
 .post-poll-card-label small{color:#737e6c;font-size:8px;font-weight:650;letter-spacing:.08em}
-.post-poll-card-status{display:flex;align-items:center;gap:6px;margin-left:auto;padding:6px 9px;border:1px solid rgba(163,230,53,.2);border-radius:99px;background:rgba(132,204,22,.07);color:#c5ec83;font-size:8px;font-weight:800;letter-spacing:.1em}
+.post-poll-card-status{display:flex;align-items:center;gap:5px;margin-left:auto;padding:5px 8px;border:1px solid rgba(163,230,53,.16);border-radius:99px;background:rgba(132,204,22,.035);color:#c5ec83;font-size:8px;font-weight:800;letter-spacing:.1em}
 .post-poll-card-status i{width:6px;height:6px;border-radius:50%;background:#a3e635;box-shadow:0 0 10px rgba(163,230,53,.7)}
 .post-poll-card-status.ended{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.035);color:#899187}
 .post-poll-card-status.ended i{background:#6b7280;box-shadow:none}
-.post-poll-card-question{margin:16px 0 10px;font-size:17px;line-height:1.48;font-weight:720;letter-spacing:-.025em;white-space:pre-wrap;overflow-wrap:anywhere}
-.post-poll-card-price{display:inline-flex;align-items:center;min-height:23px;margin:0 0 13px;padding:0 8px;border:1px solid #38472c;border-radius:7px;background:#1a2115;color:#b4d987;font-size:10px;font-weight:650}
+.post-poll-card-question{margin:12px 0 7px;font-size:16px;line-height:1.42;font-weight:720;letter-spacing:-.025em;white-space:pre-wrap;overflow-wrap:anywhere}
+.post-poll-card-price{display:inline-flex;align-items:center;min-height:21px;margin:0 0 9px;padding:0 7px;border:1px solid #292d27;border-radius:6px;background:#0d0e0c;color:#b4d987;font-size:10px;font-weight:650}
 .post-poll-card-price span{color:#7f8a78;font-weight:500}
-.post-poll-card-instruction{margin:0 0 8px;color:#7f8978;font-size:10px;font-weight:600;letter-spacing:.025em}
-.post-poll-card-options{display:grid;gap:8px}
-.post-poll-card-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:48px;width:100%;padding:0 13px;overflow:hidden;border:1px solid #333a31;border-radius:13px;background:#1a1e19;color:#e2e8dd;text-align:left;font-family:inherit;font-size:13px;font-weight:550;cursor:default;isolation:isolate;transition:border-color .18s,background .18s,transform .18s,box-shadow .18s}
-.post-poll-card-option.results:before{content:"";position:absolute;inset:3px;border-radius:9px;background:#121610;box-shadow:inset 0 1px 0 rgba(255,255,255,.025);z-index:0}
+.post-poll-card-instruction{margin:0 0 6px;color:#7f8978;font-size:10px;font-weight:600;letter-spacing:.025em}
+.post-poll-card-options{display:grid;gap:6px}
+.post-poll-card-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;width:100%;padding:0 10px;overflow:hidden;border:1px solid #292c2a;border-radius:10px;background:#101110;color:#e2e8dd;text-align:left;font-family:inherit;font-size:13px;font-weight:550;cursor:default;isolation:isolate;transition:border-color .18s,background .18s,transform .18s,box-shadow .18s}
+.post-poll-card-option.results:before{content:"";position:absolute;inset:2px;border-radius:7px;background:#090a09;box-shadow:inset 0 1px 0 rgba(255,255,255,.018);z-index:0}
 .post-poll-card-option.interactive{cursor:pointer}
-.post-poll-card-option.interactive:hover:not(:disabled){transform:translateY(-1px);border-color:#718d4a;background:#20281b;box-shadow:0 5px 15px rgba(0,0,0,.16)}
+.post-poll-card-option.interactive:hover:not(:disabled){transform:translateY(-1px);border-color:#596c3c;background:#151714;box-shadow:0 5px 15px rgba(0,0,0,.16)}
 .post-poll-card-option:disabled{opacity:1}
 .post-poll-card-option.selected{border-color:#81a846;box-shadow:0 0 0 1px rgba(190,242,100,.06),0 0 16px rgba(132,204,22,.07)}
 .post-poll-card-option-copy{position:relative;z-index:1;display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere}
-.post-poll-card-choice-mark{display:grid;place-items:center;flex:0 0 19px;width:19px;height:19px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(0,0,0,.12);color:#11160c;transition:background .18s,border-color .18s}
+.post-poll-card-choice-mark{display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:#0b0c0b;color:#11160c;transition:background .18s,border-color .18s}
 .post-poll-card-option.selected .post-poll-card-choice-mark{border-color:#c3ef79;background:#c3ef79;box-shadow:0 0 12px rgba(163,230,53,.18)}
-.post-poll-card-bar{position:absolute;inset:0 auto 0 0;z-index:0;max-width:100%;border-radius:12px;background:#354f21;box-shadow:inset 0 1px 0 rgba(217,249,157,.12);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.post-poll-card-bar{position:absolute;inset:0 auto 0 0;z-index:0;max-width:100%;border-radius:9px;background:#26371b;box-shadow:inset 0 1px 0 rgba(217,249,157,.1);transition:width .5s cubic-bezier(.2,.8,.2,1)}
 .post-poll-card-option.selected .post-poll-card-bar{background:#43672a}
-.post-poll-card-percentage{position:relative;z-index:1;flex:0 0 auto;min-width:38px;padding:4px 7px;border:1px solid #4a6035;border-radius:99px;background:#171d13;color:#d9f99d;font-size:11px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums}
+.post-poll-card-percentage{position:relative;z-index:1;flex:0 0 auto;min-width:38px;padding:3px 6px;border:1px solid #35432b;border-radius:99px;background:#0c0e0b;color:#d9f99d;font-size:11px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums}
 .post-poll-card-vote-count{position:absolute;right:12px;bottom:4px;z-index:1;color:#85917c;font-size:8px;font-weight:550;opacity:0;transition:opacity .15s}
-.post-poll-card-option.results{min-height:55px;padding-bottom:5px}
+.post-poll-card-option.results{min-height:49px;padding-bottom:4px}
 .post-poll-card-option.results .post-poll-card-vote-count{opacity:1}
 .post-poll-card-your-vote{position:absolute;right:12px;bottom:4px;z-index:1;color:#c8ed8c;font-size:7px;font-weight:850;letter-spacing:.1em}
 .post-poll-card-option.selected .post-poll-card-vote-count{right:70px}
 .post-poll-card-option.selected .post-poll-card-percentage{align-self:flex-start;margin-top:8px}
 .post-poll-card-option.selected .post-poll-card-your-vote{bottom:5px}
-.post-poll-vote-confirm{margin-top:11px;padding:13px;border:1px solid #465d32;border-radius:12px;background:#1b2316}
+.post-poll-vote-confirm{margin-top:8px;padding:10px;border:1px solid #30382a;border-radius:10px;background:#0c0d0b}
 .post-poll-vote-confirm>strong{font-size:13px}
 .post-poll-vote-confirm>p{margin:6px 0 9px;color:#dce6d5;font-size:12px}
 .post-poll-vote-breakdown{display:grid;gap:5px;padding:9px 10px;border-radius:8px;background:#11150f;color:#aab5a2;font-size:10px}
@@ -253,7 +253,7 @@ const CARD_CSS = `
 .post-poll-vote-confirm-actions button{min-height:34px;padding:0 10px;border:1px solid rgba(190,242,100,.4);border-radius:8px;background:#84cc16;color:#10140c;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer}
 .post-poll-vote-confirm-actions button+button{border-color:rgba(255,255,255,.12);background:transparent;color:#bec8b7}
 .post-poll-vote-confirm-actions button:disabled{opacity:.6;cursor:wait}
-.post-poll-card-footer{display:flex;align-items:center;gap:10px;margin-top:14px;color:#899386;font-size:10px}
+.post-poll-card-footer{display:flex;align-items:center;gap:8px;margin-top:10px;color:#899386;font-size:10px}
 .post-poll-card-total{display:flex;align-items:center;gap:6px;color:#aab5a2;font-weight:650}
 .post-poll-card-total-dot{width:5px;height:5px;border-radius:50%;background:#9cd849}
 .post-poll-card-ending{display:flex;align-items:center;gap:5px}
@@ -264,7 +264,7 @@ const CARD_CSS = `
 .post-poll-card-error{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;color:#fca5a5;font-size:11px}
 .post-poll-card-error button{border:0;background:transparent;color:#bef264;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
 @keyframes postPollSpin{to{transform:rotate(360deg)}}
-@media(max-width:520px){.post-poll-card{margin:12px 10px 14px;padding:15px;border-radius:17px}.post-poll-card-question{font-size:15px}.post-poll-card-option{min-height:46px}.post-poll-card-footer{flex-wrap:wrap;row-gap:7px}}
+@media(max-width:520px){.post-poll-card{margin:12px 10px 14px;padding:11px;border-radius:14px}.post-poll-card-question{font-size:15px}.post-poll-card-option{min-height:40px}.post-poll-card-option.results{min-height:47px}.post-poll-card-footer{flex-wrap:wrap;row-gap:6px}}
 `;
 
 export default PostPollCard;
