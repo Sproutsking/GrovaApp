@@ -127,6 +127,8 @@ const MobileHeader = ({
   getGreeting,
   onNotificationClick,
   onSupportClick,
+  onOpenMessages,
+  isMessagesOpen = false,
   setActiveTab,
   profile,
   userId,
@@ -154,6 +156,7 @@ const MobileHeader = ({
   const [unreadMessages,    setUnreadMessages]     = useState(0);
   const [showTrendingModal, setShowTrendingModal]  = useState(false);
   const [showMessages,      setShowMessages]       = useState(false);
+  const messagesOpen = isMessagesOpen || showMessages;
 
   const timerRef        = useRef(null);
   const typeIntervalRef = useRef(null);
@@ -162,7 +165,7 @@ const MobileHeader = ({
   const refreshingUnreadRef = useRef(false);
   const pollRef         = useRef(null);
 
-  useEffect(() => { showMessagesRef.current = showMessages; }, [showMessages]);
+  useEffect(() => { showMessagesRef.current = messagesOpen; }, [messagesOpen]);
 
   const avatarMetadata = profile?.avatar_metadata || profile?.avatarMetadata || currentUser?.avatar_metadata || currentUser?.avatarMetadata || {};
   let avatarUrl = profile?.avatar_url || profile?.avatarUrl || profile?.avatar || avatarMetadata.url || avatarMetadata.publicUrl || avatarMetadata.avatar_url || currentUser?.avatar_url || currentUser?.avatarUrl || currentUser?.avatar;
@@ -243,9 +246,10 @@ const MobileHeader = ({
     if (currentUser?.id || userId) {
       setUnreadMessages(0);
       conversationState.markAllRead?.();
-      setShowMessages(true);
+      if (onOpenMessages) onOpenMessages();
+      else setShowMessages(true);
     }
-  }, [currentUser?.id, userId]);
+  }, [currentUser?.id, userId, onOpenMessages]);
 
   const handleNotificationClick = useCallback(() => {
     setBadgeCount(0);
@@ -253,9 +257,9 @@ const MobileHeader = ({
   }, [onNotificationClick]);
 
   useEffect(() => {
-    if (showMessages) setUnreadMessages(0);
+    if (messagesOpen) setUnreadMessages(0);
     else              refreshUnread();
-  }, [showMessages, refreshUnread]);
+  }, [messagesOpen, refreshUnread]);
 
   useEffect(() => {
     let cancelled = false;
@@ -387,7 +391,7 @@ const MobileHeader = ({
         </Suspense>
       )}
 
-      {showMessages && (
+      {!onOpenMessages && showMessages && (
         <Suspense fallback={null}>
           <DMMessagesView
             currentUser={{

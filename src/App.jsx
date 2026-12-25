@@ -1074,6 +1074,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       setShowMessages(true);
       setDmInitialTab("chats");
       setDmTargetUserId(null);
+      setDmTargetGroupId(null);
+      setDmFocusComposer(false);
+      setDmInitialStatusId(null);
+      setDmCreateStatusOnOpen(false);
       return;
     }
     if (newTab === "trending") {
@@ -1102,6 +1106,10 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     setShowAdminDashboard(false);
     setMountedTabs((p) => { if (p.has(newTab)) return p; return new Set([...p, newTab]); });
   }, [isAdmin, isMobile]);
+
+  const handleOpenMessages = useCallback(() => {
+    handleTabChange("messages");
+  }, [handleTabChange]);
 
   const handleCreatePublishSuccess = useCallback((item, type) => {
     if (item?.id && (type === "culture" || item.category?.trim().toLowerCase() === "culture")) {
@@ -1642,6 +1650,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             setSidebarOpen={setSidebarOpen}
             onNotificationClick={() => setShowNotifications(true)}
             onSupportClick={() => setShowSupport(true)}
+            onOpenMessages={handleOpenMessages}
+            isMessagesOpen={showMessages}
             profile={profileData}
             userId={user?.id}
             onSignOut={handleSignOut}
@@ -1665,6 +1675,8 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             setActiveTab={handleTabChange}
             onNotificationClick={() => setShowNotifications(true)}
             onSupportClick={() => setShowSupport(true)}
+            onOpenMessages={handleOpenMessages}
+            isMessagesOpen={showMessages}
             profile={profileData}
             userId={user?.id}
             currentUser={currentUser}

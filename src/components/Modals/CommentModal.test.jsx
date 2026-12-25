@@ -174,6 +174,30 @@ describe("CommentModal inline thread", () => {
     });
   });
 
+  it("auto-expands the comment composer and caps its height", async () => {
+    CommentModel.getComments.mockResolvedValue([]);
+    const { container } = render(
+      <CommentModal
+        content={{ id: "post-1", type: "post" }}
+        currentUser={{ id: "viewer-1" }}
+        embedded
+      />,
+    );
+
+    await screen.findByText("No comments yet");
+    const textarea = container.querySelector(".comment-input-wrapper textarea");
+    Object.defineProperty(textarea, "scrollHeight", { configurable: true, value: 84 });
+    fireEvent.change(textarea, { target: { value: "A comment that wraps onto multiple lines" } });
+    expect(textarea.style.height).toBe("84px");
+
+    Object.defineProperty(textarea, "scrollHeight", { configurable: true, value: 180 });
+    fireEvent.change(textarea, { target: { value: "An even longer comment" } });
+    expect(textarea.style.height).toBe("120px");
+
+    fireEvent.change(textarea, { target: { value: "" } });
+    expect(textarea.style.height).toBe("");
+  });
+
   it("provides share and save actions for comments and replies", async () => {
     window.IntersectionObserver = undefined;
     render(

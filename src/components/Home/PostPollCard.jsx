@@ -143,13 +143,13 @@ const PostPollCard = ({ postId, poll, currentUser, creatorId }) => {
               </span>
               {showResults && (
                 <span className="post-poll-card-result-stats">
-                  <span className="post-poll-card-percentage">{percentage}%</span>
                   <span className="post-poll-card-result-meta">
                     <span className="post-poll-card-vote-count">
                       {option.votes} {option.votes === 1 ? "vote" : "votes"}
                     </span>
                     {isSelected && <span className="post-poll-card-your-vote">YOUR VOTE</span>}
                   </span>
+                  <span className="post-poll-card-percentage">{percentage}%</span>
                 </span>
               )}
             </button>
@@ -236,11 +236,11 @@ const CARD_CSS = `
 .post-poll-card-bar{position:absolute;inset:0 auto 0 0;z-index:0;max-width:100%;border-radius:9px;background:#26371b;box-shadow:inset 0 1px 0 rgba(217,249,157,.1);transition:width .5s cubic-bezier(.2,.8,.2,1)}
 .post-poll-card-option.selected .post-poll-card-bar{background:#43672a}
 .post-poll-card-percentage{position:relative;z-index:1;flex:0 0 auto;min-width:38px;padding:3px 6px;border:1px solid #35432b;border-radius:99px;background:#0c0e0b;color:#d9f99d;font-size:11px;font-weight:850;text-align:center;font-variant-numeric:tabular-nums}
-.post-poll-card-result-stats{position:absolute;top:50%;right:9px;z-index:1;display:flex;flex-direction:column;align-items:flex-end;gap:3px;transform:translateY(-50%)}
+.post-poll-card-result-stats{position:absolute;top:50%;right:9px;z-index:1;display:flex;align-items:center;gap:8px;transform:translateY(-50%)}
 .post-poll-card-result-meta{display:flex;align-items:center;justify-content:flex-end;gap:5px;white-space:nowrap}
 .post-poll-card-vote-count{color:#9aa394;font-size:8px;font-weight:600}
 .post-poll-card-option.results{min-height:49px;padding-bottom:4px}
-.post-poll-card-option.results .post-poll-card-option-copy{padding-right:88px}
+.post-poll-card-option.results .post-poll-card-option-copy{padding-right:150px}
 .post-poll-card-your-vote{padding:2px 4px;border:1px solid rgba(190,242,100,.18);border-radius:4px;background:rgba(132,204,22,.07);color:#c8ed8c;font-size:7px;font-weight:850;letter-spacing:.1em}
 .post-poll-vote-confirm{margin-top:8px;padding:10px;border:1px solid #30382a;border-radius:10px;background:#0c0d0b}
 .post-poll-vote-confirm>strong{font-size:13px}

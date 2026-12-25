@@ -706,17 +706,41 @@ const FullScreenReels = ({
         }
         .fullscreen-reels-engagement {
           flex: 0 0 auto;
-          padding: 12px 10px;
+          padding: 8px 8px 6px;
           border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
         .fullscreen-reels-engagement .fullscreen-reactions {
           flex-direction: row;
           justify-content: space-around;
-          gap: 8px;
+          gap: 6px;
         }
         .fullscreen-reels-engagement .fs-action-btn {
-          width: 38px;
-          height: 38px;
+          width: 36px;
+          height: 36px;
+        }
+        .fullscreen-reels-comments .comment-modal-header {
+          min-height: 48px;
+          gap: 6px;
+          padding: 8px 12px;
+        }
+        .fullscreen-reels-comments .comment-modal-title { gap: 6px; }
+        .fullscreen-reels-comments .comment-modal-title h3 { font-size: 16px; }
+        .fullscreen-reels-comments .comment-count { padding: 2px 7px; font-size: 11px; }
+        .fullscreen-reels-comments .comment-header-actions { gap: 5px; }
+        .fullscreen-reels-comments .comment-sort-trigger {
+          min-height: 34px;
+          gap: 5px;
+          padding: 0 9px;
+          border-radius: 8px;
+          font-size: 11px;
+        }
+        .fullscreen-reels-comments .comment-close-btn {
+          display: grid;
+          place-items: center;
+          width: 32px;
+          height: 32px;
+          padding: 4px;
+          border-radius: 8px;
         }
         .fullscreen-reels-comments > .comment-modal {
           flex: 1;

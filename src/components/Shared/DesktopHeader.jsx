@@ -157,6 +157,8 @@ const DesktopHeader = ({
   },
   onNotificationClick,
   onSupportClick,
+  onOpenMessages,
+  isMessagesOpen = false,
   setActiveTab,
   activeTab,
   profile,
@@ -189,6 +191,7 @@ const DesktopHeader = ({
   const [badgeCount,     setBadgeCount]      = useState(() => notificationService.getHeaderBadgeCountSync());
   const [unreadMessages, setUnreadMessages]  = useState(0);
   const [showMessages,   setShowMessages]    = useState(false);
+  const messagesOpen = isMessagesOpen || showMessages;
 
   const timerRef        = useRef(null);
   const typeIntervalRef = useRef(null);
@@ -197,7 +200,7 @@ const DesktopHeader = ({
   const refreshingUnreadRef = useRef(false);
   const pollRef         = useRef(null);
 
-  useEffect(() => { showMessagesRef.current = showMessages; }, [showMessages]);
+  useEffect(() => { showMessagesRef.current = messagesOpen; }, [messagesOpen]);
 
   const avatarMetadata = profile?.avatar_metadata || profile?.avatarMetadata || currentUser?.avatar_metadata || currentUser?.avatarMetadata || {};
   let avatarUrl = profile?.avatar_url || profile?.avatarUrl || profile?.avatar || avatarMetadata.url || avatarMetadata.publicUrl || avatarMetadata.avatar_url || currentUser?.avatar_url || currentUser?.avatarUrl || currentUser?.avatar;
@@ -280,9 +283,10 @@ const DesktopHeader = ({
     if (currentUser?.id || userId) {
       setUnreadMessages(0);
       conversationState.markAllRead?.();
-      setShowMessages(true);
+      if (onOpenMessages) onOpenMessages();
+      else setShowMessages(true);
     }
-  }, [currentUser?.id, userId]);
+  }, [currentUser?.id, userId, onOpenMessages]);
 
   const handleNotificationClick = useCallback(() => {
     setBadgeCount(0);
@@ -290,9 +294,9 @@ const DesktopHeader = ({
   }, [onNotificationClick]);
 
   useEffect(() => {
-    if (showMessages) setUnreadMessages(0);
+    if (messagesOpen) setUnreadMessages(0);
     else              refreshUnread();
-  }, [showMessages, refreshUnread]);
+  }, [messagesOpen, refreshUnread]);
 
   // Typing animation
   useEffect(() => {
@@ -462,7 +466,7 @@ const DesktopHeader = ({
         </div>
       </header>
 
-      {showMessages && (
+      {!onOpenMessages && showMessages && (
         <Suspense fallback={null}>
           <DMMessagesView
             currentUser={{
