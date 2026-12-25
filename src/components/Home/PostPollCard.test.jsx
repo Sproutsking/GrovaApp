@@ -127,7 +127,13 @@ describe("PostPollCard", () => {
       />,
     );
 
-    expect(await screen.findByRole("button", { name: "Messages, 50 percent, 1 votes" })).toBeTruthy();
+    const selectedOption = await screen.findByRole("button", { name: "Messages, 50 percent, 1 votes" });
+    expect(selectedOption).toBeTruthy();
     expect(screen.getByRole("button", { name: "Groups, 50 percent, 1 votes" })).toBeTruthy();
+    const resultStats = selectedOption.querySelector(".post-poll-card-result-stats");
+    const resultMeta = resultStats.querySelector(".post-poll-card-result-meta");
+    expect(resultMeta.contains(resultStats.querySelector(".post-poll-card-your-vote"))).toBe(true);
+    expect(resultStats.textContent).toContain("1 vote");
+    expect(resultStats.textContent).toContain("YOUR VOTE");
   });
 });

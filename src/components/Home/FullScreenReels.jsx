@@ -20,9 +20,10 @@ const FullScreenReels = ({
   onProfileClick,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const currentReel = reels[currentIndex];
   const [muted, setMuted] = useState(GlobalVideoState.getGlobalMuteState());
   const [playing, setPlaying] = useState(false);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(() => window.innerWidth > 768);
   const [showShare, setShowShare] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [buffering, setBuffering] = useState(false);
@@ -49,8 +50,6 @@ const FullScreenReels = ({
   const videoRetryRef = useRef({ reelId: null, attempts: 0, timer: null });
   const isTransitioningRef = useRef(false);
   const transitionTimeoutRef = useRef(null);
-
-  const currentReel = reels[currentIndex];
 
   const profile = currentReel
     ? {
@@ -450,6 +449,7 @@ const FullScreenReels = ({
   const reelWithType          = { ...currentReel, type: "reel" };
   const captionNeedsExpansion = currentReel?.caption && currentReel.caption.length > 60;
   const handleCaptionToggle   = (e) => { e.stopPropagation(); setCaptionExpanded(!captionExpanded); };
+  const desktopViewport       = window.innerWidth > 768;
 
   if (!currentReel || !profile) return null;
 
@@ -618,12 +618,14 @@ const FullScreenReels = ({
           )}
 
           <div className={`reel-right-actions ${showControls ? "visible" : ""}`}>
-            <FullScreenReactionPanel
-              content={reelWithType}
-              currentUser={currentUser}
-              onComment={() => setShowComments(true)}
-              onShare={() => setShowShare(true)}
-            />
+            {(!showComments || !desktopViewport) && (
+              <FullScreenReactionPanel
+                content={reelWithType}
+                currentUser={currentUser}
+                onComment={() => setShowComments(true)}
+                onShare={() => setShowShare(true)}
+              />
+            )}
             <button
               className="action-menu-btn"
               onClick={(e) => onActionMenu?.(e, currentReel, currentReel.user_id === currentUser?.id)}
@@ -642,14 +644,26 @@ const FullScreenReels = ({
         </div>
         {showComments && (
           <div className="fullscreen-reels-comments">
-          <CommentModal
-            content={{ ...currentReel, type: "reel" }}
-            currentUser={currentUser}
-            onClose={() => setShowComments(false)}
-            isMobile={window.innerWidth <= 768}
-            embedded
-            onProfileClick={onProfileClick}
-          />
+            {desktopViewport && (
+              <div className="fullscreen-reels-engagement">
+                <FullScreenReactionPanel
+                  content={reelWithType}
+                  currentUser={currentUser}
+                  onComment={() => containerRef.current
+                    ?.querySelector(".fullscreen-reels-comments .comment-input-wrapper textarea")
+                    ?.focus()}
+                  onShare={() => setShowShare(true)}
+                />
+              </div>
+            )}
+            <CommentModal
+              content={{ ...currentReel, type: "reel" }}
+              currentUser={currentUser}
+              onClose={() => setShowComments(false)}
+              isMobile={!desktopViewport}
+              embedded
+              onProfileClick={onProfileClick}
+            />
           </div>
         )}
       </div>
@@ -689,6 +703,25 @@ const FullScreenReels = ({
           border-left: 1px solid rgba(255, 255, 255, 0.12);
           box-shadow: -24px 0 70px rgba(0, 0, 0, 0.45);
           animation: reelsCommentsIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .fullscreen-reels-engagement {
+          flex: 0 0 auto;
+          padding: 12px 10px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .fullscreen-reels-engagement .fullscreen-reactions {
+          flex-direction: row;
+          justify-content: space-around;
+          gap: 8px;
+        }
+        .fullscreen-reels-engagement .fs-action-btn {
+          width: 38px;
+          height: 38px;
+        }
+        .fullscreen-reels-comments > .comment-modal {
+          flex: 1;
+          min-height: 0;
+          height: auto;
         }
         .fullscreen-reels-container.with-comments { padding-right: min(390px, 38vw); }
         .fullscreen-reels-container.with-comments .reel-slide { max-width: 100%; }

@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import FullScreenPostView from "./FullScreenPostView";
 import CommentModel from "../../models/CommentModel";
@@ -88,6 +88,7 @@ describe("FullScreenPostView post threads", () => {
       />,
     );
 
+    await act(async () => {});
     const scrollContainer = document.body.querySelector(".fspv-mobile-card");
     const thread = document.body.querySelector(".fspv-post-comments");
 
@@ -107,7 +108,7 @@ describe("FullScreenPostView post threads", () => {
     });
   });
 
-  it("shows the thread below the post in the centered desktop detail", async () => {
+  it("keeps the desktop post and comments in one scrollable section", async () => {
     window.innerWidth = 1024;
     CommentModel.getComments.mockResolvedValue([
       {
@@ -137,20 +138,28 @@ describe("FullScreenPostView post threads", () => {
       />,
     );
 
+    await act(async () => {});
     fireEvent.click(screen.getByTestId("open-comments"));
     expect(await screen.findByText("Desktop comment")).toBeInTheDocument();
     expect(screen.getByLabelText("7 views")).toBeInTheDocument();
     const detail = document.body.querySelector(".fspv-desktop-card");
-    const postContent = detail.querySelector(".fspv-desktop-post");
     const thread = detail.querySelector(".fspv-post-comments");
 
-    expect(detail).toContainElement(postContent);
+    expect(detail).toContainElement(document.body.querySelector(".fspv-header"));
+    expect(detail).toContainElement(document.body.querySelector(".fspv-body"));
+    expect(detail).toContainElement(document.body.querySelector(".fspv-footer"));
     expect(detail).toContainElement(thread);
-    expect(postContent).toContainElement(document.body.querySelector(".fspv-post-meta"));
     expect(thread.querySelector(".comment-modal-inline-thread")).toBeInTheDocument();
+    expect(getComputedStyle(detail).overflowY).toBe("auto");
+    expect(getComputedStyle(detail.querySelector(".fspv-comments-body")).overflow).toBe("visible");
+    expect(thread.querySelector(".comment-input-area")).toHaveStyle({ position: "sticky" });
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "start",
+    });
   });
 
-  it("embeds a post poll in the fullscreen post content", () => {
+  it("embeds a post poll in the fullscreen post content", async () => {
     render(
       <FullScreenPostView
         post={{
@@ -166,6 +175,7 @@ describe("FullScreenPostView post threads", () => {
       />,
     );
 
+    await act(async () => {});
     expect(screen.getByTestId("fullscreen-poll")).toHaveTextContent("Which design?");
     expect(document.body.querySelector(".fspv-body")).toContainElement(
       screen.getByTestId("fullscreen-poll"),
