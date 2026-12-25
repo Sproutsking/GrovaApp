@@ -206,7 +206,8 @@ const PostPollCard = ({ postId, poll, currentUser, creatorId }) => {
 };
 
 const CARD_CSS = `
-.post-poll-card{position:relative;isolation:isolate;box-sizing:border-box;margin:14px 14px 16px;padding:19px;border:1px solid #30392b;border-radius:20px;overflow:hidden;background:#11140f;box-shadow:0 12px 28px rgba(0,0,0,.24);color:#f3f6ef;font-family:inherit}
+.post-poll-card{position:relative;isolation:isolate;box-sizing:border-box;margin:14px 14px 16px;padding:18px;border:1px solid #292d29;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse at 100% 0,rgba(132,204,22,.055),transparent 48%),#090a09;box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 22px rgba(0,0,0,.22);color:#f3f6ef;font-family:inherit}
+.post-poll-card:before{content:"";position:absolute;top:0;left:18px;right:18px;height:1px;background:linear-gradient(90deg,transparent,rgba(190,242,100,.48),transparent);pointer-events:none}
 .post-poll-card-topline{display:flex;align-items:center;gap:10px}
 .post-poll-card-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid #425431;border-radius:12px;background:#20291a;box-shadow:0 4px 12px rgba(0,0,0,.15);color:#bef264}
 .post-poll-card-label{display:grid;gap:3px}

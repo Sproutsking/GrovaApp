@@ -1007,6 +1007,7 @@ const CSS = `
 
 /* ── Body ── */
 .gvp-body{padding-top:0;margin-top:0;}
+.gvp-body > .post-poll-card{margin:4px 4px 8px;}
 .gvp-text{padding:0 14px;color:#eeeeee;font-size:calc((14px) + 1px);line-height:1.55;margin-top:4px;margin-bottom:0;word-break:break-word;white-space:pre-wrap;}
 .gvp-text-only.gvp-fade{position:relative;}
 .gvp-text-only.gvp-fade::after{content:"";position:absolute;bottom:0;left:0;right:0;height:48px;background:linear-gradient(to bottom,transparent,#080808);pointer-events:none;}
