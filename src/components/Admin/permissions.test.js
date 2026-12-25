@@ -5,6 +5,16 @@ describe("Community Premium admin access", () => {
     expect(getVisibleSections({ role: "ceo_owner" })).toContain("premium");
   });
 
+  describe("Ad report review access", () => {
+    test("limits the report queue to CEO and super admins", () => {
+      expect(getVisibleSections({ role: "ceo_owner" })).toContain("adReports");
+      expect(getVisibleSections({ role: "super_admin" })).toContain("adReports");
+      expect(getVisibleSections({ role: "super_admin", permissions: ["all"] })).toContain("adReports");
+      expect(getVisibleSections({ role: "admin", permissions: ["all"] })).not.toContain("adReports");
+      expect(getVisibleSections({ role: "a_admin" })).not.toContain("adReports");
+    });
+  });
+
   describe("Founders Cards admin access", () => {
     test("shows the section only to the CEO", () => {
       expect(getVisibleSections({ role: "ceo_owner" })).toContain("foundersCards");

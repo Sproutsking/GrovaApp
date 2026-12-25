@@ -57,6 +57,7 @@ import ShareModal         from "../Modals/ShareModal";
 import CardPostDisplay    from "../MediaUploader/CardPostDisplay";
 import mediaUrlService    from "../../services/shared/mediaUrlService";
 import postService        from "../../services/home/postService";
+import GlobalVideoState   from "../../services/video/GlobalVideoState";
 import FullScreenPostView from "./FullScreenPostView";
 import PostPollCard from "./PostPollCard";
 import followService      from "../../services/social/followService";
@@ -160,19 +161,6 @@ function buildVideoPoster(id, metadata = {}) {
     return null;
   }
 }
-
-// ─── Global video state ───────────────────────────────────────────────────────
-export const GlobalVideoState = {
-  globalPlayState: false, globalMuteState: false, listeners: new Set(),
-  subscribe(cb) { this.listeners.add(cb); return () => this.listeners.delete(cb); },
-  notify() { this.listeners.forEach(cb => cb()); },
-  setGlobalPlayState(v) { this.globalPlayState = v; sessionStorage.setItem("gv_play", v); this.notify(); },
-  getGlobalPlayState() { const s = sessionStorage.getItem("gv_play"); return s === null ? false : s === "true"; },
-  setGlobalMuteState(v) { this.globalMuteState = v; sessionStorage.setItem("gv_mute", v); this.notify(); },
-  getGlobalMuteState() { const s = sessionStorage.getItem("gv_mute"); return s === null ? false : s === "true"; },
-  init() { this.globalPlayState = this.getGlobalPlayState(); this.globalMuteState = this.getGlobalMuteState(); },
-};
-GlobalVideoState.init();
 
 // ─── Carousel prefetch (preload sibling images when card mounts) ──────────────
 const _pf = new Set();
@@ -280,7 +268,7 @@ const SmartImage = ({ candidates = [], alt = "", className, style, fetchPriority
 // ════════════════════════════════════════════════════════════════════════════════
 // useVideoPlayer hook — unchanged from v4
 // ════════════════════════════════════════════════════════════════════════════════
-function useVideoPlayer(videoRef, globalMuted, inViewport, globalPlayState) {
+function useVideoPlayer(videoRef, globalMuted, inViewport, globalPlayState, videoId, activeVideoId) {
   const [playing,          setPlaying]          = useState(false);
   const [isLoading,        setIsLoading]        = useState(true);
   const [videoError,       setVideoError]       = useState(false);
@@ -304,15 +292,16 @@ function useVideoPlayer(videoRef, globalMuted, inViewport, globalPlayState) {
     e?.stopPropagation();
     if (!videoRef.current) return;
     const next = !playing;
-    GlobalVideoState.setGlobalPlayState(next);
     if (next) {
+      GlobalVideoState.claimPlayback(videoId);
       videoRef.current.play().catch(() => setVideoError(true));
       setPlaying(true); resetControlsTimer();
     } else {
+      GlobalVideoState.setGlobalPlayState(false);
       videoRef.current.pause(); setPlaying(false);
       setShowControls(true); clearTimeout(controlsTimer.current);
     }
-  }, [playing, videoRef, resetControlsTimer]);
+  }, [playing, videoRef, resetControlsTimer, videoId]);
 
   const handleLoadStart      = () => setIsLoading(true);
   const handleLoadedMetadata = () => {
@@ -333,14 +322,19 @@ function useVideoPlayer(videoRef, globalMuted, inViewport, globalPlayState) {
   useEffect(() => { if (videoRef.current) videoRef.current.muted = globalMuted; }, [globalMuted, videoRef]);
 
   useEffect(() => {
+    if (!videoRef.current) return undefined;
+    return GlobalVideoState.register(videoId, videoRef.current);
+  }, [videoId, videoRef]);
+
+  useEffect(() => {
     const v = videoRef.current; if (!v) return;
-    if (inViewport && globalPlayState) {
+    if (inViewport && globalPlayState && activeVideoId === videoId) {
       v.muted = GlobalVideoState.globalMuteState;
       v.play().catch(() => {}); setPlaying(true);
-    } else if (!inViewport && !v.paused) {
+    } else if (!v.paused) {
       v.pause(); setPlaying(false);
     }
-  }, [inViewport, globalPlayState, videoRef]);
+  }, [inViewport, globalPlayState, activeVideoId, videoId, videoRef]);
 
   const progressBarRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -398,7 +392,7 @@ function useVideoPlayer(videoRef, globalMuted, inViewport, globalPlayState) {
 // ════════════════════════════════════════════════════════════════════════════════
 // ReelStyleVideo — proximity-aware preload attribute
 // ════════════════════════════════════════════════════════════════════════════════
-const ReelStyleVideo = ({ item, idx, isActive, inVP, muted, onMuteToggle }) => {
+const ReelStyleVideo = ({ item, idx, isActive, inVP, muted, onMuteToggle, videoId, globalPlayState, activeVideoId }) => {
   const videoRef  = useRef(null);
   const [vidIdx,  setVidIdx]  = useState(0);
   const [vidFail, setVidFail] = useState(false);
@@ -421,7 +415,7 @@ const ReelStyleVideo = ({ item, idx, isActive, inVP, muted, onMuteToggle }) => {
     handleLoadStart, handleLoadedMetadata, handleTimeUpdate, handleProgress,
     handleError: hookError, handleEnded, handleProgressClick,
     handleProgressMouseDown, touchHandlers, mouseHandlers, currentTime,
-  } = useVideoPlayer(videoRef, muted, inVP && isActive && !fullscreenActive, GlobalVideoState.getGlobalPlayState());
+  } = useVideoPlayer(videoRef, muted, inVP && isActive && !fullscreenActive, globalPlayState, videoId, activeVideoId);
 
   const handleVideoError = useCallback(() => {
     if (vidIdx < item.candidates.length - 1) setVidIdx(i => i + 1);
@@ -462,6 +456,10 @@ const ReelStyleVideo = ({ item, idx, isActive, inVP, muted, onMuteToggle }) => {
             onProgress={handleProgress}
             onError={handleVideoError}
             onEnded={handleEnded}
+            onPlay={() => GlobalVideoState.claimPlayback(videoId)}
+            onPause={() => {
+              if (GlobalVideoState.activeVideoId === videoId) GlobalVideoState.setGlobalPlayState(false);
+            }}
           />
           {isLoading && (
             <div className="gvp-rv-loading" aria-hidden="true">
@@ -537,6 +535,8 @@ const PostCard = ({
   const [visible,    setVisible]    = useState(true);
   const [active,     setActive]     = useState(0);
   const [muted,      setMuted]      = useState(GlobalVideoState.getGlobalMuteState());
+  const [globalPlayState, setGlobalPlayState] = useState(GlobalVideoState.getGlobalPlayState());
+  const [activeVideoId, setActiveVideoId] = useState(GlobalVideoState.activeVideoId);
   const [txStart,    setTxStart]    = useState(null);
   const [txEnd,      setTxEnd]      = useState(null);
   const [capExp,     setCapExp]     = useState(false);
@@ -697,7 +697,11 @@ const PostCard = ({
 
   // Global mute sync
   useEffect(() => {
-    const unsub = GlobalVideoState.subscribe(() => setMuted(GlobalVideoState.globalMuteState));
+    const unsub = GlobalVideoState.subscribe((state) => {
+      setMuted(state.mute);
+      setGlobalPlayState(state.play);
+      setActiveVideoId(state.activeVideoId);
+    });
     return unsub;
   }, []);
 
@@ -887,6 +891,9 @@ const PostCard = ({
                         <ReelStyleVideo
                           item={item} idx={idx} isActive={isAct}
                           inVP={inVP} muted={muted} onMuteToggle={handleMuteToggle}
+                          videoId={`post:${post.id}:${item.id}`}
+                          globalPlayState={globalPlayState}
+                          activeVideoId={activeVideoId}
                         />
                       )}
                     </div>

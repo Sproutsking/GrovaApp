@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, ArrowUpRight, BadgeCheck, BarChart3, Check, CircleDollarSign,
+  ArrowLeft, ArrowUpRight, BadgeCheck, BarChart3, Check, CircleDollarSign, ExternalLink,
   Clock3, Handshake, Megaphone, ShieldCheck,
   Sparkles, Target, Upload, Users, X,
 } from "lucide-react";
@@ -18,8 +18,16 @@ const OBJECTIVES = [
   ["awareness", "Introduce a product or idea"],
   ["community_growth", "Grow a relevant community"],
   ["qualified_action", "Earn an on-platform action"],
-  ["conversion", "Drive a measurable visit"],
+  ["conversion", "Drive campaign visits (clicks tracked; purchases are not)"],
 ];
+const safeDestinationUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+};
 const localDateTime = (date) => {
   const offset = date.getTimezoneOffset() * 60000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
@@ -50,6 +58,8 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
   const [reports, setReports] = useState({});
   const [openReport, setOpenReport] = useState(null);
   const [recordCampaignId, setRecordCampaignId] = useState(null);
+  const [confirmWithdrawOfferId, setConfirmWithdrawOfferId] = useState(null);
+  const [confirmCancelCampaignId, setConfirmCancelCampaignId] = useState(null);
 
   const economics = useMemo(
     () => calculateCampaignEconomics(form.budget, form.feeMode),
@@ -176,6 +186,53 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
       setNotice(accept ? "Campaign accepted. It can now be delivered to your followers." : "Campaign declined.");
     } catch (responseError) {
       setError(responseError?.message || "Your response could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const withdrawOffer = async (offer) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await adCampaignService.withdrawOffer(offer.offer_id);
+      await load();
+      setConfirmWithdrawOfferId(null);
+      setNotice("You have withdrawn from this campaign. It will no longer be delivered through your account.");
+    } catch (withdrawError) {
+      setError(withdrawError?.message || "You could not withdraw from this campaign.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateCampaignDelivery = async (campaign, action) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await adCampaignService.setCampaignDeliveryStatus(campaign.id, action);
+      await load();
+      setNotice(action === "pause" ? "Campaign delivery paused." : "Campaign delivery resumed.");
+    } catch (statusError) {
+      setError(statusError?.message || "Campaign delivery could not be updated.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cancelCampaign = async (campaign) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const refund = await adCampaignService.cancelFundedCampaign(campaign.id);
+      await load();
+      setConfirmCancelCampaignId(null);
+      setNotice(`Campaign cancelled. ${Number(refund || 0).toLocaleString()} EP returned to your wallet.`);
+    } catch (cancelError) {
+      setError(cancelError?.message || "Campaign could not be cancelled.");
     } finally {
       setSaving(false);
     }
@@ -323,9 +380,17 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
                 <div className="am-offer-head"><div><span className="am-eyebrow">{offer.objective?.replaceAll("_", " ")}</span><h2>{offer.campaign_name}</h2><p>From {offer.owner_name || "Xeevia advertiser"}</p></div><span className={`am-status ${offer.status}`}>{offer.status}</span></div>
                 <video src={offer.creative_url} controls playsInline preload="metadata" aria-label={`${offer.campaign_name} campaign creative`} />
                 <div className="am-offer-facts"><span><CircleDollarSign size={15} /> Campaign pool: {Number(offer.creator_pool_ep || 0).toLocaleString()} EP</span><span>10% commission: {Number(offer.commission_ep || 0).toLocaleString()} EP ({offer.fee_mode === "on_top" ? "on top" : "included"})</span><span><Clock3 size={15} /> {new Date(offer.starts_at).toLocaleDateString()} – {new Date(offer.ends_at).toLocaleDateString()}</span></div>
+                {safeDestinationUrl(offer.destination_url) && <a className="am-destination" href={safeDestinationUrl(offer.destination_url).href} target="_blank" rel="noopener noreferrer">
+                  Review campaign destination: {safeDestinationUrl(offer.destination_url).hostname} <ExternalLink size={13} />
+                </a>}
                 <p className="am-help">Your share depends on measured reach and outcomes.</p>
                 {offer.status === "pending" && <div className="am-offer-actions"><button className="am-secondary" disabled={saving} onClick={() => respond(offer, false)}>Decline</button><button className="am-primary" disabled={saving} onClick={() => respond(offer, true)}><Check size={15} /> Accept campaign</button></div>}
-                {offer.status === "accepted" && <div className="am-offer-actions"><button className="am-secondary" onClick={() => setRecordCampaignId(offer.campaign_id)}><ShieldCheck size={15} /> Open campaign record</button></div>}
+                {offer.status === "accepted" && <div className="am-offer-actions">
+                  <button className="am-secondary" onClick={() => setRecordCampaignId(offer.campaign_id)}><ShieldCheck size={15} /> Open campaign record</button>
+                  {confirmWithdrawOfferId === offer.offer_id
+                    ? <><span className="am-help">Stop this campaign from being delivered through your account?</span><button className="am-secondary" disabled={saving} onClick={() => setConfirmWithdrawOfferId(null)}>Keep campaign</button><button className="am-danger-button" disabled={saving} onClick={() => withdrawOffer(offer)}>Withdraw</button></>
+                    : <button className="am-secondary" disabled={saving} onClick={() => setConfirmWithdrawOfferId(offer.offer_id)}>Withdraw from campaign</button>}
+                </div>}
               </article>
             ))}
           </div>
@@ -339,6 +404,11 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
               <div className="am-campaign-meta"><strong>{Number(campaign.escrow_ep || 0).toLocaleString()} EP</strong><span className={`am-status ${campaign.status}`}>{campaign.status}</span></div>
               <button className="am-secondary" onClick={() => setRecordCampaignId(campaign.id)}><ShieldCheck size={15} /> Ad record dashboard</button>
               <button className="am-secondary" onClick={() => toggleReport(campaign.id)}>{openReport === campaign.id ? "Hide report" : "View report"}</button>
+              {["funded", "active"].includes(campaign.status) && <button className="am-secondary" disabled={saving} onClick={() => updateCampaignDelivery(campaign, "pause")}>Pause delivery</button>}
+              {campaign.status === "paused" && <button className="am-secondary" disabled={saving} onClick={() => updateCampaignDelivery(campaign, "resume")}>Resume delivery</button>}
+              {campaign.status === "funded" && (confirmCancelCampaignId === campaign.id
+                ? <><span className="am-help">Cancel and return the full reserve?</span><button className="am-secondary" onClick={() => setConfirmCancelCampaignId(null)}>Keep campaign</button><button className="am-danger-button" disabled={saving} onClick={() => cancelCampaign(campaign)}>Confirm cancellation</button></>
+                : <button className="am-danger-button" disabled={saving} onClick={() => setConfirmCancelCampaignId(campaign.id)}>Cancel campaign</button>)}
               {["active", "funded", "paused"].includes(campaign.status) && (new Date(campaign.ends_at).getTime() + 7 * 86400000 <= Date.now()
                 ? <button className="am-secondary" disabled={saving} onClick={() => settle(campaign)}>Settle campaign</button>
                 : <span className="am-help">Settlement opens after the campaign ends and its 7-day attribution window closes.</span>)}
@@ -347,7 +417,7 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
                 <div><span>Accepted creators</span><b>{reports[campaign.id].accepted_creators}</b></div>
                 <div><span>Viewable impressions</span><b>{reports[campaign.id].impressions}</b></div>
                 <div><span>Clicks</span><b>{reports[campaign.id].clicks}</b></div>
-                <div><span>Follows</span><b>{reports[campaign.id].follows}</b></div>
+                <div><span>Advertiser follows</span><b>{reports[campaign.id].follows}</b></div>
                 <div><span>Community joins</span><b>{reports[campaign.id].community_joins}</b></div>
                 <div><span>Creator EP paid</span><b>{Number(reports[campaign.id].creator_paid_ep).toLocaleString()}</b></div>
                 <div><span>Commission / refund</span><b>{Number(reports[campaign.id].commission_ep).toLocaleString()} / {Number(reports[campaign.id].refund_ep).toLocaleString()} EP</b></div>
@@ -377,10 +447,12 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         .am-nav{position:sticky;top:68px;z-index:2;display:flex;gap:8px;overflow-x:auto;padding:12px clamp(16px,4vw,48px);background:#07100cf2;border-bottom:1px solid #ffffff10}.am-nav button{white-space:nowrap;border:1px solid transparent;border-radius:10px;padding:9px 13px;background:transparent;color:#9aa99f;cursor:pointer;font:600 12px/1.2 Manrope,Inter,system-ui,sans-serif}.am-nav button.active{border-color:#b4ed7233;background:#a5e84916;color:#cdf49e}
         .am-main{max-width:1120px;margin:0 auto;padding:32px clamp(16px,4vw,46px) 70px}.am-hero{position:relative;overflow:hidden;padding:clamp(28px,6vw,64px);border:1px solid #b1e77325;border-radius:26px;background:radial-gradient(ellipse at 82% 10%,#8adb2a22,transparent 36%),linear-gradient(130deg,#101d14,#0b130e 70%)}.am-eyebrow{display:flex;align-items:center;gap:7px;color:#b4e881;text-transform:uppercase;letter-spacing:.14em;font-size:10px;font-weight:800}.am-hero h1,.am-heading h1{font-size:clamp(34px,6vw,62px);line-height:1.04;letter-spacing:-.05em;margin:19px 0 14px}.am-hero p,.am-heading p{max-width:650px;color:#a6b2a8;line-height:1.7;font-size:14px}.am-hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
         .am-primary,.am-secondary{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;padding:0 15px;font:700 12px/1.2 Manrope,Inter,system-ui,sans-serif;cursor:pointer}.am-primary{border:1px solid #bbf47c;background:#b9ef76;color:#10200b}.am-secondary{border:1px solid #ffffff25;background:#ffffff08;color:#e5eee4}.am-primary:disabled,.am-secondary:disabled{opacity:.5;cursor:wait}
+        .am-danger-button{min-height:42px;border:1px solid #ef777744;border-radius:11px;padding:0 13px;background:#ef777714;color:#ffb1ab;font:700 12px/1.2 Manrope,Inter,system-ui,sans-serif;cursor:pointer}.am-danger-button:disabled{opacity:.5;cursor:wait}
         .am-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.am-metrics article,.am-panel{border:1px solid #ffffff12;border-radius:17px;background:#0d1711;padding:20px}.am-metrics article{display:grid;gap:9px}.am-metrics span{color:#a7b3a9;font-size:12px}.am-metrics strong{font-size:25px;letter-spacing:-.04em}.am-metrics small{color:#78877b;font-size:10px}
         .am-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.am-panel>svg{color:#b4e881}.am-panel h2{font-size:15px;margin:14px 0 8px}.am-panel p,.am-panel li{color:#9aa79d;font-size:12px;line-height:1.7}.am-note{display:flex;align-items:center;gap:9px;margin-top:14px;padding:13px 15px;border:1px solid #e6bd6340;border-radius:12px;color:#d9c58f;font-size:11px}
         .am-form-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,.8fr);gap:14px;align-items:start}.am-form{display:grid;gap:16px}.am-heading h1{font-size:clamp(30px,5vw,46px);margin:10px 0}.am-form label{display:grid;gap:7px;color:#e3e9e2;font-size:12px;font-weight:700}.am-form input:not([type=radio]),.am-form select{min-height:42px;border:1px solid #ffffff20;border-radius:10px;padding:0 12px;background:#08100b;color:#eff4ed;font:500 13px/1.4 Manrope,Inter,system-ui,sans-serif;outline:none}.am-form input:focus,.am-form select:focus{border-color:#b4e881}.am-form small,.am-help{color:#829087;font-size:10px;line-height:1.55}.am-form fieldset{margin:0;padding:14px;border:1px solid #ffffff16;border-radius:12px}.am-form legend{padding:0 5px;color:#eef3ec;font-size:12px;font-weight:700}.am-form fieldset>.am-help{margin:0 0 12px}.am-topics{display:flex;flex-wrap:wrap;gap:7px}.am-topics button{border:1px solid #ffffff1b;border-radius:20px;background:#ffffff07;color:#9eaca1;padding:7px 10px;font-size:10px;text-transform:capitalize;cursor:pointer}.am-topics button.selected{border-color:#b1e77366;background:#a4e84b19;color:#cef59f}.am-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.am-radio{display:flex!important;grid-template-columns:none!important;align-items:center;gap:9px!important;margin:10px 0}.am-radio input{accent-color:#a6e458}.am-upload{display:grid;gap:8px}.am-upload-button{display:flex!important;align-items:center;justify-content:center;min-height:48px;border:1px dashed #bbeb7b55;border-radius:12px;background:#a4e8460b;color:#c3ed9b!important;cursor:pointer}.am-upload-button input{display:none}.am-upload video,.am-offer video{width:100%;max-height:360px;object-fit:contain;background:#000;border-radius:12px}.am-upload progress{width:100%;accent-color:#a8e55e}.am-economics{padding:14px;border:1px solid #b8ed7333;border-radius:12px;background:#a1e64b0b;display:grid;gap:10px}.am-economics div{display:flex;justify-content:space-between;font-size:12px}.am-economics span{color:#a6b3a8}.am-economics b{color:#d5f8ac}.am-economics small{color:#89998d;line-height:1.6}.am-submit{width:100%;min-height:48px}.am-aside{display:grid;gap:12px}.am-panel ol{padding-left:18px}.am-panel li{padding:4px 0}.am-caution{border-color:#e5bd6530}.am-caution>svg{color:#e5bd65}
         .am-preferences{margin:18px 0}.am-preferences-title,.am-preferences-title>div{display:flex;align-items:center;gap:10px}.am-preferences-title{justify-content:space-between}.am-preferences-title svg{color:#b5ed7c}.am-preferences-title strong{font-size:13px}.am-preferences>.am-help{margin:12px 0}.am-toggle{display:flex;align-items:center;gap:8px;color:#aab8ad;font-size:10px;cursor:pointer}.am-toggle input{position:absolute;opacity:0}.am-toggle span{width:32px;height:18px;border-radius:20px;background:#344239;position:relative}.am-toggle span:after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:#bec9c0;transition:.15s}.am-toggle input:checked+span{background:#75ad3d}.am-toggle input:checked+span:after{left:17px;background:#efffe2}.am-preferences>.am-secondary{margin-top:14px}
+        .am-destination{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;color:#c3ed9b;font-size:11px;text-decoration:none}.am-destination:hover{text-decoration:underline}
         .am-offers,.am-campaigns{display:grid;gap:12px;margin-top:18px}.am-offer,.am-campaign{padding:18px;border:1px solid #ffffff15;border-radius:16px;background:#0d1711}.am-offer-head,.am-campaign{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.am-offer h2,.am-campaign h2{font-size:18px;margin:7px 0}.am-offer-head p,.am-campaign p{color:#88968b;font-size:11px;margin:0 0 13px}.am-status{display:inline-flex;padding:6px 9px;border-radius:20px;background:#ffffff0e;color:#aab8ad;font-size:10px;text-transform:capitalize}.am-status.pending,.am-status.active{background:#8acb3818;color:#c4ef95}.am-offer video{max-height:280px}.am-offer-facts{display:flex;flex-wrap:wrap;gap:15px;margin:14px 0;color:#d6e5d6;font-size:11px}.am-offer-facts span{display:flex;align-items:center;gap:6px}.am-offer-facts svg{color:#b4e881}.am-offer-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.am-campaign{align-items:center;flex-wrap:wrap}.am-campaign>div:first-child{flex:1;min-width:180px}.am-campaign-meta{display:grid;justify-items:end;gap:8px}.am-campaign-meta strong{font-size:13px}.am-settled{display:flex;align-items:center;gap:5px;color:#b9ee8c;font-size:11px}.am-empty{min-height:200px;display:grid;place-content:center;justify-items:center;gap:9px;border:1px dashed #ffffff22;border-radius:16px;text-align:center;padding:20px}.am-empty svg{color:#b5e982}.am-empty strong{font-size:14px}.am-empty p{max-width:420px;color:#8c9a8f;font-size:11px;line-height:1.6}.am-alert{margin:0 0 14px;padding:12px 14px;border-radius:10px;font-size:12px}.am-alert.error{border:1px solid #ef777744;background:#ef777714;color:#ffb1ab}.am-alert.success{border:1px solid #a9e76b44;background:#a9e76b12;color:#c8f49f}.am-loading{padding:22px;color:#91a096;font-size:12px}
         .am-report{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;padding:14px;border:1px solid #ffffff13;border-radius:12px;background:#070e09}.am-report div{display:grid;gap:5px}.am-report span,.am-report small{color:#89988d;font-size:10px}.am-report b{font-size:12px}.am-report small{grid-column:1/-1;line-height:1.5;margin-top:4px}
         @media(max-width:760px){.am-grid{grid-template-columns:1fr}.am-form-layout{grid-template-columns:1fr}.am-aside{grid-template-columns:1fr 1fr}.am-metrics{grid-template-columns:1fr}.am-metrics article{grid-template-columns:1fr auto}.am-metrics small{grid-column:1/-1}.am-main{padding-top:20px}}

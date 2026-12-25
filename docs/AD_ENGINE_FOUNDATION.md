@@ -37,7 +37,7 @@ A campaign creator pool is allocated with versioned, measurable rules:
 30% of creator pool -> proportional to deduplicated qualified outcomes
 ```
 
-Current outcomes are campaign clicks, follows after a campaign click, and community joins after a campaign click. Follow and community outcomes require the action within seven days of the click. Impressions are limited to one per campaign, creator, viewer, and UTC day. These signals support proportional allocation but are not proof of attention or fraud-free behavior.
+Current outcomes are campaign clicks, new follows of the advertiser after a campaign click, and joins to the advertiser's community after a campaign click. Follow and community outcomes are attributed in the source-action transaction when they occur within seven days of a campaign-period click, including after the campaign ends. Impressions are limited to one per campaign, viewer, and UTC day. These signals support proportional allocation but are not proof of attention or fraud-free behavior.
 
 ## Implemented Marketplace Foundation
 
@@ -47,9 +47,11 @@ Migration `107_creator_ads_marketplace.sql` and the Ads Centre implement a contr
 - The 10% commission is either included in the stated amount or added to the creator budget. The creator pool is divided 70% by viewable impressions and 30% by attributed outcomes.
 - Campaign creation and escrow debit are atomic. Matching is limited to creators who opted in and selected matching topics; invitations do not publish ads.
 - Creators can review the creative, terms, and campaign pool, then accept or decline. Only accepted campaigns can appear in the Home feed, and only to followers of participating creators.
-- Sponsored feed cards are labeled, have hide/report controls, and are limited to three placements per feed request and one impression per campaign/creator/viewer per UTC day.
-- The Home feed displays an eligible sponsored placement. Once an impression or action is recorded, the viewer can open the ad record and later reopen it from **My ad records**.
-- Clicks require a recorded viewable impression. Follow and community-join outcomes are attributed only when the viewer clicked the campaign and performs the action within seven days. Settlement waits until this attribution window closes.
+- The Home feed places one eligible, labeled sponsored card before the news strip and organic posts. Video does not autoplay: the viewer chooses to play it. Starting an ad pauses other feed video; starting other feed video pauses the ad. The card offers hide, a separate report flow, and a clear reason for the placement.
+- Impressions are limited to one per campaign/viewer/UTC day. The client reports a viewable impression after at least 50% visibility for one second. Clicks are recorded on user action and do not depend on the impression arriving first.
+- Once an impression or action is recorded, the viewer can open the ad record and later reopen it from **My ad records**. Follow and community-join outcomes are written transactionally with the social action when a campaign-period click occurred in the previous seven days. Settlement waits until this attribution window closes.
+- Creators can preview a secure destination before accepting and withdraw an accepted offer while its campaign is still delivering. Advertisers can pause/resume delivery or cancel a funded campaign before creator acceptance; cancellation refunds escrow.
+- Report records are separate from viewer hide controls and can be reviewed by CEO/super-admin roles in the admin report queue.
 - Settlement is an owner-authorized, idempotent database operation. It pays creators, credits the configured platform treasury commission, refunds unused escrow, and records the settlement rule version.
 - Age targeting remains disabled. No age or inferred demographic data is used for eligibility.
 
@@ -83,7 +85,7 @@ Xeevia must compare campaigns against an advertiser's existing channel using:
 - Attribution completeness.
 - Advertiser return.
 
-The architecture is a foundation, not a claim of market superiority. Before broad production rollout, add campaign-content moderation and advertiser policy review, live fraud monitoring, privacy/legal review, external-link risk controls, and measurement against advertiser alternatives. Apply migrations 107, 122, and 147 before enabling campaign delivery and its XRC record dossier in a deployed environment.
+The architecture is a foundation, not a claim of market superiority. Before broad production rollout, add campaign-content moderation and advertiser policy review, live fraud monitoring, privacy/legal review, external-link risk controls, and measurement against advertiser alternatives. Apply and validate migrations 107, 122, 148, and 182 before enabling campaign delivery and its XRC record dossier in a deployed environment. Repository presence does not establish that these migrations are deployed or that the end-to-end flows are operationally verified.
 
 ## Engine Graph
 

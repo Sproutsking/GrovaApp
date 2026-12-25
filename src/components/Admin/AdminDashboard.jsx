@@ -21,7 +21,7 @@ import {
   Globe, Globe2, Shield, Bell, Settings, Users2, Crown,
   Menu, X, ChevronRight, Headphones, RefreshCw, Zap,
   TrendingUp, TrendingDown, Star, Droplets, Activity,
-  DollarSign, Sparkles,
+  DollarSign, Sparkles, Flag,
   BookOpen, Layers3,
 } from "lucide-react";
 import { C, Btn, AdminOnlinePanel, LivePulse, Modal } from "./AdminUI.jsx";
@@ -52,6 +52,7 @@ import CommunityPremiumSection from "./sections/CommunityPremiumSection.jsx";
 import FoundersCardsSection from "./sections/FoundersCardsSection.jsx";
 import AdminBoostsSection from "./sections/AdminBoostsSection.jsx";
 import HomeFeedModelsSection from "./sections/HomeFeedModelsSection.jsx";
+import AdCampaignReportsSection from "./sections/AdCampaignReportsSection.jsx";
 import DashboardMetricGroup from "./DashboardMetricGroup.jsx";
 import { DashboardMetricChart, DashboardViewToggle } from "./DashboardMetricGroup.jsx";
 
@@ -59,6 +60,7 @@ import { DashboardMetricChart, DashboardViewToggle } from "./DashboardMetricGrou
 const NAV_ITEMS = [
   { id: "dashboard",    label: "Dashboard",     icon: LayoutDashboard },
   { id: "support",      label: "Support",        icon: Headphones,   badge: "cases" },
+  { id: "adReports",    label: "Ad reports",     icon: Flag },
   { id: "users",        label: "Users",          icon: Users },
   { id: "invites",      label: "Invites",        icon: Ticket },
   { id: "analytics",   label: "Analytics",      icon: BarChart3 },
@@ -84,6 +86,7 @@ const NAV_ITEMS = [
 const NAV_GROUPS = {
   dashboard:     null,
   support:       "Operations",
+  adReports:     null,
   users:         null,
   invites:       null,
   analytics:     "Data",
@@ -681,6 +684,9 @@ export default function AdminDashboard({ adminData, onClose }) {
 
       case "support":
         return <SupportSection adminData={adminData} supportMgmt={supportMgmt} teamMgmt={teamMgmt} />;
+
+      case "adReports":
+        return <AdCampaignReportsSection adminData={adminData} />;
 
       case "users":
         return <UsersSection adminData={adminData} usersHook={usersHook} />;

@@ -30,6 +30,7 @@ import {
   ExternalLink, Play, Radio,
 } from "lucide-react";
 import { detectLiveStatus, getTier, TIER } from "../../services/news/newsRealtime";
+import GlobalVideoState from "../../services/video/GlobalVideoState";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function useRelTime(dateStr) {
@@ -293,6 +294,17 @@ const XnvsPlayer = ({ videos, startIndex, onClose }) => {
   const cs     = catStyle(cur?.category);
   const ts     = useRelTime(cur?.published_at);
   const live   = isLiveNow(cur);
+  const playbackId = `news:${cur?.videoId}`;
+
+  useEffect(() => {
+    if (!cur?.videoId) return undefined;
+    GlobalVideoState.claimPlayback(playbackId);
+    return () => {
+      if (GlobalVideoState.activeVideoId === playbackId) {
+        GlobalVideoState.setGlobalPlayState(false);
+      }
+    };
+  }, [cur?.videoId, playbackId]);
 
   useEffect(() => {
     const y = window.scrollY;

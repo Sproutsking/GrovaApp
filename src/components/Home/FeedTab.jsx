@@ -621,12 +621,12 @@ const FeedTab = React.forwardRef(function FeedTab(
   return (
     <div className="ft-root">
       <NewPostBanner isActive={isActive} count={pendingCount} onShow={flushPending} />
-      <Suspense fallback={null}>
-        <NewsVideoStrip />
-      </Suspense>
       {sponsoredAd && <div className="ft-sponsored-slot">
         <SponsoredAdCard ad={sponsoredAd} onHidden={() => setSponsoredAd(null)} />
       </div>}
+      <Suspense fallback={null}>
+        <NewsVideoStrip />
+      </Suspense>
       <VirtualFeed
         items={localItems}
         currentUser={currentUser}

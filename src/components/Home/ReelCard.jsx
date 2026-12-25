@@ -147,6 +147,7 @@ const ReelCard = ({
   const [fullscreenActive, setFullscreenActive] = useState(false);
 
   const videoRef = useRef(null);
+  const playbackId = `reel:${reel.id}`;
   const soundtrackError = useReelSoundtrack(videoRef, reel.video_metadata?.soundtrack, muted);
   const controlsTimeoutRef = useRef(null);
   const videoRetryRef = useRef({ attempts: 0, timer: null });
@@ -254,7 +255,11 @@ const ReelCard = ({
     const unsub = GlobalVideoState.subscribe(() => {
       setMuted(GlobalVideoState.globalMuteState);
       if (videoRef.current) {
-        const shouldPlay = isVisible && GlobalVideoState.globalPlayState && !fullscreenActive && !GlobalVideoState.fullscreenOpen;
+        const shouldPlay = isVisible
+          && GlobalVideoState.globalPlayState
+          && GlobalVideoState.activeVideoId === playbackId
+          && !fullscreenActive
+          && !GlobalVideoState.fullscreenOpen;
         if (shouldPlay && !playing) {
           videoRef.current.play().catch(() => {});
           setPlaying(true);
@@ -265,7 +270,12 @@ const ReelCard = ({
       }
     });
     return unsub;
-  }, [isVisible, playing, fullscreenActive]);
+  }, [isVisible, playing, fullscreenActive, playbackId]);
+
+  useEffect(() => {
+    if (!videoRef.current) return undefined;
+    return GlobalVideoState.register(playbackId, videoRef.current);
+  }, [playbackId]);
 
   // Intersection observer
   useEffect(() => {
@@ -277,17 +287,18 @@ const ReelCard = ({
             entry.isIntersecting && entry.intersectionRatio >= 0.75;
           setIsVisible(visible);
           if (visible && !fullscreenActive && !GlobalVideoState.fullscreenOpen) {
-            GlobalVideoState.setCurrentlyVisibleVideo(reel.id);
+            GlobalVideoState.setCurrentlyVisibleVideo(playbackId);
             if (
               GlobalVideoState.globalPlayState &&
+              GlobalVideoState.activeVideoId === playbackId &&
               videoRef.current &&
               !playing
             ) {
               videoRef.current.play().catch(() => {});
               setPlaying(true);
             }
-          } else if (!visible && GlobalVideoState.currentlyVisibleVideo === reel.id) {
-            GlobalVideoState.clearCurrentlyVisibleVideo(reel.id);
+          } else if (!visible && GlobalVideoState.currentlyVisibleVideo === playbackId) {
+            GlobalVideoState.clearCurrentlyVisibleVideo(playbackId);
           }
 
           if (videoRef.current && playing && (!visible || fullscreenActive || GlobalVideoState.fullscreenOpen)) {
@@ -302,7 +313,7 @@ const ReelCard = ({
     return () => {
       if (observerRef.current) observerRef.current.disconnect();
     };
-  }, [reel.id, playing, fullscreenActive]);
+  }, [reel.id, playing, fullscreenActive, playbackId]);
 
   const resetControlsTimer = () => {
     setShowControls(true);
@@ -316,8 +327,8 @@ const ReelCard = ({
     e.stopPropagation();
     if (!videoRef.current) return;
     const next = !playing;
-    GlobalVideoState.setGlobalPlayState(next);
     if (next) {
+      GlobalVideoState.claimPlayback(playbackId);
       videoRef.current.play().catch((error) => {
         setPlaying(false);
         if (error?.name !== "NotAllowedError") {
@@ -327,6 +338,7 @@ const ReelCard = ({
       setPlaying(true);
       resetControlsTimer();
     } else {
+      GlobalVideoState.setGlobalPlayState(false);
       videoRef.current.pause();
       setPlaying(false);
       setShowControls(true);
@@ -548,6 +560,10 @@ const ReelCard = ({
                 onStalled={() => setIsLoading(true)}
                 onWaiting={() => setIsLoading(true)}
                 onEnded={() => setPlaying(false)}
+                onPlay={() => GlobalVideoState.claimPlayback(playbackId)}
+                onPause={() => {
+                  if (GlobalVideoState.activeVideoId === playbackId) GlobalVideoState.setGlobalPlayState(false);
+                }}
               />
               {soundtrackError && (
                 <div role="status" style={{ position: "absolute", left: 12, right: 12, bottom: 58, padding: "7px 10px", borderRadius: 9, background: "rgba(0,0,0,.82)", color: "#f3c66d", fontSize: 12, textAlign: "center" }}>

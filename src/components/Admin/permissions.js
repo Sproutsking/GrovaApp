@@ -35,6 +35,7 @@
 export const ALL_SECTIONS = [
   "dashboard",
   "support",
+  "adReports",
   "users",
   "invites",
   "analytics",
@@ -332,9 +333,11 @@ export function getVisibleSections(adminData) {
     adminData.permissions.includes("all") &&
     role !== "support"
   ) {
-    return ALL_SECTIONS.filter((section) =>
-      !["premium", "boosts", "foundersCards", "feedModels"].includes(section)
+    const sections = ALL_SECTIONS.filter((section) =>
+      !["premium", "boosts", "foundersCards", "feedModels", "adReports"].includes(section)
     );
+    if (role === "super_admin") sections.push("adReports");
+    return sections;
   }
 
   const permissions = Array.isArray(adminData?.permissions) && adminData.permissions.length
@@ -343,6 +346,7 @@ export function getVisibleSections(adminData) {
   const sections = (SECTION_MAP[role] ?? SECTION_MAP["support"])
     .filter((section) => section !== "ambassador" && section !== "referrals");
 
+  if (role === "super_admin") sections.push("adReports");
   if (permissions.includes("manage_ambassador")) sections.push("ambassador");
   if (permissions.includes("manage_referrals")) sections.push("referrals");
   return sections;

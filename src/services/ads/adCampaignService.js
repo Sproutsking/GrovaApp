@@ -66,6 +66,13 @@ const adCampaignService = {
     if (error) throw error;
   },
 
+  async withdrawOffer(offerId) {
+    const { error } = await supabase.rpc("withdraw_ad_offer", {
+      p_offer_id: offerId,
+    });
+    if (error) throw error;
+  },
+
   async recordEvent(campaignId, creatorId, eventType) {
     const { data, error } = await supabase.rpc("record_ad_campaign_event", {
       p_campaign_id: campaignId,
@@ -95,6 +102,23 @@ const adCampaignService = {
     const { data, error } = await supabase.rpc("settle_ad_campaign", {
       p_campaign_id: campaignId,
       p_close: close,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  async setCampaignDeliveryStatus(campaignId, action) {
+    const { data, error } = await supabase.rpc("set_ad_campaign_delivery_status", {
+      p_campaign_id: campaignId,
+      p_action: action,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  async cancelFundedCampaign(campaignId) {
+    const { data, error } = await supabase.rpc("cancel_funded_ad_campaign", {
+      p_campaign_id: campaignId,
     });
     if (error) throw error;
     return data;

@@ -26,6 +26,7 @@ const GlobalVideoState = {
   globalMuteState: false,
   globalVolume: 1.0,
   currentlyVisibleVideo: null, // id of the video currently in viewport
+  activeVideoId: null,
   fullscreenOpen: false, // any fullscreen modal open?
   activeTab: "posts",
 
@@ -44,8 +45,8 @@ const GlobalVideoState = {
   // ─────────────────────────────────────────────────────────────────────────
   init() {
     try {
-      const play = sessionStorage.getItem(STORAGE_KEYS.PLAY);
-      const mute = sessionStorage.getItem(STORAGE_KEYS.MUTE);
+      const play = sessionStorage.getItem(STORAGE_KEYS.PLAY) ?? sessionStorage.getItem("gv_play");
+      const mute = sessionStorage.getItem(STORAGE_KEYS.MUTE) ?? sessionStorage.getItem("gv_mute");
       const vol = sessionStorage.getItem(STORAGE_KEYS.VOL);
       this.globalPlayState = play === null ? false : play === "true";
       this.globalMuteState = mute === null ? false : mute === "true";
@@ -70,6 +71,7 @@ const GlobalVideoState = {
           play: this.globalPlayState,
           mute: this.globalMuteState,
           volume: this.globalVolume,
+          activeVideoId: this.activeVideoId,
         });
       } catch {
         /* ignore listener errors */
@@ -106,11 +108,30 @@ const GlobalVideoState = {
   // ─────────────────────────────────────────────────────────────────────────
   setGlobalPlayState(v) {
     this.globalPlayState = v;
+    if (!v) this.activeVideoId = null;
     try {
       sessionStorage.setItem(STORAGE_KEYS.PLAY, v);
     } catch {}
     // If pausing globally, pause all registered videos
     if (!v) this._pauseAll();
+    this.notify();
+  },
+
+  claimPlayback(id) {
+    if (!id) throw new Error("A video id is required to start playback");
+    if (this.globalPlayState && this.activeVideoId === id) return;
+    this.activeVideoId = id;
+    this.globalPlayState = true;
+    try {
+      sessionStorage.setItem(STORAGE_KEYS.PLAY, true);
+    } catch {}
+    this._registry.forEach(({ videoEl }, registeredId) => {
+      if (registeredId !== id && !videoEl.paused) {
+        try {
+          videoEl.pause();
+        } catch {}
+      }
+    });
     this.notify();
   },
 
@@ -230,14 +251,15 @@ const GlobalVideoState = {
   // ─────────────────────────────────────────────────────────────────────────
   getGlobalPlayState() {
     try {
-      return sessionStorage.getItem(STORAGE_KEYS.PLAY) === "true";
+      const value = sessionStorage.getItem(STORAGE_KEYS.PLAY) ?? sessionStorage.getItem("gv_play");
+      return value === "true";
     } catch {
       return this.globalPlayState;
     }
   },
   getGlobalMuteState() {
     try {
-      const v = sessionStorage.getItem(STORAGE_KEYS.MUTE);
+      const v = sessionStorage.getItem(STORAGE_KEYS.MUTE) ?? sessionStorage.getItem("gv_mute");
       return v === null ? false : v === "true";
     } catch {
       return this.globalMuteState;
