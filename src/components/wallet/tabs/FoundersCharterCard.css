@@ -12,11 +12,15 @@
   padding: 0;
   overflow: visible;
   border: 0;
-  border-radius: 3.2%;
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+}
+
+.fcc-card,
+.fcc-face {
+  border-radius: 4.3% / 6.8%;
 }
 
 .fcc-card:focus-visible {
@@ -44,7 +48,6 @@
   display: block;
   overflow: hidden;
   border: 1px solid rgba(231, 244, 241, .48);
-  border-radius: 3.2%;
   background: #101316;
   container-type: inline-size;
   box-shadow:
