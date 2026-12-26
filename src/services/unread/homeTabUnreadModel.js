@@ -42,15 +42,3 @@ export function getNotificationHomeTab(notification) {
   const tab = metadata.home_tab || metadata.home_section;
   return HOME_TABS.has(tab) ? tab : null;
 }
-
-export function isHomeActivityNotification(notification) {
-  const metadata = notification?.metadata || {};
-  const type = String(notification?.type || "");
-  const isWallet = metadata.category === "wallet"
-    || metadata.category === "paywave"
-    || Boolean(metadata.pw_type);
-  const isCommunity = Boolean(metadata.community_id || metadata.channel_id)
-    || type.startsWith("community_");
-
-  return !isWallet && !isCommunity && !isDirectMessageNotification(notification);
-}

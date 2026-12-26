@@ -54,10 +54,7 @@ import { listPwaInstallReports }   from "./services/notifications/pwaInstallatio
 import notificationService         from "./services/notifications/notificationService";
 import communityUnreadService      from "./services/community/communityUnreadService";
 import { getVisibleUnreadNotifications } from "./services/unread/unreadModel";
-import {
-  getNotificationHomeTab,
-  isHomeActivityNotification,
-} from "./services/unread/homeTabUnreadModel";
+import { getNotificationHomeTab } from "./services/unread/homeTabUnreadModel";
 import MessageNotificationService  from "./services/messages/MessageNotificationService";
 import callService                 from "./services/messages/callService";
 import { useNavigation }           from "./hooks/useNavigation";
@@ -397,14 +394,18 @@ const MainApp = memo(({ onInitialHomeReady }) => {
   const [streamSession, setStreamSession] = useState(null);
 
   const [activeHomeTab, setActiveHomeTab] = useState("feed");
-  const [unreadSnapshot, setUnreadSnapshot] = useState({ notifications: 0, community: 0 });
+  const [unreadSnapshot, setUnreadSnapshot] = useState({ community: 0 });
   const [feedUnreadSnapshot, setFeedUnreadSnapshot] = useState({
     feed: 0,
     stories: 0,
     news: 0,
     culture: 0,
   });
-  const homeTabUnreadCounts = { ...unreadSnapshot, ...feedUnreadSnapshot };
+  const homeTabUnreadCounts = {
+    ...unreadSnapshot,
+    ...feedUnreadSnapshot,
+    home: feedUnreadSnapshot.feed,
+  };
   const handleFeedUnreadCountChange = useCallback((section, count) => {
     setFeedUnreadSnapshot((previous) => (
       previous[section] === count ? previous : { ...previous, [section]: count }
@@ -790,14 +791,12 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       const count = (predicate) => notifications.filter((item) => predicate(item)).length;
       const isWallet = (item) => item.metadata?.category === "wallet" || item.metadata?.category === "paywave" || item.metadata?.pw_type;
       const isCommunity = (item) => item.metadata?.community_id || item.metadata?.channel_id || String(item.type || "").startsWith("community_");
-      const isHomeActivity = isHomeActivityNotification;
       const homeTabs = Object.fromEntries(["stories", "news", "culture", "clips", "alpha", "tokens", "signals", "live", "events", "network"].map((tab) => [
         tab, count((item) => getNotificationHomeTab(item) === tab),
       ]));
       homeTabs.feed = count((item) => getNotificationHomeTab(item) === "feed");
       setUnreadSnapshot({
         ...homeTabs,
-        home: count(isHomeActivity),
         wallet: count(isWallet),
         community: communityUnreadService.getTotalCount() + count(isCommunity),
       });
