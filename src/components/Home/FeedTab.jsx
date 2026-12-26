@@ -23,7 +23,6 @@
 //
 // [ARCH-6]  ScrollFAB for jump-to-top/bottom. ScrollSentinel at 2500px
 //           for pagination. NewPostBanner for optimistic posts.
-//           NewsVideoStrip as lazy component.
 //
 // [ARCH-7]  Elite visual design: cinematic gradients, smooth animations,
 //           zero loading jank, perfect spacing, accessibility built-in.
@@ -31,7 +30,7 @@
 
 import React, {
   useState, useCallback, useRef, useEffect, useImperativeHandle,
-  useMemo, useLayoutEffect, lazy, Suspense,
+  useMemo, useLayoutEffect,
 } from "react";
 import ReactDOM from "react-dom";
 import { ArrowUp } from "lucide-react";
@@ -50,8 +49,6 @@ import adCampaignService from "../../services/ads/adCampaignService";
 import mediaUrlService from "../../services/shared/mediaUrlService";
 import FeedSeenObserver from "../Shared/FeedSeenObserver";
 import { getFeedItemKey } from "../../services/home/feedUnreadService";
-
-const NewsVideoStrip = lazy(() => import("./NewsVideoStrip"));
 
 // ─── Connection profile ───────────────────────────────────────────────────────
 const _conn   = navigator?.connection || navigator?.mozConnection || navigator?.webkitConnection;
@@ -624,9 +621,13 @@ const FeedTab = React.forwardRef(function FeedTab(
       {sponsoredAd && <div className="ft-sponsored-slot">
         <SponsoredAdCard ad={sponsoredAd} onHidden={() => setSponsoredAd(null)} />
       </div>}
-      <Suspense fallback={null}>
-        <NewsVideoStrip />
-      </Suspense>
+      {/*
+        Keep the Home entry focused on the social feed; News already has its own
+        top-level destination, so the carousel should not push posts below the fold.
+        <Suspense fallback={null}>
+          <NewsVideoStrip />
+        </Suspense>
+      */}
       <VirtualFeed
         items={localItems}
         currentUser={currentUser}
