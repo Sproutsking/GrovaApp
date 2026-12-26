@@ -20,7 +20,7 @@
 //      suspend/restore/hardDelete on communities) now throw a clean,
 //      human-readable Error so the UI's Alert/ConfirmDialog always has a
 //      sane e.message to show instead of a raw Postgrest/JS error blob.
-//   5. Paystack kobo math, EP normalization, stats — unchanged from v7.
+//   5. Paystack kobo math and dashboard stats — unchanged from v7.
 // ============================================================================
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -473,40 +473,6 @@ export function useStats() {
     load();
   }, [load]);
   return { stats, loading, error, reload: load };
-}
-
-// ─── EP Normalization — fix inflated EP ───────────────────────────────────
-export async function normalizeEPForPaidUsers() {
-  return safeCall(async () => {
-    const { data: users, error } = await sb()
-      .from("profiles")
-      .select("id, engagement_points, payment_status, account_activated")
-      .eq("account_activated", true)
-      .gt("engagement_points", 200);
-
-    if (error) throw error;
-    if (!users?.length) return { normalized: 0 };
-
-    let normalized = 0;
-    const CORRECT_EP = 50;
-
-    for (const user of users) {
-      const cap = Math.min(user.engagement_points, 500);
-      const targetEP = Math.max(CORRECT_EP, cap > 200 ? CORRECT_EP : cap);
-
-      const { error: updateErr } = await sb()
-        .from("profiles")
-        .update({
-          engagement_points: targetEP,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", user.id);
-      if (updateErr) throw updateErr;
-      normalized++;
-    }
-
-    return { normalized };
-  }, "EP normalization failed.");
 }
 
 // ─── Users ─────────────────────────────────────────────────────────────────
@@ -1037,143 +1003,6 @@ export function useInvites(pageSize = 50) {
     deleteInvite,
     promoteWaitlist,
   };
-}
-
-// ─── Analytics ─────────────────────────────────────────────────────────────
-export function useAnalytics() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString();
-      const [signupsRes, paymentsRes] = await Promise.all([
-        sb()
-          .from("profiles")
-          .select("created_at")
-          .gte("created_at", thirtyDaysAgo)
-          .order("created_at", { ascending: true }),
-        sb()
-          .from("payments")
-          .select("amount_cents, currency, provider, created_at")
-          .eq("status", "completed")
-          .gte("created_at", thirtyDaysAgo)
-          .order("created_at", { ascending: true }),
-      ]);
-
-      const dayMap = {};
-      const today = new Date();
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(today.getTime() - i * 86400000);
-        const key = d.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        });
-        dayMap[key] = { date: key, users: 0, revenue: 0, transactions: 0 };
-      }
-      (signupsRes.data || []).forEach((s) => {
-        const key = new Date(s.created_at).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        });
-        if (dayMap[key]) dayMap[key].users++;
-      });
-      (paymentsRes.data || []).forEach((p) => {
-        const key = new Date(p.created_at).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        });
-        if (dayMap[key]) {
-          const { usdAmount } = resolvePaymentAmount(p);
-          dayMap[key].revenue += usdAmount;
-          dayMap[key].transactions++;
-        }
-      });
-
-      const providerStats = {};
-      (paymentsRes.data || []).forEach((p) => {
-        const prov = p.provider || "unknown";
-        if (!providerStats[prov]) providerStats[prov] = { count: 0, usd: 0 };
-        providerStats[prov].count++;
-        providerStats[prov].usd += resolvePaymentAmount(p).usdAmount;
-      });
-
-      setData({
-        dailyStats: Object.values(dayMap),
-        providerStats,
-        totalSignups30d: (signupsRes.data || []).length,
-        totalRevenue30d: sumPaymentsUSD(paymentsRes.data || []),
-        totalTransactions30d: (paymentsRes.data || []).length,
-      });
-    } catch (e) {
-      console.error("Analytics error:", e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-  return { data, loading, reload: load };
-}
-
-// ─── Active-user windows ───────────────────────────────────────────────────
-// DAU is based on distinct users with recorded session activity, not account
-// status. This keeps the metric tied to actual use of the platform.
-export function useActiveUserAnalytics() {
-  const [days, setDays] = useState(30);
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const windowDays = Math.max(days, 30);
-      const cutoff = new Date(Date.now() - (windowDays - 1) * 86400000);
-      cutoff.setHours(0, 0, 0, 0);
-      const { data: sessions, error } = await sb()
-        .from("user_sessions")
-        .select("user_id,last_activity")
-        .gte("last_activity", cutoff.toISOString());
-      if (error) throw error;
-
-      const byDay = new Map();
-      for (let i = 0; i < windowDays; i++) {
-        const date = new Date(cutoff.getTime() + i * 86400000);
-        byDay.set(date.toISOString().slice(0, 10), new Set());
-      }
-      (sessions || []).forEach((session) => {
-        const key = new Date(session.last_activity).toISOString().slice(0, 10);
-        if (byDay.has(key) && session.user_id) byDay.get(key).add(session.user_id);
-      });
-
-      const daily = [...byDay].map(([date, users]) => ({
-        date,
-        label: new Date(`${date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-        users: users.size,
-      }));
-      const rangeOptions = [7, 30, 90, 180, 365, 730, 1095, 1825, 2190];
-      const periods = rangeOptions.map((period) => {
-        const values = daily.slice(-period).map((entry) => entry.users);
-        return {
-          days: period,
-          daily: values[values.length - 1] || 0,
-          average: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0,
-        };
-      });
-      setData({ daily, periods });
-    } catch (error) {
-      console.error("Active-user analytics error:", error);
-      setData({ daily: [], periods: [] });
-    } finally {
-      setLoading(false);
-    }
-  }, [days]);
-
-  useEffect(() => { load(); }, [load]);
-  return { data, days, setDays, loading, reload: load };
 }
 
 // ─── Transactions ──────────────────────────────────────────────────────────

@@ -28,17 +28,19 @@ import { C, Btn, AdminOnlinePanel, LivePulse, Modal } from "./AdminUI.jsx";
 import { getVisibleSections, ROLE_META } from "./permissions.js";
 import { useToast } from "../../contexts/ToastContext";
 import {
-  useStats, useUsers, useInvites, useAnalytics,
+  useStats, useUsers, useInvites,
   useSecurity, useNotifications, usePlatformFreeze,
   usePlatformSettings, useTeam, useSupportCases,
-  useSecurityCenter, useActiveUserAnalytics,
+  useSecurityCenter,
 } from "./useAdminData.js";
+import { useAnalytics } from "./useAdminAnalytics.js";
 
 import SupportSection from "./sections/SupportSection.jsx";
 import {
-  UsersSection, AnalyticsSection, TransactionsSection,
+  UsersSection, TransactionsSection,
   SecuritySection, NotificationsSection, CommunitiesSection,
 } from "./sections/OtherSections.jsx";
+import AnalyticsSection from "./sections/AnalyticsSection.jsx";
 import InviteSection     from "./sections/InviteSection.jsx";
 import { FreezeSection, SystemSection } from "./sections/SystemSection.jsx";
 import TeamSection, { CEOPanel } from "./sections/TeamSection.jsx";
@@ -598,8 +600,7 @@ export default function AdminDashboard({ adminData, onClose }) {
   const { stats, reload: reloadStats } = useStats();
   const usersHook         = useUsers();
   const invitesHook       = useInvites();
-  const analyticsHook     = useAnalytics();
-  const activeUserHook    = useActiveUserAnalytics();
+  const analyticsHook     = useAnalytics(activeSection === "analytics");
   const securityHook      = useSecurity();
   const securityCenterHook = useSecurityCenter();
   const notificationsHook = useNotifications();
@@ -695,7 +696,7 @@ export default function AdminDashboard({ adminData, onClose }) {
         return <InviteSection adminData={adminData} invitesHook={invitesHook} />;
 
       case "analytics":
-        return <AnalyticsSection adminData={adminData} stats={stats} activeUserAnalytics={activeUserHook} onRefresh={() => { analyticsHook.reload(); activeUserHook.reload(); }} />;
+        return <AnalyticsSection analytics={analyticsHook} />;
 
       case "transactions":
         return <TransactionsSection adminData={adminData} />;
