@@ -112,8 +112,8 @@ const InviteHandler = ({ inviteCode, userId, onSuccess, onError, onClose }) => {
                 <h3 className="inv-title">Welcome!</h3>
                 <p className="inv-msg">{message}</p>
                 <p className="inv-sub">
-                  You&apos;ve been assigned the Novis role. Complete verification in
-                  the #verification channel to unlock full access.
+                  You can browse public channels now. Complete verification to unlock the
+                  role-based access configured by this community.
                 </p>
                 <button className="go-btn" onClick={handleGoNow}>
                   Go to community <ArrowRight size={16} />

@@ -1,7 +1,7 @@
 // src/services/community/roleService.js
 import { supabase } from "../config/supabase";
 import RoleModel from "../../models/RoleModel";
-import { categoryIdOf, compareEffectiveRoles, getEffectiveRole, resolveAccessForRole, resolveChannelPermission } from "./accessService";
+import { canNovicePreviewChannel, categoryIdOf, compareEffectiveRoles, getEffectiveRole, resolveAccessForRole, resolveChannelPermission } from "./accessService";
 import { getVerificationChannelIds } from "../../components/Community/verification/verificationConfig";
 
 function getAvatarUrl(avatarId) {
@@ -120,7 +120,7 @@ class RoleService {
   }
 
   /**
-   * Get the intentionally minimal permissions for a newly joined member.
+   * Keep new members non-posting by default while allowing public-channel previews.
    */
   getNovicePermissions() {
     return {
@@ -132,7 +132,7 @@ class RoleService {
       useExternalEmojis: false,
       mentionEveryone: false,
       useSlashCommands: false,
-      viewChannels: true, // Can only see verification and welcome channels
+      viewChannels: true,
       createChannels: false,
       manageChannels: false,
       createPrivateChannels: false,
@@ -198,7 +198,12 @@ class RoleService {
         defaultOpen: roleModel.hasPermission("viewChannels") && !targetChannel?.is_private,
       });
 
-      return access.canView;
+      return access.canView || canNovicePreviewChannel({
+        role,
+        channel: targetChannel,
+        categoryId: targetChannel?.category_id ?? targetChannel?.category ?? null,
+        rules,
+      });
     } catch (error) {
       console.error("Error checking channel view permission:", error);
       return false;
@@ -280,7 +285,14 @@ class RoleService {
         });
         const channelOverride = channelOverrides.find((override) => override.channel_id === channel.id);
         const categoryOverride = categoryOverrides.find((override) => override.category_id === categoryId);
-        return resolveChannelPermission({
+        return canNovicePreviewChannel({
+          role,
+          channel,
+          categoryId,
+          rules,
+          channelOverride,
+          categoryOverride,
+        }) || resolveChannelPermission({
           access,
           permission: "viewChannel",
           channelOverride,
@@ -356,7 +368,19 @@ class RoleService {
         defaultOpen: roleModel.hasPermission("viewChannels") && !channel.is_private,
       });
       const channelOverrides = channelOverridesResult.data || [];
-      return Object.fromEntries(permissions.map((permission) => [permission, resolveChannelPermission({
+      const channelOverride = channelOverrides.find((override) => override.permission === "viewChannel");
+      const categoryOverride = categoryOverrides.find((override) => override.permission === "viewChannel");
+      const novicePreview = canNovicePreviewChannel({
+        role,
+        channel,
+        categoryId: categoryId ?? channel.category_id ?? channel.category ?? null,
+        rules,
+        channelOverride,
+        categoryOverride,
+      });
+      return Object.fromEntries(permissions.map((permission) => [permission, (
+        permission === "viewChannel" && novicePreview
+      ) || resolveChannelPermission({
         access,
         permission,
         channelOverride: channelOverrides.find((override) => override.permission === permission),

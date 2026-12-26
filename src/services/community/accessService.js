@@ -80,6 +80,41 @@ export function resolveAccessForRole({ roleId, channel, categoryId, rules = [], 
   };
 }
 
+export function canNovicePreviewChannel({
+  role,
+  channel,
+  categoryId,
+  rules = [],
+  channelOverride,
+  categoryOverride,
+}) {
+  const roleName = String(role?.name || "").trim().toLowerCase();
+  if (
+    role?.is_default !== true
+    || !["novice", "novis"].includes(roleName)
+    || role.permissions?.viewChannels !== true
+    || channel?.is_private
+    || channelOverride?.state === "deny"
+    || categoryOverride?.state === "deny"
+  ) {
+    return false;
+  }
+
+  const normalizedRules = Array.isArray(rules) ? rules : [];
+  const channelId = channel?.id ?? channel?.channel_id ?? null;
+  const effectiveCategoryId = categoryId ?? channel?.category_id ?? channel?.category ?? null;
+  const channelTargetRules = normalizedRules.filter((rule) =>
+    String(rule.target_type || "") === "channel" && String(rule.target_id ?? "") === String(channelId ?? ""),
+  );
+  const categoryTargetRules = normalizedRules.filter((rule) =>
+    String(rule.target_type || "") === "category" && String(rule.target_id ?? "") === String(effectiveCategoryId ?? ""),
+  );
+  const targetRules = channelTargetRules.length ? channelTargetRules : categoryTargetRules;
+
+  return targetRules.length > 0
+    && !targetRules.some((rule) => String(rule.role_id ?? "") === String(role.id ?? ""));
+}
+
 export async function fetchStructure(communityId) {
   const [cats, chans, rules] = await Promise.all([
     supabase.from("community_channel_categories").select("id,name,position").eq("community_id", communityId).order("position", { ascending: true }),
@@ -146,4 +181,5 @@ export default {
   accessRuleAllowsPermission,
   resolveChannelPermission,
   resolveAccessForRole,
+  canNovicePreviewChannel,
 };

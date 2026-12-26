@@ -183,6 +183,7 @@ describe("RoleService.reorderRoles", () => {
       const query = {
         select: jest.fn(() => query),
         eq: jest.fn(() => query),
+        in: jest.fn(() => query),
         maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
         then: (resolve, reject) => Promise.resolve({ data, error: null }).then(resolve, reject),
       };
@@ -204,5 +205,65 @@ describe("RoleService.reorderRoles", () => {
     const rulesChannel = { id: "rules-channel", name: "rules", is_private: true };
     await expect(roleService.getVisibleChannels("community-1", "user-1", [rulesChannel]))
       .resolves.toEqual([rulesChannel]);
+  });
+
+  it("lets new Novice members read public channels without exposing private or explicitly denied channels", async () => {
+    jest.spyOn(roleService, "getUserRole").mockResolvedValue({
+      id: "novice-role",
+      name: "Novice",
+      is_default: true,
+      permissions: { viewChannels: true, sendMessages: false },
+    });
+    jest.spyOn(roleService, "getAccessRulesForCommunity").mockResolvedValue([
+      {
+        target_type: "category",
+        target_id: "category-1",
+        role_id: "verified-role",
+        can_view: true,
+        can_send: true,
+      },
+      {
+        target_type: "channel",
+        target_id: "blocked-channel",
+        role_id: "novice-role",
+        can_view: false,
+        can_send: false,
+      },
+    ]);
+
+    const queryFor = (data) => {
+      const query = {
+        select: jest.fn(() => query),
+        eq: jest.fn(() => query),
+        in: jest.fn(() => query),
+        maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+        then: (resolve, reject) => Promise.resolve({ data, error: null }).then(resolve, reject),
+      };
+      return query;
+    };
+    supabase.from.mockImplementation((table) => queryFor(
+      table === "community_channel_categories"
+        ? [{ id: "category-1", name: "General" }]
+        : [],
+    ));
+    supabase.rpc.mockResolvedValue({
+      data: { configured: false, completions: [] },
+      error: null,
+    });
+
+    const channels = [
+      { id: "public-channel", category_id: "category-1", is_private: false },
+      { id: "private-channel", category_id: "category-1", is_private: true },
+      { id: "blocked-channel", category_id: "category-1", is_private: false },
+    ];
+
+    await expect(roleService.getVisibleChannels("community-1", "user-1", channels))
+      .resolves.toEqual([channels[0]]);
+    await expect(roleService.getChannelPermissions(
+      "community-1",
+      "user-1",
+      channels[0],
+      ["viewChannel", "sendMessages"],
+    )).resolves.toEqual({ viewChannel: true, sendMessages: false });
   });
 });
