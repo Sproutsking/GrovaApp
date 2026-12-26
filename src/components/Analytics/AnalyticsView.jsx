@@ -1,616 +1,396 @@
-// src/components/Analytics/AnalyticsView.jsx
-// ✅ Sidebar-aware: isSidebar prop switches between fixed fullscreen and relative panel
-// ✅ Added X close button always visible
-// ✅ All data fetching identical to original — no logic changes
-
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { X } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  ArrowUpRight,
+  BarChart3,
+  Clock3,
+  Eye,
+  Layers3,
+  RefreshCw,
+  UsersRound,
+  X,
+} from "lucide-react";
 import { supabase } from "../../services/config/supabase";
+import "./AnalyticsView.css";
 
-const fmt = (n) => {
-  const v = Number(n) || 0;
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000)     return `${(v / 1_000).toFixed(1)}K`;
-  return String(v);
-};
+const PERIODS = [7, 30, 90, 365];
+const CHART_WIDTH = 900;
+const CHART_HEIGHT = 220;
 
-const useAnimCount = (target, ms = 780) => {
-  const [val, setVal] = useState(0);
-  const fromRef = useRef(0);
-  const rafRef  = useRef(null);
-  useEffect(() => {
-    const to = Number(target) || 0;
-    cancelAnimationFrame(rafRef.current);
-    const start = fromRef.current;
-    const t0    = performance.now();
-    const tick  = (now) => {
-      const p = Math.min((now - t0) / ms, 1);
-      const e = 1 - Math.pow(1 - p, 4);
-      setVal(Math.round(start + (to - start) * e));
-      if (p < 1) rafRef.current = requestAnimationFrame(tick);
-      else fromRef.current = to;
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [target, ms]);
-  return val;
-};
+function formatCount(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const count = Number(value);
+  return Number.isFinite(count) ? count.toLocaleString() : "—";
+}
 
-const NeuralBg = () => {
-  const pts = [[38,38],[118,76],[198,28],[276,88],[356,48],[78,148],[198,138],[318,158]];
+function formatDate(date, options = {}) {
+  const value = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(value.getTime())) return String(date || "");
+  return value.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+    ...options,
+  });
+}
+
+function TrendChart({ data, field, color, label, summary }) {
+  const left = 45;
+  const right = 12;
+  const top = 16;
+  const bottom = 28;
+  const values = data.map((point) => Number(point[field]) || 0);
+  const max = Math.max(1, ...values);
+  const plotWidth = CHART_WIDTH - left - right;
+  const plotHeight = CHART_HEIGHT - top - bottom;
+  const points = values.map((value, index) => ({
+    x: left + (values.length < 2 ? plotWidth / 2 : (index / (values.length - 1)) * plotWidth),
+    y: top + plotHeight - (value / max) * plotHeight,
+  }));
+  const path = points.map((point, index) =>
+    `${index === 0 ? "M" : "L"} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`,
+  ).join(" ");
+  const area = points.length
+    ? `${path} L ${points[points.length - 1].x.toFixed(1)} ${CHART_HEIGHT - bottom} L ${points[0].x.toFixed(1)} ${CHART_HEIGHT - bottom} Z`
+    : "";
+  const labels = [...new Set([0, Math.floor((data.length - 1) / 2), data.length - 1])];
+
   return (
-    <svg style={{ position:"absolute",inset:0,width:"100%",height:"100%",opacity:0.05,pointerEvents:"none" }}
-      viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice">
-      {pts.map(([x,y],i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r="3" fill="#84cc16"/>
-          {i < pts.length-1 && (
-            <line x1={x} y1={y} x2={pts[i+1][0]} y2={pts[i+1][1]}
-              stroke="#84cc16" strokeWidth="0.5"/>
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-};
-
-const BlockHash = ({ value }) => {
-  const h = `0x${((Number(value)||0) * 7919 + 13).toString(16).padStart(8,"0").slice(0,8)}`;
-  return <span style={{ fontFamily:"monospace", fontSize:10, color:"#1a3a08", letterSpacing:"0.4px" }}>{h}</span>;
-};
-
-const MetricNode = ({ label, raw, color, icon, size="md", delay=0 }) => {
-  const v  = useAnimCount(raw);
-  const fs = { sm:14, md:22, lg:30 }[size] ?? 22;
-  const pd = { sm:"9px 11px", md:"13px 15px", lg:"17px 19px" }[size] ?? "13px 15px";
-  return (
-    <div className="av-node" style={{ "--c":color, animationDelay:`${delay}s`, padding:pd }}>
-      <div className="av-node-glow" style={{ background:`radial-gradient(circle at 50% 0%,${color}18 0%,transparent 70%)` }}/>
-      <div className="av-node-top">
-        <span className="av-node-icon">{icon}</span>
-        <span className="av-node-dot" style={{ background:color }}/>
+    <article className="pa-chart-card">
+      <div className="pa-chart-heading">
+        <div>
+          <span className="pa-chart-label"><i style={{ background: color }} />{label}</span>
+          <strong>{formatCount(summary)}</strong>
+        </div>
+        <span className="pa-chart-period">DAILY · UTC</span>
       </div>
-      <div className="av-node-val" style={{ fontSize:fs, color }}>{fmt(v)}</div>
-      <div className="av-node-lbl">{label}</div>
-      <BlockHash value={v}/>
-    </div>
-  );
-};
-
-const AreaChart = ({ points, color, height=72 }) => {
-  const [drawn, setDrawn] = useState([]);
-  const rafRef = useRef(null);
-  useEffect(() => {
-    if (!points?.length) return;
-    let frame = 0;
-    const FRAMES = 54;
-    const tick = () => {
-      frame++;
-      const p = Math.min(frame / FRAMES, 1);
-      const e = 1 - Math.pow(1 - p, 3);
-      setDrawn(points.map(v => v * e));
-      if (p < 1) rafRef.current = requestAnimationFrame(tick);
-    };
-    cancelAnimationFrame(rafRef.current);
-    setDrawn(points.map(() => 0));
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [points]);
-  if (!drawn.length) return null;
-  const W = 300, H = height;
-  const max = Math.max(...drawn, 1);
-  const xs  = (i) => ((i / (drawn.length - 1)) * W).toFixed(1);
-  const ys  = (v) => (H - 4 - ((v / max) * (H - 10))).toFixed(1);
-  const line = drawn.map((v, i) => `${xs(i)},${ys(v)}`).join(" ");
-  const fill = [`0,${H}`, ...drawn.map((v, i) => `${xs(i)},${ys(v)}`), `${W},${H}`].join(" ");
-  const lx   = xs(drawn.length - 1), ly = ys(drawn[drawn.length - 1]);
-  const gid  = `ag${color.replace(/[^a-z0-9]/gi, "")}`;
-  return (
-    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ overflow:"visible" }}>
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%"   stopColor={color} stopOpacity="0.3"/>
-          <stop offset="100%" stopColor={color} stopOpacity="0.02"/>
-        </linearGradient>
-      </defs>
-      <polygon points={fill} fill={`url(#${gid})`}/>
-      <polyline points={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-      <circle cx={lx} cy={ly} r="3.5" fill={color}/>
-      <circle cx={lx} cy={ly} r="7" fill={color} opacity="0.14">
-        <animate attributeName="r"       values="3.5;9;3.5"   dur="2s" repeatCount="indefinite"/>
-        <animate attributeName="opacity" values="0.14;0;0.14" dur="2s" repeatCount="indefinite"/>
-      </circle>
-    </svg>
-  );
-};
-
-const EngagementRing = ({ rate }) => {
-  const v       = useAnimCount(parseFloat(rate) * 10, 1100);
-  const display = (v / 10).toFixed(1);
-  const r = 38, circ = 2 * Math.PI * r;
-  const dash = (Math.min(parseFloat(rate), 25) / 25) * circ;
-  return (
-    <div style={{ position:"relative", width:100, height:100, flexShrink:0 }}>
-      <svg width="100" height="100" viewBox="0 0 100 100" style={{ transform:"rotate(-90deg)" }}>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(132,204,22,0.08)" strokeWidth="8"/>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="url(#rg)" strokeWidth="8"
-          strokeLinecap="round" strokeDasharray={`${dash} ${circ}`}
-          style={{ transition:"stroke-dasharray 1.1s cubic-bezier(0.34,1.56,0.64,1)" }}/>
-        <defs>
-          <linearGradient id="rg" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%"   stopColor="#84cc16"/>
-            <stop offset="100%" stopColor="#22d3ee"/>
-          </linearGradient>
-        </defs>
+      <svg
+        className="pa-chart"
+        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+        role="img"
+        aria-label={`${label} daily trend`}
+        preserveAspectRatio="none"
+      >
+        {[0, 1, 2, 3].map((tick) => {
+          const y = top + (plotHeight / 3) * tick;
+          return (
+            <g key={tick}>
+              <line x1={left} x2={CHART_WIDTH - right} y1={y} y2={y} className="pa-grid-line" />
+              <text x={left - 9} y={y + 4} textAnchor="end" className="pa-axis-label">
+                {formatCount(Math.round(max * (1 - tick / 3)))}
+              </text>
+            </g>
+          );
+        })}
+        {area && <path d={area} fill={color} opacity="0.11" />}
+        {path && <path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {points.length > 0 && (
+          <circle
+            cx={points[points.length - 1].x}
+            cy={points[points.length - 1].y}
+            r="5"
+            fill={color}
+            stroke="#0b1012"
+            strokeWidth="3"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
       </svg>
-      <div style={{ position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center" }}>
-        <span style={{ fontSize:19,fontWeight:900,color:"#84cc16",lineHeight:1 }}>{display}%</span>
-        <span style={{ fontSize:9,color:"#333",fontWeight:700,textTransform:"uppercase",letterSpacing:"0.5px",marginTop:2 }}>Eng Rate</span>
+      <div className="pa-chart-dates">
+        {labels.map((index) => (
+          <span key={`${data[index]?.date}-${index}`}>{formatDate(data[index]?.date)}</span>
+        ))}
       </div>
-    </div>
+    </article>
   );
-};
+}
 
-const ChainRow = ({ label, value, color, maxVal, idx }) => {
-  const v   = useAnimCount(value);
-  const pct = maxVal > 0 ? Math.min((value / maxVal) * 100, 100) : 0;
+function MetricCard({ icon: Icon, label, value, footnote, tone }) {
   return (
-    <div className="av-chain-row" style={{ animationDelay:`${idx * 0.045}s` }}>
-      <span className="av-chain-idx">#{String(idx + 1).padStart(2, "0")}</span>
-      <span className="av-chain-lbl">{label}</span>
-      <div className="av-chain-track">
-        <div className="av-chain-fill" style={{ width:`${pct}%`, background:`linear-gradient(90deg,${color},${color}55)` }}/>
+    <article className={`pa-metric pa-tone-${tone}`}>
+      <div className="pa-metric-top">
+        <span>{label}</span>
+        <span className="pa-metric-icon"><Icon size={17} /></span>
       </div>
-      <span className="av-chain-val" style={{ color }}>{fmt(v)}</span>
-    </div>
+      <strong>{value}</strong>
+      <span className="pa-metric-footnote">{footnote}</span>
+    </article>
   );
-};
+}
 
-const EPChip = ({ label, raw, color }) => {
-  const v = useAnimCount(raw);
+function AnalyticsError({ message, onRetry, hasSnapshot }) {
   return (
-    <div className="av-ep-chip" style={{ "--c":color }}>
-      <span className="av-ep-chip-val" style={{ color }}>{fmt(v)}</span>
-      <span className="av-ep-chip-lbl">{label}</span>
+    <div className="pa-error" role="alert">
+      <div>
+        <strong>Platform analytics couldn’t refresh</strong>
+        <p>{message}{hasSnapshot ? " Showing the last successful snapshot." : ""}</p>
+      </div>
+      <button type="button" onClick={onRetry} className="pa-retry">
+        <RefreshCw size={14} /> Retry
+      </button>
     </div>
   );
-};
+}
 
-// ─── MAIN ─────────────────────────────────────────────────────────────────
-const AnalyticsView = ({ currentUser, userId, onClose, isSidebar = false }) => {
-  const uid = userId || currentUser?.id;
-  const [range,   setRange]   = useState("7d");
-  const [tab,     setTab]     = useState("overview");
+export default function AnalyticsView({ onClose, isSidebar = false }) {
+  const [range, setRange] = useState(30);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [d,       setD]       = useState(null);
-  const subsRef               = useRef([]);
+  const [error, setError] = useState(null);
+  const requestId = useRef(0);
 
   const loadData = useCallback(async () => {
-    if (!uid) return;
     setLoading(true);
+    setError(null);
+    const currentRequest = ++requestId.current;
     try {
-      const getIds = async (table) => {
-        const { data: rows } = await supabase
-          .from(table).select("id").eq("user_id", uid).is("deleted_at", null);
-        return (rows || []).map(r => r.id);
-      };
-      const [storyIds, reelIds, postIds] = await Promise.all([
-        getIds("stories"), getIds("reels"), getIds("posts"),
-      ]);
-      const allIds = [...storyIds, ...reelIds, ...postIds];
-
-      const [
-        walletRes, epDashRes,
-        storiesCountRes, reelsCountRes, postsCountRes,
-        storiesViewsRes, reelsViewsRes, postsViewsRes,
-        commentsRes, followersRes, followingRes, commRes,
-        storyLikesRes, reelLikesRes, postLikesRes,
-        profileViewsRes, sharesRes, savedRes,
-      ] = await Promise.allSettled([
-        supabase.from("wallets").select("xev_tokens, engagement_points").eq("user_id", uid).maybeSingle(),
-        supabase.from("ep_dashboard").select("total_ep_earned, daily_ep, weekly_ep, monthly_ep, annual_ep").eq("user_id", uid).maybeSingle(),
-        supabase.from("stories").select("*", { count:"exact", head:true }).eq("user_id",uid).is("deleted_at",null),
-        supabase.from("reels").select("*", { count:"exact", head:true }).eq("user_id",uid).is("deleted_at",null),
-        supabase.from("posts").select("*", { count:"exact", head:true }).eq("user_id",uid).is("deleted_at",null),
-        supabase.from("stories").select("views, created_at").eq("user_id",uid).is("deleted_at",null),
-        supabase.from("reels").select("views, created_at").eq("user_id",uid).is("deleted_at",null),
-        supabase.from("posts").select("views, created_at").eq("user_id",uid).is("deleted_at",null),
-        supabase.from("comments").select("*", { count:"exact", head:true }).eq("user_id", uid).is("deleted_at", null),
-        supabase.from("follows").select("*", { count:"exact", head:true }).eq("following_id", uid),
-        supabase.from("follows").select("*", { count:"exact", head:true }).eq("follower_id",  uid),
-        supabase.from("community_members").select("*", { count:"exact", head:true }).eq("user_id", uid),
-        storyIds.length ? supabase.from("story_likes").select("*", { count:"exact", head:true }).in("story_id", storyIds) : Promise.resolve({ count: 0 }),
-        reelIds.length  ? supabase.from("reel_likes").select("*", { count:"exact", head:true }).in("reel_id",  reelIds)  : Promise.resolve({ count: 0 }),
-        postIds.length  ? supabase.from("post_likes").select("*", { count:"exact", head:true }).in("post_id",  postIds)  : Promise.resolve({ count: 0 }),
-        supabase.from("profile_views").select("*", { count:"exact", head:true }).eq("profile_id", uid),
-        allIds.length ? supabase.from("shares").select("*", { count:"exact", head:true }).in("content_id", allIds) : Promise.resolve({ count: 0 }),
-        allIds.length ? supabase.from("saved_content").select("*", { count:"exact", head:true }).in("content_id", allIds) : Promise.resolve({ count: 0 }),
-      ]);
-
-      const wallet        = walletRes.status==="fulfilled"       ? walletRes.value?.data              : null;
-      const epDash        = epDashRes.status==="fulfilled"       ? epDashRes.value?.data              : null;
-      const storiesCount  = storiesCountRes.status==="fulfilled" ? (storiesCountRes.value?.count ?? 0) : 0;
-      const reelsCount    = reelsCountRes.status==="fulfilled"   ? (reelsCountRes.value?.count   ?? 0) : 0;
-      const postsCount    = postsCountRes.status==="fulfilled"   ? (postsCountRes.value?.count   ?? 0) : 0;
-      const commentsCount = commentsRes.status==="fulfilled"     ? (commentsRes.value?.count     ?? 0) : 0;
-      const followersCount= followersRes.status==="fulfilled"    ? (followersRes.value?.count    ?? 0) : 0;
-      const followingCount= followingRes.status==="fulfilled"    ? (followingRes.value?.count    ?? 0) : 0;
-      const commCount     = commRes.status==="fulfilled"         ? (commRes.value?.count         ?? 0) : 0;
-      const storyLikes    = storyLikesRes.status==="fulfilled"   ? (storyLikesRes.value?.count   ?? 0) : 0;
-      const reelLikes     = reelLikesRes.status==="fulfilled"    ? (reelLikesRes.value?.count    ?? 0) : 0;
-      const postLikes     = postLikesRes.status==="fulfilled"    ? (postLikesRes.value?.count    ?? 0) : 0;
-      const profileViews  = profileViewsRes.status==="fulfilled" ? (profileViewsRes.value?.count ?? 0) : 0;
-      const sharesCount   = sharesRes.status==="fulfilled"       ? (sharesRes.value?.count       ?? 0) : 0;
-      const savedCount    = savedRes.status==="fulfilled"        ? (savedRes.value?.count        ?? 0) : 0;
-
-      const storyViewRows = storiesViewsRes.status==="fulfilled" ? storiesViewsRes.value?.data || [] : [];
-      const reelViewRows  = reelsViewsRes.status==="fulfilled"   ? reelsViewsRes.value?.data   || [] : [];
-      const postViewRows  = postsViewsRes.status==="fulfilled"   ? postsViewsRes.value?.data   || [] : [];
-      const allViewRows   = [...storyViewRows, ...reelViewRows, ...postViewRows];
-
-      const storyViews   = storyViewRows.reduce((s, r) => s + (Number(r.views) || 0), 0);
-      const reelViews    = reelViewRows.reduce((s, r)  => s + (Number(r.views) || 0), 0);
-      const postViews    = postViewRows.reduce((s, r)  => s + (Number(r.views) || 0), 0);
-      const totalViews   = storyViews + reelViews + postViews;
-      const totalLikes   = storyLikes + reelLikes + postLikes;
-      const totalContent = storiesCount + reelsCount + postsCount;
-      const engRate = followersCount > 0 && totalContent > 0
-        ? (((totalLikes + commentsCount) / (followersCount * totalContent)) * 100)
-        : 0;
-
-      const chartPoints = Array.from({ length: 7 }, (_, i) => {
-        const dayStart = new Date(Date.now() - (6 - i) * 86400000);
-        dayStart.setHours(0, 0, 0, 0);
-        const dayEnd = new Date(dayStart); dayEnd.setHours(23, 59, 59, 999);
-        return allViewRows
-          .filter(r => { const d = new Date(r.created_at); return d >= dayStart && d <= dayEnd; })
-          .reduce((s, r) => s + (Number(r.views) || 0), 0);
-      });
-      const hasRealPoints = chartPoints.some(v => v > 0);
-      const finalChart    = hasRealPoints
-        ? chartPoints
-        : [0, 0.07, 0.2, 0.4, 0.6, 0.82, 1.0].map(r => Math.round(r * totalViews));
-
-      setD({
-        followers: followersCount, following: followingCount,
-        engRate: engRate.toFixed(2),
-        totalViews, storyViews, reelViews, postViews,
-        totalLikes, storyLikes, reelLikes, postLikes,
-        totalComments: commentsCount,
-        sharesCount, savedCount, profileViews,
-        storiesCount, reelsCount, postsCount, totalContent,
-        communities: commCount,
-        xevTokens:      wallet?.xev_tokens      ?? 0,
-        engagementPoints: wallet?.engagement_points ?? 0,
-        totalEpEarned: epDash?.total_ep_earned ?? 0,
-        dailyEp:       epDash?.daily_ep        ?? 0,
-        weeklyEp:      epDash?.weekly_ep       ?? 0,
-        monthlyEp:     epDash?.monthly_ep      ?? 0,
-        annualEp:      epDash?.annual_ep       ?? 0,
-        chartPoints: finalChart,
-      });
-    } catch (err) {
-      console.error("AnalyticsView.loadData:", err);
+      const { data: result, error: rpcError } = await supabase.rpc(
+        "get_public_platform_analytics",
+        { p_days: range },
+      );
+      if (rpcError) throw rpcError;
+      if (
+        !result ||
+        typeof result !== "object" ||
+        Array.isArray(result) ||
+        result.period_days !== range ||
+        !result.summary ||
+        typeof result.summary !== "object" ||
+        !Array.isArray(result.daily)
+      ) {
+        throw new Error("Platform analytics returned an invalid response.");
+      }
+      if (currentRequest === requestId.current) setData(result);
+    } catch (requestError) {
+      if (currentRequest === requestId.current) {
+        setError(requestError?.message || "Unable to load platform analytics.");
+      }
     } finally {
-      setLoading(false);
+      if (currentRequest === requestId.current) setLoading(false);
     }
-  }, [uid, range]);
-
-  useEffect(() => { loadData(); }, [loadData]);
+  }, [range]);
 
   useEffect(() => {
-    if (!uid) return;
-    subsRef.current.forEach(s => supabase.removeChannel(s));
-    subsRef.current = [];
-    const sub = (ch) => subsRef.current.push(ch);
+    loadData();
+    const interval = window.setInterval(loadData, 60_000);
+    return () => {
+      window.clearInterval(interval);
+      requestId.current += 1;
+    };
+  }, [loadData]);
 
-    const tables = ["follows","posts","reels","stories","post_likes","reel_likes","story_likes","comments","wallets","ep_dashboard","shares","saved_content"];
-    tables.forEach(table => {
-      const filter = ["posts","reels","stories","comments","wallets","ep_dashboard"].includes(table)
-        ? `user_id=eq.${uid}` : undefined;
-      const channel = supabase.channel(`av-${table}-${uid}`)
-        .on("postgres_changes", { event:"*", schema:"public", table, ...(filter ? { filter } : {}) }, () => loadData())
-        .subscribe();
-      sub(channel);
-    });
-    sub(supabase.channel(`av-pv-${uid}`)
-      .on("postgres_changes",{event:"*",schema:"public",table:"profile_views",filter:`profile_id=eq.${uid}`},() => loadData()).subscribe());
+  const selectRange = (nextRange) => {
+    if (nextRange === range) return;
+    setRange(nextRange);
+    setData(null);
+    setError(null);
+    setLoading(true);
+  };
 
-    return () => subsRef.current.forEach(s => supabase.removeChannel(s));
-  }, [uid, loadData]);
+  const summary = data?.summary;
+  const daily = Array.isArray(data?.daily) ? data.daily : [];
+  const contentTypes = [
+    { key: "posts", label: "Public posts", color: "#a3e635" },
+    { key: "reels", label: "Reels", color: "#a78bfa" },
+    { key: "stories", label: "Stories", color: "#62c6f2" },
+  ];
+  const generatedAt = data?.generated_at
+    ? new Date(data.generated_at).toLocaleTimeString(undefined, {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+      timeZoneName: "short",
+    })
+    : null;
 
   return (
-    <div className="av-root" style={
-      isSidebar
-        ? { position:"relative", height:"100%", display:"flex", flexDirection:"column",
-            background:"#030303", borderLeft:"1px solid rgba(132,204,22,0.1)", overflowX:"hidden" }
-        : {}
-    }>
-      <style>{`
-        @keyframes avFadeUp  { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes avScan    { from{top:-2px} to{top:100%} }
-        @keyframes avSpin    { to{transform:rotate(360deg)} }
-        @keyframes avPulse   { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.5);opacity:0.4} }
-        @keyframes avBar     { from{background-position:200% 0} to{background-position:0 0} }
-        @keyframes avNodeIn  { from{opacity:0;transform:scale(0.88) translateY(8px)} to{opacity:1;transform:scale(1) translateY(0)} }
-        @keyframes avChain   { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
-        * { box-sizing:border-box; }
+    <main className={`public-platform-analytics${isSidebar ? " pa-sidebar" : ""}`}>
+      <div className="pa-background-glow" />
+      <div className="pa-shell">
+        <header className="pa-header">
+          <div className="pa-brand">
+            <span className="pa-brand-icon"><Activity size={18} /></span>
+            <span>GROVA <i>/</i> PLATFORM PULSE</span>
+          </div>
+          <div className="pa-header-actions">
+            {generatedAt && <span className="pa-updated"><Clock3 size={13} /> Updated {generatedAt}</span>}
+            <button
+              type="button"
+              className="pa-refresh"
+              onClick={loadData}
+              disabled={loading}
+              aria-label={loading ? "Refreshing analytics" : "Refresh analytics"}
+            >
+              <RefreshCw size={15} className={loading ? "pa-spinning" : ""} />
+            </button>
+            {onClose && (
+              <button type="button" className="pa-close" onClick={onClose} aria-label="Close analytics">
+                <X size={17} />
+              </button>
+            )}
+          </div>
+        </header>
 
-        .av-root {
-          position:fixed; inset:0; z-index:9500;
-          background:#030303; overflow-y:auto; overflow-x:hidden;
-          font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-        }
-        .av-scan {
-          position:fixed; left:0; right:0; height:1px;
-          background:linear-gradient(90deg,transparent,rgba(132,204,22,0.4),transparent);
-          animation:avScan 8s linear infinite; pointer-events:none; z-index:9999;
-        }
-        .av-grid {
-          position:fixed; inset:0; pointer-events:none; z-index:0;
-          background-image:linear-gradient(rgba(132,204,22,0.02) 1px,transparent 1px),
-            linear-gradient(90deg,rgba(132,204,22,0.02) 1px,transparent 1px);
-          background-size:44px 44px;
-        }
-        .av-topbar { position:sticky; top:0; z-index:100; display:flex; align-items:center; gap:10px; padding:10px 14px 9px; background:rgba(3,3,3,0.97); backdrop-filter:blur(24px); border-bottom:1px solid rgba(132,204,22,0.1); }
-        .av-back   { width:32px; height:32px; border-radius:9px; flex-shrink:0; background:rgba(132,204,22,0.06); border:1px solid rgba(132,204,22,0.14); display:flex; align-items:center; justify-content:center; cursor:pointer; color:#84cc16; font-size:calc((16px) + 1px); font-weight:700; transition:all .15s; }
-        .av-back:hover { background:rgba(132,204,22,0.12); }
-        .av-title  { font-size:calc((15px) + 1px); font-weight:900; color:#fff; }
-        .av-sub    { font-size:calc((9px) + 1px); color:#202020; font-weight:600; font-family:monospace; margin-top:1px; }
-        .av-live   { display:flex; align-items:center; gap:4px; padding:3px 8px; border-radius:7px; background:rgba(132,204,22,0.07); border:1px solid rgba(132,204,22,0.16); }
-        .av-live-d { width:5px; height:5px; border-radius:50%; background:#84cc16; animation:avPulse 1.6s ease-in-out infinite; }
-        .av-live-t { font-size:calc((9px) + 1px); color:#84cc16; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; }
-        .av-range { display:flex; gap:5px; padding:0 14px 9px; }
-        .av-rng   { flex:1; padding:7px 0; border-radius:8px; border:1px solid rgba(255,255,255,0.06); background:rgba(255,255,255,0.02); color:#2a2a2a; font-size:calc((11px) + 1px); font-weight:800; cursor:pointer; transition:all .15s; }
-        .av-rng.active { background:rgba(132,204,22,0.1); border-color:rgba(132,204,22,0.26); color:#84cc16; }
-        .av-tabs { display:flex; gap:4px; padding:0 14px 10px; overflow-x:auto; scrollbar-width:none; }
-        .av-tabs::-webkit-scrollbar { display:none; }
-        .av-tab   { flex:1; padding:7px 6px; border-radius:8px; border:1px solid transparent; background:transparent; color:#222; font-size:calc((10px) + 1px); font-weight:800; cursor:pointer; transition:all .15s; white-space:nowrap; text-transform:uppercase; letter-spacing:0.4px; }
-        .av-tab.active { background:rgba(132,204,22,0.1); border-color:rgba(132,204,22,0.2); color:#84cc16; }
-        .av-body { padding:0 13px 100px; position:relative; z-index:1; }
-        .av-sec { font-size:calc((9px) + 1px); font-weight:800; color:#1e1e1e; text-transform:uppercase; letter-spacing:1.2px; margin:18px 0 9px; display:flex; align-items:center; gap:8px; }
-        .av-sec::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,rgba(132,204,22,0.2),transparent); }
-        .av-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
-        .av-grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
-        .av-node   { position:relative; overflow:hidden; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:13px; animation:avNodeIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both; transition:border-color .2s,transform .2s; cursor:default; }
-        .av-node:hover { border-color:color-mix(in srgb,var(--c) 28%,transparent); transform:translateY(-2px); }
-        .av-node-glow  { position:absolute; inset:0; pointer-events:none; }
-        .av-node-top   { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
-        .av-node-icon  { font-size:calc((13px) + 1px); }
-        .av-node-dot   { width:5px; height:5px; border-radius:50%; animation:avPulse 2s ease-in-out infinite; }
-        .av-node-val   { font-weight:900; line-height:1; margin-bottom:3px; }
-        .av-node-lbl   { font-size:calc((9px) + 1px); color:#353535; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
-        .av-eng { background:rgba(132,204,22,0.03); border:1px solid rgba(132,204,22,0.12); border-radius:14px; padding:14px; display:flex; align-items:center; gap:14px; position:relative; overflow:hidden; }
-        .av-eng-info h3 { font-size:calc((13px) + 1px); font-weight:900; color:#fff; margin:0 0 4px; }
-        .av-eng-info p  { font-size:calc((10.5px) + 1px); color:#3a3a3a; margin:0; line-height:1.6; }
-        .av-eng-info strong { color:#84cc16; }
-        .av-chart { background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:13px; position:relative; overflow:hidden; }
-        .av-chart-bar   { position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,#84cc16,#22d3ee,#f472b6,#84cc16); background-size:200% 100%; animation:avBar 4s linear infinite; }
-        .av-chart-head  { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
-        .av-chart-title { font-size:calc((11px) + 1px); font-weight:800; color:#666; }
-        .av-chart-lbls  { display:flex; justify-content:space-between; margin-top:4px; }
-        .av-chart-lbl   { font-size:calc((8px) + 1px); color:#222; font-weight:600; }
-        .av-type-rows { display:flex; flex-direction:column; gap:7px; }
-        .av-type-row  { display:flex; align-items:center; gap:9px; }
-        .av-type-lbl  { font-size:calc((10px) + 1px); font-weight:700; color:#4a4a4a; width:44px; text-align:right; flex-shrink:0; }
-        .av-type-track { flex:1; height:5px; background:rgba(255,255,255,0.05); border-radius:2.5px; overflow:hidden; }
-        .av-type-fill  { height:100%; border-radius:2.5px; transition:width 1.2s cubic-bezier(0.34,1,0.64,1); }
-        .av-type-count { font-size:calc((10px) + 1px); font-weight:800; color:#555; width:30px; flex-shrink:0; }
-        .av-chain-panel { background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:13px; display:flex; flex-direction:column; gap:5px; }
-        .av-chain-head  { font-size:calc((9px) + 1px); color:#1a3a08; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:3px; font-family:monospace; }
-        .av-chain-row   { display:flex; align-items:center; gap:7px; padding:6px 9px; border-radius:7px; background:rgba(255,255,255,0.012); border:1px solid rgba(255,255,255,0.04); animation:avChain .3s ease both; transition:background .15s; }
-        .av-chain-row:hover { background:rgba(255,255,255,0.025); }
-        .av-chain-idx  { font-family:monospace; font-size:calc((9px) + 1px); color:#222; width:22px; flex-shrink:0; }
-        .av-chain-lbl  { font-size:calc((11px) + 1px); font-weight:700; color:#505050; flex:1; }
-        .av-chain-track { width:50px; height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden; flex-shrink:0; }
-        .av-chain-fill  { height:100%; border-radius:2px; transition:width 1s cubic-bezier(0.34,1,0.64,1); }
-        .av-chain-val  { font-size:calc((12px) + 1px); font-weight:900; color:#fff; width:38px; text-align:right; flex-shrink:0; }
-        .av-sum-row  { display:flex; gap:7px; }
-        .av-sum-chip { flex:1; padding:10px 7px; border-radius:11px; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); text-align:center; }
-        .av-sum-val  { font-size:calc((16px) + 1px); font-weight:900; color:#fff; display:block; }
-        .av-sum-lbl  { font-size:calc((9px) + 1px); color:#303030; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; display:block; margin-top:2px; }
-        .av-ep-periods { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:9px; }
-        .av-ep-chip    { padding:10px 12px; border-radius:11px; background:color-mix(in srgb,var(--c) 6%,transparent); border:1px solid color-mix(in srgb,var(--c) 16%,transparent); }
-        .av-ep-chip-val { display:block; font-size:calc((18px) + 1px); font-weight:900; line-height:1; }
-        .av-ep-chip-lbl { display:block; font-size:calc((9px) + 1px); font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#404040; margin-top:2px; }
-        .av-w-gt { background:linear-gradient(135deg,rgba(251,191,36,0.05),rgba(251,191,36,0.015)); border:1px solid rgba(251,191,36,0.13); border-radius:14px; padding:14px; }
-        .av-w-ep { background:linear-gradient(135deg,rgba(132,204,22,0.05),rgba(132,204,22,0.015)); border:1px solid rgba(132,204,22,0.13); border-radius:14px; padding:14px; margin-top:9px; }
-        .av-w-lbl { font-size:calc((10px) + 1px); font-weight:800; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:9px; display:flex; align-items:center; gap:5px; }
-        .av-spinner { width:20px; height:20px; border:2px solid rgba(132,204,22,0.12); border-top-color:#84cc16; border-radius:50%; animation:avSpin .7s linear infinite; margin:56px auto; }
-      `}</style>
+        <section className="pa-intro">
+          <div>
+            <span className="pa-kicker"><span className="pa-live-dot" /> THE COMMUNITY, IN MOTION</span>
+            <h1>More than a feed.<br /><em>A growing community.</em></h1>
+            <p>Explore the momentum people are building across Grova.</p>
+          </div>
+          <div className="pa-range-control" role="group" aria-label="Platform analytics time range">
+            {PERIODS.map((period) => (
+              <button
+                key={period}
+                type="button"
+                aria-pressed={range === period}
+                className={range === period ? "is-active" : ""}
+                onClick={() => selectRange(period)}
+              >
+                {period === 365 ? "1 year" : `${period} days`}
+              </button>
+            ))}
+          </div>
+        </section>
 
-      {!isSidebar && <div className="av-scan"/>}
-      {!isSidebar && <div className="av-grid"/>}
+        {error && <AnalyticsError message={error} onRetry={loadData} hasSnapshot={Boolean(data)} />}
 
-      {/* TOP BAR */}
-      <div className="av-topbar">
-        <button className="av-back" onClick={onClose}><X size={14}/></button>
-        <div style={{ flex:1 }}>
-          <div className="av-title">Analytics</div>
-          <div className="av-sub">UID:{uid?.slice(0,12)}…</div>
-        </div>
-        <div className="av-live">
-          <div className="av-live-d"/>
-          <span className="av-live-t">Live</span>
-        </div>
-      </div>
-
-      <div className="av-range">
-        {["7d","30d","90d"].map(r => (
-          <button key={r} className={`av-rng${range===r?" active":""}`} onClick={() => setRange(r)}>{r}</button>
-        ))}
-      </div>
-
-      <div className="av-tabs">
-        {["overview","content","audience","wallet"].map(t => (
-          <button key={t} className={`av-tab${tab===t?" active":""}`} onClick={() => setTab(t)}>{t}</button>
-        ))}
-      </div>
-
-      <div className="av-body">
-        {loading ? <div className="av-spinner"/> : d && (
+        {loading && !data ? (
+          <div className="pa-loading" role="status">
+            <span className="pa-loader" />
+            <span>Gathering the platform snapshot…</span>
+          </div>
+        ) : data ? (
           <>
-            {tab==="overview" && (
-              <>
-                <p className="av-sec">Signal Overview</p>
-                <div className="av-eng" style={{ marginBottom:9 }}>
-                  <NeuralBg/>
-                  <EngagementRing rate={d.engRate}/>
-                  <div className="av-eng-info">
-                    <h3>Creator Score</h3>
-                    <p><strong>{fmt(d.followers)}</strong> followers · <strong>{fmt(d.totalLikes)}</strong> likes</p>
-                    <p><strong>{fmt(d.totalComments)}</strong> comments</p>
-                  </div>
-                </div>
-                <div className="av-grid-2">
-                  <MetricNode label="Total Views"   raw={d.totalViews}    color="#a78bfa" icon="👁"  delay={0.05}/>
-                  <MetricNode label="Total Likes"   raw={d.totalLikes}    color="#f472b6" icon="❤️" delay={0.10}/>
-                  <MetricNode label="Comments"      raw={d.totalComments} color="#60a5fa" icon="💬" delay={0.15}/>
-                  <MetricNode label="Profile Views" raw={d.profileViews}  color="#34d399" icon="🔍" delay={0.20}/>
-                </div>
-                <div className="av-chart" style={{ marginTop:9 }}>
-                  <div className="av-chart-bar"/>
-                  <div className="av-chart-head">
-                    <span className="av-chart-title">Views · {range}</span>
-                    <span style={{ fontSize:18, fontWeight:900, color:"#84cc16" }}>{fmt(d.totalViews)}</span>
-                  </div>
-                  <AreaChart points={d.chartPoints} color="#84cc16" height={64}/>
-                  <div className="av-chart-lbls">
-                    {["7d","6d","5d","4d","3d","2d","Today"].map(l => (
-                      <span key={l} className="av-chart-lbl">{l}</span>
-                    ))}
-                  </div>
-                </div>
-                <div className="av-grid-3" style={{ marginTop:9 }}>
-                  <MetricNode label="Shares"  raw={d.sharesCount}  color="#fbbf24" icon="↗️" size="sm" delay={0.25}/>
-                  <MetricNode label="Saves"   raw={d.savedCount}   color="#818cf8" icon="🔖" size="sm" delay={0.30}/>
-                  <MetricNode label="Content" raw={d.totalContent} color="#84cc16" icon="📦" size="sm" delay={0.35}/>
-                </div>
-              </>
-            )}
+            <section className="pa-hero">
+              <div className="pa-hero-copy">
+                <span className="pa-hero-label"><UsersRound size={15} /> PEOPLE ON GROVA</span>
+                <strong>{formatCount(summary.members)}</strong>
+                <p>Members making room for new ideas, creators, and community.</p>
+              </div>
+              <div className="pa-hero-period">
+                <span>IN THE LAST {range} DAYS</span>
+                <strong>+{formatCount(summary.members_joined)}</strong>
+                <small>new members</small>
+                <ArrowUpRight size={22} />
+              </div>
+              <div className="pa-hero-graphic" aria-hidden="true">
+                <span /><span /><span /><span /><span />
+              </div>
+            </section>
 
-            {tab==="content" && (
-              <>
-                <p className="av-sec">Content Nodes</p>
-                <div className="av-grid-2">
-                  <MetricNode label="Posts"   raw={d.postsCount}   color="#84cc16" icon="🖼"  delay={0.05}/>
-                  <MetricNode label="Reels"   raw={d.reelsCount}   color="#f472b6" icon="🎬"  delay={0.10}/>
-                  <MetricNode label="Stories" raw={d.storiesCount} color="#fbbf24" icon="📖"  delay={0.15}/>
-                  <MetricNode label="Total"   raw={d.totalContent} color="#60a5fa" icon="📦"  delay={0.20}/>
+            <section className="pa-metrics" aria-label="Platform-wide metrics">
+              <MetricCard
+                icon={Layers3}
+                label="Published content"
+                value={formatCount(summary.published_content)}
+                footnote={`+${formatCount(summary.content_published)} published in this window`}
+                tone="lime"
+              />
+              <MetricCard
+                icon={UsersRound}
+                label="Communities"
+                value={formatCount(summary.active_communities)}
+                footnote="Active spaces across Grova"
+                tone="blue"
+              />
+              <MetricCard
+                icon={Eye}
+                label="Content views"
+                value={formatCount(summary.views)}
+                footnote="Total views on published content"
+                tone="violet"
+              />
+              <MetricCard
+                icon={Activity}
+                label="Interactions"
+                value={formatCount(summary.interactions)}
+                footnote="Likes, comments, and shares"
+                tone="orange"
+              />
+            </section>
+
+            <section className="pa-trends">
+              <div className="pa-section-heading">
+                <div>
+                  <span className="pa-section-kicker">COMMUNITY MOMENTUM · {range} DAYS</span>
+                  <h2>Every day adds a new chapter.</h2>
+                  <p>Daily totals use UTC calendar days; follower-only and private posts are excluded.</p>
                 </div>
-                <p className="av-sec" style={{ marginTop:16 }}>Views by Type</p>
-                <div className="av-chart">
-                  <div className="av-chart-bar"/>
-                  <div className="av-type-rows">
-                    {[
-                      { label:"Posts",   v:d.postViews,  color:"#84cc16" },
-                      { label:"Reels",   v:d.reelViews,  color:"#f472b6" },
-                      { label:"Stories", v:d.storyViews, color:"#fbbf24" },
-                    ].map(({ label,v,color },i) => (
-                      <div key={i} className="av-type-row">
-                        <span className="av-type-lbl">{label}</span>
-                        <div className="av-type-track">
-                          <div className="av-type-fill" style={{ width:`${d.totalViews>0?(v/d.totalViews)*100:0}%`, background:color }}/>
-                        </div>
-                        <span className="av-type-count">{fmt(v)}</span>
+                {loading && <span className="pa-inline-loading">Updating…</span>}
+              </div>
+              <div className="pa-chart-grid">
+                <TrendChart
+                  data={daily}
+                  field="members_joined"
+                  color="#a3e635"
+                  label="New members"
+                  summary={summary.members_joined}
+                />
+                <TrendChart
+                  data={daily}
+                  field="content_published"
+                  color="#63c5f0"
+                  label="Content published"
+                  summary={summary.content_published}
+                />
+              </div>
+            </section>
+
+            <section className="pa-bottom-grid">
+              <article className="pa-panel pa-content-mix">
+                <div className="pa-section-heading">
+                  <div>
+                    <span className="pa-section-kicker">CREATOR ECOSYSTEM</span>
+                    <h2>A little of everything.</h2>
+                  </div>
+                  <BarChart3 size={19} />
+                </div>
+                {contentTypes.map((type) => {
+                  const total = Number(summary.published_content) || 0;
+                  const count = Number(summary[type.key]) || 0;
+                  const percent = total > 0 ? (count / total) * 100 : 0;
+                  return (
+                    <div className="pa-content-row" key={type.key}>
+                      <div className="pa-content-label">
+                        <span><i style={{ background: type.color }} />{type.label}</span>
+                        <strong>{formatCount(count)}</strong>
                       </div>
-                    ))}
-                  </div>
+                      <div className="pa-content-track">
+                        <span style={{ width: `${percent}%`, background: type.color }} />
+                      </div>
+                    </div>
+                  );
+                })}
+                <p className="pa-panel-note">Deleted items and non-public posts are not included in these totals.</p>
+              </article>
+              <article className="pa-panel pa-window-card">
+                <span className="pa-section-kicker">YOUR VIEW OF THE PLATFORM</span>
+                <h2>Shared momentum. Real people.</h2>
+                <p>
+                  These numbers describe Grova as a whole—not an individual account.
+                  We never show personal balances, payment data, or private activity here.
+                </p>
+                <div className="pa-window-stat">
+                  <span>Reporting window</span>
+                  <strong>{range === 365 ? "1 year" : `${range} days`} <small>· UTC</small></strong>
                 </div>
-                <p className="av-sec" style={{ marginTop:16 }}>Likes Ledger</p>
-                <div className="av-chain-panel">
-                  <div className="av-chain-head">// like_distribution.chain</div>
-                  {[
-                    { label:"Post Likes",  value:d.postLikes,  color:"#84cc16" },
-                    { label:"Reel Likes",  value:d.reelLikes,  color:"#f472b6" },
-                    { label:"Story Likes", value:d.storyLikes, color:"#fbbf24" },
-                  ].map((row,i) => <ChainRow key={i} {...row} maxVal={d.totalLikes} idx={i}/>)}
+                <div className="pa-window-stat">
+                  <span>Last updated</span>
+                  <strong>{generatedAt || "Just now"}</strong>
                 </div>
-              </>
-            )}
-
-            {tab==="audience" && (
-              <>
-                <p className="av-sec">Network Graph</p>
-                <div className="av-grid-2">
-                  <MetricNode label="Followers"     raw={d.followers}    color="#84cc16" icon="👥" delay={0.05}/>
-                  <MetricNode label="Following"     raw={d.following}    color="#60a5fa" icon="➡️" delay={0.10}/>
-                  <MetricNode label="Profile Views" raw={d.profileViews} color="#a78bfa" icon="🔍" delay={0.15}/>
-                  <MetricNode label="Communities"   raw={d.communities}  color="#34d399" icon="🏘️" delay={0.20}/>
-                </div>
-                <p className="av-sec" style={{ marginTop:16 }}>Engagement Matrix</p>
-                <div className="av-chain-panel">
-                  <div className="av-chain-head">// engagement_matrix.chain</div>
-                  {(() => {
-                    const rows = [
-                      { label:"Total Likes",   value:d.totalLikes,    color:"#f472b6" },
-                      { label:"Comments",      value:d.totalComments, color:"#60a5fa" },
-                      { label:"Saves",         value:d.savedCount,    color:"#818cf8" },
-                      { label:"Shares",        value:d.sharesCount,   color:"#fbbf24" },
-                      { label:"Profile Views", value:d.profileViews,  color:"#34d399" },
-                    ];
-                    const maxVal = Math.max(...rows.map(r => r.value), 1);
-                    return rows.map((row,i) => <ChainRow key={i} {...row} maxVal={maxVal} idx={i}/>);
-                  })()}
-                </div>
-                <p className="av-sec" style={{ marginTop:16 }}>Engagement Rate</p>
-                <div className="av-eng">
-                  <NeuralBg/>
-                  <EngagementRing rate={d.engRate}/>
-                  <div className="av-eng-info">
-                    <h3>{d.engRate}% Rate</h3>
-                    <p><strong>{fmt(d.followers)}</strong> followers</p>
-                    <p><strong>{fmt(d.totalContent)}</strong> pieces of content</p>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {tab==="wallet" && (
-              <>
-                <p className="av-sec">Token Ledger</p>
-                <div className="av-w-gt">
-                  <div className="av-w-lbl" style={{ color:"#fbbf24" }}>🪙 Grova Tokens</div>
-                  <MetricNode label="XEV Balance" raw={d.xevTokens} color="#fbbf24" icon="🪙" size="lg" delay={0.05}/>
-                </div>
-                <div className="av-w-ep">
-                  <div className="av-w-lbl" style={{ color:"#84cc16" }}>⚡ Engagement Points</div>
-                  <MetricNode label="EP Balance" raw={d.engagementPoints} color="#84cc16" icon="⚡" size="lg" delay={0.10}/>
-                  <div className="av-ep-periods">
-                    <EPChip label="Today"      raw={d.dailyEp}       color="#84cc16"/>
-                    <EPChip label="This Week"  raw={d.weeklyEp}      color="#22d3ee"/>
-                    <EPChip label="This Month" raw={d.monthlyEp}     color="#a78bfa"/>
-                    <EPChip label="All Time"   raw={d.totalEpEarned} color="#f472b6"/>
-                  </div>
-                </div>
-                <p className="av-sec" style={{ marginTop:16 }}>Content Summary</p>
-                <div className="av-sum-row">
-                  <div className="av-sum-chip"><span className="av-sum-val">{fmt(d.totalViews)}</span><span className="av-sum-lbl">Views</span></div>
-                  <div className="av-sum-chip"><span className="av-sum-val">{fmt(d.totalLikes)}</span><span className="av-sum-lbl">Likes</span></div>
-                  <div className="av-sum-chip"><span className="av-sum-val">{fmt(d.totalContent)}</span><span className="av-sum-lbl">Content</span></div>
-                </div>
-                <p className="av-sec" style={{ marginTop:16 }}>XRC Chain Stream</p>
-                <div className="av-chain-panel">
-                  <div className="av-chain-head">// xrc_root_chain.XWRC</div>
-                  {(() => {
-                    const rows = [
-                      { label:"EP Balance",   value:d.engagementPoints, color:"#84cc16" },
-                      { label:"Grova Tokens", value:d.xevTokens,      color:"#fbbf24" },
-                      { label:"Total Likes",  value:d.totalLikes,       color:"#f472b6" },
-                      { label:"Total Views",  value:d.totalViews,       color:"#a78bfa" },
-                      { label:"Followers",    value:d.followers,        color:"#60a5fa" },
-                    ];
-                    const maxVal = Math.max(...rows.map(r => r.value), 1);
-                    return rows.map((row,i) => <ChainRow key={i} {...row} maxVal={maxVal} idx={i}/>);
-                  })()}
-                </div>
-              </>
-            )}
+              </article>
+            </section>
           </>
-        )}
-      </div>
-    </div>
-  );
-};
+        ) : !error ? (
+          <div className="pa-empty">Platform analytics are not available yet.</div>
+        ) : null}
 
-export default AnalyticsView;
+        <footer className="pa-footer">
+          <span><Clock3 size={13} /> Public platform-wide aggregates</span>
+          <span><RefreshCw size={13} /> Refreshes automatically every minute</span>
+          <span>Times and date windows use UTC</span>
+        </footer>
+      </div>
+    </main>
+  );
+}

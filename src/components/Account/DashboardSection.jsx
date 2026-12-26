@@ -18,7 +18,7 @@ import {
   Zap, Crown, Sparkles, Eye, Heart, MessageSquare,
   Users, ChevronRight, Hash, TrendingUp, Radio,
   Bell, Shield, Wallet, Award, BarChart3, Flame,
-  Settings, Video,
+  Settings, Video, RefreshCw,
 } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
 import ComingSoonModal from "../Shared/ComingSoonModal";
@@ -299,6 +299,7 @@ const DashboardSection = ({
     unreadNotifs:0, loginStreak:0,
   });
   const [loading,  setLoading]  = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [greeting, setGreeting] = useState("");
   const [imgOk,    setImgOk]    = useState(true);
   const subsRef = useRef([]);
@@ -310,7 +311,7 @@ const DashboardSection = ({
 
   const loadData = useCallback(async () => {
     if (!uid) { setLoading(false); return; }
-    setLoading(true);
+    setRefreshing(true);
     try {
       const getIds = async (table) => {
         const { data: rows } = await supabase
@@ -423,6 +424,7 @@ const DashboardSection = ({
       console.error("[DashboardSection v4]", err);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [uid]);
 
@@ -683,7 +685,100 @@ const DashboardSection = ({
         .ds-upgrade-icon  { width:36px; height:36px; border-radius:10px; background:rgba(251,191,36,0.1); border:1px solid rgba(251,191,36,0.2); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:calc((18px) + 1px); }
 
         .ds-spinner { width:20px; height:20px; border:2px solid rgba(132,204,22,0.1); border-top-color:#84cc16; border-radius:50%; animation:dsSpin .7s linear infinite; margin:60px auto; }
+
+        .ds-root {
+          padding-top: 18px;
+          background:
+            radial-gradient(ellipse at 12% 0%, rgba(132,204,22,0.055), transparent 36%),
+            linear-gradient(180deg, rgba(13,17,17,0.55), transparent 42%);
+        }
+        .ds-dashboard-heading {
+          display:flex; align-items:center; justify-content:space-between; gap:14px;
+          margin:0 12px 14px; padding:17px 18px;
+          border:1px solid rgba(255,255,255,0.075); border-radius:16px;
+          background:linear-gradient(115deg,rgba(24,32,28,0.9),rgba(17,21,22,0.84));
+          box-shadow:0 12px 32px rgba(0,0,0,0.13);
+        }
+        .ds-dashboard-heading-copy { min-width:0; }
+        .ds-dashboard-kicker {
+          margin:0 0 5px; color:#a5c886; font-size:9px; font-weight:800;
+          letter-spacing:1.25px; text-transform:uppercase;
+        }
+        .ds-dashboard-title {
+          margin:0; color:#f0f5f0; font-size:21px; font-weight:750;
+          letter-spacing:-0.6px; line-height:1.2;
+        }
+        .ds-dashboard-subtitle { margin:4px 0 0; color:#8c9a91; font-size:10px; line-height:1.5; }
+        .ds-dashboard-refresh {
+          display:flex; align-items:center; justify-content:center; gap:7px;
+          min-height:34px; padding:0 11px; flex-shrink:0;
+          color:#d7e8c6; border:1px solid rgba(163,230,53,0.19); border-radius:9px;
+          background:rgba(163,230,53,0.075); font:inherit; font-size:10px; font-weight:700;
+          cursor:pointer; transition:background .16s ease,border-color .16s ease;
+        }
+        .ds-dashboard-refresh:hover:not(:disabled) {
+          border-color:rgba(163,230,53,0.38); background:rgba(163,230,53,0.13);
+        }
+        .ds-dashboard-refresh:disabled { cursor:wait; opacity:.68; }
+        .ds-dashboard-refresh svg { animation:none; }
+        .ds-dashboard-refresh:disabled svg { animation:dsSpin .8s linear infinite; }
+        .ds-hero {
+          margin:0 12px; padding:18px 16px 16px;
+          border:1px solid rgba(163,230,53,0.1); border-radius:16px;
+          background:linear-gradient(145deg,rgba(35,47,31,0.64),rgba(19,24,23,0.86) 68%);
+          box-shadow:0 14px 34px rgba(0,0,0,0.13);
+        }
+        .ds-greeting { color:#a2b29e!important; }
+        .ds-username { color:#87948d!important; }
+        .ds-social-row { padding-top:10px; border-top:1px solid rgba(255,255,255,0.055); }
+        .ds-social-lbl { color:#8d9a92!important; }
+        .ds-sec { color:#9eaca3; font-size:9px; letter-spacing:1.35px; }
+        .ds-wallet-card,.ds-chip,.ds-boost-card,.ds-fin-card,.ds-qa {
+          box-shadow:0 8px 22px rgba(0,0,0,0.1);
+        }
+        .ds-chip-lbl,.ds-boost-lbl,.ds-fin-lbl,.ds-comm-lbl,.ds-qa-sub {
+          color:#8b9890!important;
+        }
+        .ds-ep-breakdown,.ds-spark-row,.ds-comm-chip,.ds-upgrade {
+          box-shadow:0 8px 24px rgba(0,0,0,0.12);
+        }
+        .ds-qa:focus-visible,.ds-dashboard-refresh:focus-visible,.ds-notif-dot:focus-visible {
+          outline:2px solid #a3e635; outline-offset:2px;
+        }
+        @media (max-width:479px) {
+          .ds-root { padding-top:12px; }
+          .ds-dashboard-heading { margin-bottom:10px; padding:14px; }
+          .ds-dashboard-title { font-size:19px; }
+          .ds-dashboard-subtitle { max-width:205px; }
+          .ds-dashboard-refresh { width:35px; min-width:35px; padding:0; font-size:0; }
+          .ds-dashboard-refresh svg { width:15px; height:15px; }
+          .ds-hero { padding:15px 12px 13px; }
+        }
+        @media (prefers-reduced-motion:reduce) {
+          .ds-root *, .ds-root *::before, .ds-root *::after {
+            animation-duration:.01ms!important; animation-iteration-count:1!important;
+            scroll-behavior:auto!important; transition-duration:.01ms!important;
+          }
+        }
       `}</style>
+
+      <div className="ds-dashboard-heading">
+        <div className="ds-dashboard-heading-copy">
+          <p className="ds-dashboard-kicker">Your Grova</p>
+          <h1 className="ds-dashboard-title">Your dashboard</h1>
+          <p className="ds-dashboard-subtitle">Your profile, progress, and account at a glance.</p>
+        </div>
+        <button
+          className="ds-dashboard-refresh"
+          type="button"
+          onClick={loadData}
+          disabled={refreshing}
+          aria-label={refreshing ? "Refreshing your dashboard" : "Refresh your dashboard"}
+        >
+          <RefreshCw size={13} />
+          Refresh
+        </button>
+      </div>
 
       {loading ? <div className="ds-spinner" /> : (<>
 
@@ -902,7 +997,7 @@ const DashboardSection = ({
         <p className="ds-sec">Quick Actions</p>
         <div className="ds-qa-grid">
           {/* Overlay tabs → App handleTabChange → setOverlayTab */}
-          <QuickAction emoji="📊" label="Analytics"    sub="Full stats"        color="#a78bfa" onClick={() => navigate("analytics")}     idx={0} />
+          <QuickAction emoji="📊" label="Analytics"    sub="Platform overview" color="#a78bfa" onClick={() => navigate("analytics")}     idx={0} />
           <QuickAction emoji="🎁" label="Rewards"      sub="Levels & revenue"  color="#84cc16" onClick={() => navigate("rewards")}       idx={1} />
           <QuickAction emoji="💳" label="Gift Cards"   sub="Buy & send"        color="#34d399" onClick={() => navigate("giftcards")}     idx={2} />
           <QuickAction emoji="🔴" label="Go Live"      sub="Start stream"      color="#fb7185" onClick={() => navigate("stream")}        idx={3} />

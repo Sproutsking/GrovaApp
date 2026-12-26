@@ -1483,8 +1483,6 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       analytics: (
         <Suspense fallback={null}>
           <AnalyticsView
-            currentUser={currentUser}
-            userId={user.id}
             onClose={closeOverlayToAccount}
           />
         </Suspense>
