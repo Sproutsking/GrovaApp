@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import FoundersCardsTab from "./FoundersCardsTab";
 import { foundersCardService } from "../../../services/foundersCardService";
@@ -71,36 +71,38 @@ describe("FoundersCardsTab supply gallery", () => {
   });
 
   it("sorts registered serials and paginates instead of rendering the whole supply", async () => {
-    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     const silverTier = await screen.findByRole("button", { name: /Silver/ });
     expect(silverTier.style.getPropertyValue("--fc-backdrop")).toBe("#b9c2c6");
-    expect(silverTier.querySelector(".fc-tier-crest img"))
-      .toHaveAttribute("src", "/xeevia-crest.png");
-    const issuedProgress = silverTier.querySelector('[role="progressbar"]');
+    const issuedProgress = screen.getByRole("progressbar", { name: "Silver cards issued" });
     expect(issuedProgress).toHaveAttribute("aria-label", "Silver cards issued");
     expect(issuedProgress).toHaveAttribute("aria-valuemax", "30");
     expect(issuedProgress).toHaveAttribute("aria-valuenow", "0");
-    expect(silverTier.querySelector(".fc-progress span")).toHaveStyle({ width: "0%" });
-    expect(silverTier.closest("main").querySelector("style").textContent)
-      .toContain("@keyframes fc-progress-scan");
     fireEvent.click(silverTier);
 
     expect(screen.getByRole("main")).toHaveClass("fc-page-mobile-fullscreen", "fc-market-tier-page");
     await waitFor(() => {
-      expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(24);
+      expect(screen.getAllByRole("button", { name: /Flip Silver charter card/ })).toHaveLength(24);
     });
-    expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ }).style.getPropertyValue("--fc-backdrop"))
-      .toBe("#b9c2c6");
-    expect(container.querySelectorAll(".fc-preview-crest img[src='/xeevia-crest.png']")).toHaveLength(24);
-    expect(screen.getByRole("img", { name: /Silver card #000001\/0030/ })).toBeInTheDocument();
+    const firstCard = screen.getByRole("button", { name: "Flip Silver charter card #000001/0030" });
+    expect(within(firstCard).getByRole("img", { name: "Silver charter card front artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-silver-front-blank.png");
+    expect(within(firstCard).getByRole("img", { name: "Silver charter card back artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-silver-back-blank.png");
+    expect(within(firstCard).getByRole("img", { name: "front serial #000001/0030" })).toBeInTheDocument();
+    expect(within(firstCard).getByRole("img", { name: "back serial #000001/0030" })).toBeInTheDocument();
+    fireEvent.click(firstCard);
+    expect(firstCard).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Show front of Silver charter card #000001/0030" }))
+      .toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next supply page" }));
-    expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(6);
-    expect(screen.getByRole("img", { name: /Silver card #000025\/0030/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Flip Silver charter card/ })).toHaveLength(6);
+    expect(screen.getByRole("button", { name: "Flip Silver charter card #000025/0030" })).toBeInTheDocument();
   });
 
-  it("shifts unminted Diamond previews and keeps each minted color fixed", async () => {
+  it("uses the supplied serial color sequence for every Diamond card", async () => {
     foundersCardService.getCatalog.mockResolvedValue({
       tiers: [{
         tier: "Diamond",
@@ -120,21 +122,20 @@ describe("FoundersCardsTab supply gallery", () => {
       ],
     });
 
-    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /Diamond/ }));
 
-    const firstAvailable = screen.getByRole("img", { name: /Diamond card #000001\/0003/ });
-    const mintedCard = screen.getByRole("img", { name: /Diamond card #000002\/0003/ });
-    const secondAvailable = screen.getByRole("img", { name: /Diamond card #000003\/0003/ });
-
-    expect(firstAvailable).toHaveClass("available");
-    expect(secondAvailable).toHaveClass("available");
-    expect(firstAvailable.style.getPropertyValue("--fc-diamond-delay")).toBe("0s");
-    expect(secondAvailable.style.getPropertyValue("--fc-diamond-delay")).toBe("-9s");
-    expect(mintedCard).toHaveClass("owned");
-    expect(mintedCard.style.getPropertyValue("--fc-diamond-color")).toBe("#873e55");
-    expect(container.querySelector("style").textContent).toContain("@keyframes fc-diamond-spectrum");
-    expect(container.querySelector("style").textContent).toContain("@media(prefers-reduced-motion:reduce)");
+    const firstAvailable = screen.getByRole("button", { name: "Flip Diamond charter card #000001/0003" });
+    const mintedCard = screen.getByRole("button", { name: "Flip Diamond charter card #000002/0003" });
+    const secondAvailable = screen.getByRole("button", { name: "Flip Diamond charter card #000003/0003" });
+    expect(within(firstAvailable).getByRole("img", { name: "Diamond charter card front artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-diamond-ruby-front-blank.png");
+    expect(within(mintedCard).getByRole("img", { name: "Diamond charter card front artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-diamond-amethyst-front-blank.png");
+    expect(within(secondAvailable).getByRole("img", { name: "Diamond charter card front artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-diamond-sapphire-front-blank.png");
+    expect(within(mintedCard).getByRole("img", { name: "front serial #000002/0003" })).toBeInTheDocument();
+    expect(firstAvailable).toHaveAccessibleName("Flip Diamond charter card #000001/0003");
   });
 
   it("keeps the VIP preview finish without the black-label series text", async () => {
@@ -159,13 +160,36 @@ describe("FoundersCardsTab supply gallery", () => {
       }],
     });
 
-    const { container } = render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /VIP/ }));
 
     expect(screen.queryByText(/BLACK LABEL|OCEAN SERIES/i)).not.toBeInTheDocument();
-    expect(container.querySelector(".fc-preview-watermark.vip svg")).toBeInTheDocument();
-    expect(container.querySelector("style").textContent)
-      .toContain(".fc-preview[data-tier=\"vip\"].available{border-color:var(--fc-highlight)");
+    const vipCard = screen.getByRole("button", { name: "Flip VIP charter card #000001/0001" });
+    expect(within(vipCard).getByRole("img", { name: "VIP charter card front artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-vip-front-blank.png");
+    expect(within(vipCard).getByRole("img", { name: "VIP charter card back artwork" }))
+      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-vip-back-blank.png");
+  });
+
+  it("shows each owned charter with its recorded serial and opens its card details", async () => {
+    foundersCardService.getMyCards.mockResolvedValue([{
+      id: "owned-card-1",
+      tier: "Gold",
+      serial: 12,
+      serial_display: "#000012/0300",
+      card_code: "GOLD-12",
+      transfers_enabled: false,
+    }]);
+
+    render(<FoundersCardsTab setActiveTab={jest.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Xeevia Founders · Gold/ }));
+
+    const ownedCard = screen.getByRole("button", { name: "Flip Gold charter card #000012/0300" });
+    expect(within(ownedCard).getByRole("img", { name: "front serial #000012/0300" }))
+      .toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Card details" }));
+    expect(screen.getByText("GOLD-12")).toBeInTheDocument();
+    expect(screen.getByText("Tap the card to reveal its charter reverse.")).toBeInTheDocument();
   });
 
   it("keeps purchase controls closed until opened and dismisses the dialog with Escape", async () => {
@@ -186,8 +210,8 @@ describe("FoundersCardsTab supply gallery", () => {
     render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
     fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));
 
-    expect(await screen.findByText("Serial preview")).toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: /Silver card/ })).toHaveLength(24);
+    expect(await screen.findByText(/Preview serials · tap a card to flip/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Flip Silver charter card/ })).toHaveLength(24);
     fireEvent.click(screen.getByRole("button", { name: "Open purchase options for Silver card" }));
     expect(screen.getByRole("button", { name: "Inventory pending" })).toBeDisabled();
   });

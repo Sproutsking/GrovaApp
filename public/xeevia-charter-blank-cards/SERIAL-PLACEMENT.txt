@@ -1,0 +1,8 @@
+SERIAL PLACEMENT (image size 2144 x 1352 px)
+Format: #000001 / 0900   Totals: Silver 0900, Gold 0300, Diamond 0150, VIP 0050
+Font: Syne ExtraBold (800)
+FRONT: left aligned, x=155, baseline y=1197, size 109px, max width 1340px
+BACK: centred, x=1072, baseline y=1272, size 75px, max width 1047px
+Colours: Silver #12141A, Gold #2B1C05, Diamond #F0FAFF, VIP #F0C76E
+Add a soft 3px glow behind the text: light on Silver and Gold, dark on Diamond and VIP.
+Diamond colour by serial: 1 ruby, 2 amethyst, 3 sapphire, 4 emerald, then repeat.
