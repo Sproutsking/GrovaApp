@@ -207,7 +207,7 @@ describe("RoleService.reorderRoles", () => {
       .resolves.toEqual([rulesChannel]);
   });
 
-  it("lets new Novice members read public channels without exposing private or explicitly denied channels", async () => {
+  it("uses configured Novice grants and denies unassigned, private, and explicitly denied channels", async () => {
     jest.spyOn(roleService, "getUserRole").mockResolvedValue({
       id: "novice-role",
       name: "Novice",
@@ -221,6 +221,13 @@ describe("RoleService.reorderRoles", () => {
         role_id: "verified-role",
         can_view: true,
         can_send: true,
+      },
+      {
+        target_type: "channel",
+        target_id: "public-channel",
+        role_id: "novice-role",
+        can_view: true,
+        can_send: false,
       },
       {
         target_type: "channel",
@@ -254,6 +261,7 @@ describe("RoleService.reorderRoles", () => {
     const channels = [
       { id: "public-channel", category_id: "category-1", is_private: false },
       { id: "private-channel", category_id: "category-1", is_private: true },
+      { id: "unassigned-channel", category_id: "category-1", is_private: false },
       { id: "blocked-channel", category_id: "category-1", is_private: false },
     ];
 
