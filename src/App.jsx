@@ -608,6 +608,13 @@ const MainApp = memo(({ onInitialHomeReady }) => {
     setDmTargetUserId(null);
     setDmTargetGroupId(null);
     setDmFocusComposer(false);
+    setShowNotifications(false);
+    setShowSupport(false);
+    setShowAdsCentre(false);
+    setShowAdminDashboard(false);
+    setDeepLinkTarget(null);
+    setOverlayTab(null);
+    setStreamSession(null);
 
     if (pathname === "/messages" || pathname.startsWith("/messages/")) {
       setShowMessages(true);
@@ -1068,6 +1075,18 @@ const MainApp = memo(({ onInitialHomeReady }) => {
 
   // ── MASTER NAVIGATION HANDLER ────────────────────────────────────────────
   const handleTabChange = useCallback((newTab, targetId) => {
+    setShowMessages(false);
+    setDmTargetUserId(null);
+    setDmTargetGroupId(null);
+    setDmFocusComposer(false);
+    setShowNotifications(false);
+    setShowSupport(false);
+    setShowAdsCentre(false);
+    setShowAdminDashboard(false);
+    setDeepLinkTarget(null);
+    setOverlayTab(null);
+    setStreamSession(null);
+
     if (newTab === "support")       { setShowSupport(true);       return; }
     if (newTab === "notifications") { setShowNotifications(true); return; }
     if (newTab === "messages")      {
@@ -1084,7 +1103,6 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       if (isMobile) {
         setActiveTab("search");
         setMountedTabs((p) => new Set([...p, "search"]));
-        setShowAdminDashboard(false);
       }
       return;
     }
@@ -1101,9 +1119,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
       return;
     }
     if (newTab !== "home") setFeedFilter(null);
-    setOverlayTab(null);
     setActiveTab(newTab);
-    setShowAdminDashboard(false);
     setMountedTabs((p) => { if (p.has(newTab)) return p; return new Set([...p, newTab]); });
   }, [isAdmin, isMobile]);
 
@@ -1311,6 +1327,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
             <div ref={feedRef}>
               <HomeViewRouter
                 {...viewProps}
+                        routeActive={activeTab === "home"}
                 clearDeepLink={clearDeepLink}
                 homeSection={homeSection}
                 setHomeSection={setHomeSection}
@@ -1331,6 +1348,7 @@ const MainApp = memo(({ onInitialHomeReady }) => {
           <Suspense fallback={<TabSkeleton />}>
             <ExploreView
               {...viewProps}
+              routeActive={activeTab === "search"}
               clearDeepLink={clearDeepLink}
               xrcService={xrcService}
               searchRequest={exploreSearchRequest}

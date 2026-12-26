@@ -346,6 +346,7 @@ const ExploreView = ({
   onActionMenu,
   xrcService,
   searchRequest,
+  routeActive = true,
   deepLinkTarget,
   clearDeepLink,
 }) => {
@@ -371,6 +372,12 @@ const ExploreView = ({
   const contentRequestRef = useRef(0);
   const [searchDropdownPosition, setSearchDropdownPosition] = useState(null);
   const [isMobileViewport, setIsMobileViewport] = useState(() => window.innerWidth <= 768);
+
+  useEffect(() => {
+    if (routeActive) return;
+    setDeepLinkedProfileId(null);
+    setShowOracleModal(false);
+  }, [routeActive]);
 
   useEffect(() => {
     const updateViewport = () => setIsMobileViewport(window.innerWidth <= 768);

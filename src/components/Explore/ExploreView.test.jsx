@@ -1,5 +1,5 @@
-import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import React, { useState } from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ExploreView from "./ExploreView";
 import exploreService from "../../services/explore/exploreService";
 
@@ -55,5 +55,34 @@ describe("ExploreView notification deep links", () => {
 
     expect((await screen.findByTestId("notification-profile-modal")).textContent).toBe("profile-id");
     await waitFor(() => expect(clearDeepLink).toHaveBeenCalledTimes(1));
+  });
+
+  it("closes a notification profile when navigating away from Explore", async () => {
+    const clearDeepLink = jest.fn();
+    const deepLinkTarget = { type: "profile", id: "profile-id" };
+    const ExploreHarness = () => {
+      const [routeActive, setRouteActive] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setRouteActive(false)}>Navigate away</button>
+          <ExploreView
+            currentUser={{ id: "viewer-id" }}
+            userId="viewer-id"
+            routeActive={routeActive}
+            deepLinkTarget={deepLinkTarget}
+            clearDeepLink={clearDeepLink}
+          />
+        </>
+      );
+    };
+
+    render(<ExploreHarness />);
+    expect(await screen.findByTestId("notification-profile-modal")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Navigate away" }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("notification-profile-modal")).toBeNull();
+    });
   });
 });

@@ -281,6 +281,7 @@ function modalReducer(state, action) {
     case "CLOSE_FULLSCREEN_POST": return { ...state, fullscreenPost: null };
     case "OPEN_FULLSCREEN_REELS": return { ...state, fullscreenReels: action.payload };
     case "CLOSE_FULLSCREEN_REELS": return { ...state, fullscreenReels: null };
+    case "CLOSE_ROUTE_OVERLAYS": return MODAL_INIT;
     default:              return state;
   }
 }
@@ -367,6 +368,7 @@ EmptyState.displayName = "EmptyState";
 const HomeView = ({
   currentUser: currentUserProp,
   userId,
+  routeActive = true,
   refreshTrigger,
   deepLinkTarget,
   clearDeepLink,
@@ -458,6 +460,13 @@ const HomeView = ({
   const [modals, dispatchModal] = useReducer(modalReducer, MODAL_INIT);
   const [readingStory, setReadingStory] = useState(null);
   const [statusOverlayOpen, setStatusOverlayOpen] = useState(false);
+
+  useEffect(() => {
+    if (routeActive) return;
+    dispatchModal({ type: "CLOSE_ROUTE_OVERLAYS" });
+    setReadingStory(null);
+    setStatusOverlayOpen(false);
+  }, [routeActive]);
 
   const feedTabRef     = useRef(null);
   const reelTabRef     = useRef(null);
