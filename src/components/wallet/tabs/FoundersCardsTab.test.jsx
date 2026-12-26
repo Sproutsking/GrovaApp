@@ -86,11 +86,15 @@ describe("FoundersCardsTab supply gallery", () => {
     });
     const firstCard = screen.getByRole("button", { name: "Flip Silver charter card #000001/0030" });
     expect(within(firstCard).getByRole("img", { name: "Silver charter card front artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-silver-front-blank.png");
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-silver-front.png");
     expect(within(firstCard).getByRole("img", { name: "Silver charter card back artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-silver-back-blank.png");
-    expect(within(firstCard).getByRole("img", { name: "front serial #000001/0030" })).toBeInTheDocument();
-    expect(within(firstCard).getByRole("img", { name: "back serial #000001/0030" })).toBeInTheDocument();
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-silver-back.png");
+    const serialMark = within(firstCard).getByRole("img", { name: "front serial #000001/0030" });
+    const serialText = within(serialMark).getByText("#000001 / 0030");
+    expect(serialText).toHaveAttribute("x", "134");
+    expect(serialText).toHaveAttribute("y", "1203");
+    expect(serialText).toHaveAttribute("font-size", "138");
+    expect(within(firstCard).queryByRole("img", { name: "back serial #000001/0030" })).not.toBeInTheDocument();
     fireEvent.click(firstCard);
     expect(firstCard).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Show front of Silver charter card #000001/0030" }))
@@ -129,11 +133,11 @@ describe("FoundersCardsTab supply gallery", () => {
     const mintedCard = screen.getByRole("button", { name: "Flip Diamond charter card #000002/0003" });
     const secondAvailable = screen.getByRole("button", { name: "Flip Diamond charter card #000003/0003" });
     expect(within(firstAvailable).getByRole("img", { name: "Diamond charter card front artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-diamond-ruby-front-blank.png");
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-diamond-ruby-front.png");
     expect(within(mintedCard).getByRole("img", { name: "Diamond charter card front artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-diamond-amethyst-front-blank.png");
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-diamond-amethyst-front.png");
     expect(within(secondAvailable).getByRole("img", { name: "Diamond charter card front artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-diamond-sapphire-front-blank.png");
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-diamond-sapphire-front.png");
     expect(within(mintedCard).getByRole("img", { name: "front serial #000002/0003" })).toBeInTheDocument();
     expect(firstAvailable).toHaveAccessibleName("Flip Diamond charter card #000001/0003");
   });
@@ -166,9 +170,9 @@ describe("FoundersCardsTab supply gallery", () => {
     expect(screen.queryByText(/BLACK LABEL|OCEAN SERIES/i)).not.toBeInTheDocument();
     const vipCard = screen.getByRole("button", { name: "Flip VIP charter card #000001/0001" });
     expect(within(vipCard).getByRole("img", { name: "VIP charter card front artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-vip-front-blank.png");
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-vip-front.png");
     expect(within(vipCard).getByRole("img", { name: "VIP charter card back artwork" }))
-      .toHaveAttribute("src", "/xeevia-charter-blank-cards/xeevia-vip-back-blank.png");
+      .toHaveAttribute("src", "/xeevia-v2-cards/xeevia-v2-vip-back.png");
   });
 
   it("shows each owned charter with its recorded serial and opens its card details", async () => {

@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import "./FoundersCharterCard.css";
 
-const CARD_ART_BASE = "/xeevia-charter-blank-cards/xeevia-";
+const CARD_ART_BASE = "/xeevia-v2-cards/xeevia-v2-";
+const CARD_THUMB_BASE = "/xeevia-v2-cards/thumbnails/xeevia-v2-";
 const DIAMOND_VARIANTS = ["ruby", "amethyst", "sapphire", "emerald"];
 const SERIAL_INK = {
   Silver: "#12141A",
@@ -9,8 +10,6 @@ const SERIAL_INK = {
   Diamond: "#F0FAFF",
   VIP: "#F0C76E",
 };
-const LIGHT_GLOW = "drop-shadow(0 0 3px rgba(255,255,255,.92))";
-const DARK_GLOW = "drop-shadow(0 0 3px rgba(0,0,0,.9))";
 
 function getDiamondColor(serial, diamondColor) {
   const serialNumber = Number(serial);
@@ -27,32 +26,34 @@ function getDiamondColor(serial, diamondColor) {
 function getCardArt(tier, side, serial, diamondColor) {
   const tierSlug = tier.toLowerCase();
   const variant = tier === "Diamond" ? `-${getDiamondColor(serial, diamondColor)}` : "";
-  return `${CARD_ART_BASE}${tierSlug}${variant}-${side}-blank.png`;
+  const fileName = `${tierSlug}${variant}-${side}.png`;
+
+  return {
+    src: `${CARD_ART_BASE}${fileName}`,
+    srcSet: `${CARD_THUMB_BASE}${fileName} 561w, ${CARD_ART_BASE}${fileName} 2144w`,
+  };
 }
 
-function SerialMark({ side, serialDisplay, tier }) {
-  const isFront = side === "front";
+function SerialMark({ serialDisplay, tier }) {
   const text = (serialDisplay || "SERIAL PREVIEW").replace(/\s*\/\s*/, " / ");
-  const glow = tier === "Silver" || tier === "Gold" ? LIGHT_GLOW : DARK_GLOW;
 
   return (
     <svg
-      className={`fcc-serial-mark fcc-serial-${side}`}
+      className="fcc-serial-mark fcc-serial-front"
       viewBox="0 0 2144 1352"
       preserveAspectRatio="none"
       role="img"
-      aria-label={`${side} serial ${serialDisplay || "preview"}`}
+      aria-label={`front serial ${serialDisplay || "preview"}`}
     >
       <text
-        x={isFront ? 155 : 1072}
-        y={isFront ? 1197 : 1272}
-        textAnchor={isFront ? "start" : "middle"}
+        x="134"
+        y="1203"
+        textAnchor="start"
         fill={SERIAL_INK[tier] || SERIAL_INK.Silver}
-        fontFamily="Syne, sans-serif"
-        fontSize={isFront ? 109 : 75}
+        fontFamily="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+        fontSize="138"
         fontWeight="800"
         letterSpacing="0"
-        style={{ filter: glow }}
       >
         {text}
       </text>
@@ -60,17 +61,21 @@ function SerialMark({ side, serialDisplay, tier }) {
   );
 }
 
-function CardFace({ tier, side, serialDisplay, serial, diamondColor, status }) {
+function CardFace({ tier, side, serialDisplay, serial, diamondColor, status, detail }) {
+  const art = getCardArt(tier, side, serial, diamondColor);
+
   return (
     <span className={`fcc-face fcc-face-${side}`}>
       <img
-        src={getCardArt(tier, side, serial, diamondColor)}
+        src={art.src}
+        srcSet={art.srcSet}
+        sizes={detail ? "(max-width: 652px) calc(100vw - 32px), 620px" : "(max-width: 600px) 42vw, 240px"}
         alt={`${tier} charter card ${side} artwork`}
         loading="lazy"
         decoding="async"
         draggable="false"
       />
-      <SerialMark side={side} serialDisplay={serialDisplay} tier={tier} />
+      {side === "front" && <SerialMark serialDisplay={serialDisplay} tier={tier} />}
       {side === "front" && status === "owned" && (
         <span className="fcc-issued-mark">ISSUED</span>
       )}
@@ -136,6 +141,7 @@ export default function FoundersCharterCard({
             serial={serial}
             diamondColor={diamondColor}
             status={status}
+            detail={detail}
           />
           <CardFace
             tier={tier}
@@ -143,6 +149,7 @@ export default function FoundersCharterCard({
             serialDisplay={serialDisplay}
             serial={serial}
             diamondColor={diamondColor}
+            detail={detail}
           />
         </span>
       </button>

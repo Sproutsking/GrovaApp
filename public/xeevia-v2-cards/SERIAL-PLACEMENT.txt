@@ -1,0 +1,6 @@
+SERIAL PLACEMENT, FRONT ONLY (image 2144 x 1352 px)
+Format: #000001 / 0900. Left aligned, x=134, baseline y=1203, size 138px, max width 1340px
+Font: Inter ExtraBold (800)
+Colours: Silver #12141A, Gold #2B1C05, Diamond #F0FAFF, VIP #F0C76E
+Backs carry no text.
+Downscale with high quality smoothing to about 2x the display size.
