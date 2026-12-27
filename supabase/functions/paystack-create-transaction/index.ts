@@ -223,25 +223,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   // ── 6. Fetch NGN conversion rate from platform_settings ──────────────────
   const FALLBACK_NGN_RATE = 1580;
-  let ngnRate = FALLBACK_NGN_RATE;
-
-  try {
-    const { data: rateRow } = await db
-      .from("platform_settings")
-      .select("value")
-      .eq("key", "paywall_config")
-      .maybeSingle();
-
-    const storedRate = rateRow?.value?.ngn_rate;
-    if (storedRate && typeof storedRate === "number" && storedRate >= 100) {
-      ngnRate = storedRate;
-      console.log(`[paystack-create] NGN rate from DB: ${ngnRate}`);
-    } else {
-      console.log(`[paystack-create] NGN rate fallback: ${ngnRate}`);
-    }
-  } catch (rateErr) {
-    console.warn("[paystack-create] Could not fetch NGN rate (using fallback):", rateErr);
+  const { data: rateRow, error: rateError } = await db
+    .from("platform_settings")
+    .select("value")
+    .eq("key", "paywall_config")
+    .maybeSingle();
+  if (rateError) {
+    console.error("[paystack-create] Could not fetch NGN rate:", rateError.message);
+    return errorResponse("Could not verify the NGN conversion rate. Please retry shortly.", 503, "NGN_RATE_LOOKUP_FAILED");
   }
+
+  const storedRate = rateRow?.value?.ngn_rate;
+  const hasConfiguredRate = typeof storedRate === "number"
+    && Number.isFinite(storedRate)
+    && storedRate >= 100;
+  if (founderOrder && !hasConfiguredRate) {
+    return errorResponse("The founders-card NGN conversion rate is not configured. Please contact support.", 503, "NGN_RATE_NOT_CONFIGURED");
+  }
+  const ngnRate = hasConfiguredRate ? storedRate : FALLBACK_NGN_RATE;
+  console.log(`[paystack-create] NGN rate ${hasConfiguredRate ? "from DB" : "fallback"}: ${ngnRate}`);
 
   // ── 7. Determine amount in NGN kobo ──────────────────────────────────────
   // product.amount_usd is the USD price (e.g. 4 = $4)

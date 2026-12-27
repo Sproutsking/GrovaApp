@@ -539,13 +539,14 @@ export async function requestWalletPayment({
   chainName,
   tokenAddress,
   tokenDecimals,
+  treasuryAddress,
   onStep,
 }) {
   function step(type, message, extra) {
     if (onStep)
       onStep(Object.assign({ type: type, message: message }, extra || {}));
   }
-  var treasury = process.env.REACT_APP_TREASURY_WALLET;
+  var treasury = foundersOrderId ? treasuryAddress : process.env.REACT_APP_TREASURY_WALLET;
   if (!treasury)
     throw new Error("Treasury wallet not configured. Contact support.");
   if (!window.ethereum)
@@ -662,13 +663,14 @@ export async function requestSolanaPayment({
   foundersOrderId,
   amountUSD,
   tokenSymbol,
+  treasuryAddress,
   onStep,
 }) {
   function step(type, message, extra) {
     if (onStep)
       onStep(Object.assign({ type: type, message: message }, extra || {}));
   }
-  var treasury = process.env.REACT_APP_TREASURY_WALLET_SOL;
+  var treasury = foundersOrderId ? treasuryAddress : process.env.REACT_APP_TREASURY_WALLET_SOL;
   if (!treasury)
     throw new Error("SOL treasury wallet not configured. Contact support.");
 
@@ -840,13 +842,41 @@ export async function createFoundersCardAdaQuote(foundersOrderId) {
   return result;
 }
 
+export async function getFoundersCardTreasury(chainType, chain) {
+  const token = await getAuthToken();
+  const response = await fetch(
+    process.env.REACT_APP_SUPABASE_URL + "/functions/v1/web3-verify-payment",
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        action: "founders_card_payment_config",
+        chainType,
+        chain,
+        idempotencyKey: getOrCreateIdempotencyKey(),
+      }),
+    },
+  );
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result?.error || `Could not load the crypto payment destination (${response.status}).`);
+  }
+  if (typeof result?.treasuryAddress !== "string" || !result.treasuryAddress) {
+    throw new Error("The crypto payment destination is not configured. Contact support.");
+  }
+  return result.treasuryAddress;
+}
+
 // --- Full automated Cardano payment -------------------------------------------
-export async function requestCardanoPayment({ productId, foundersOrderId, amountUSD, onStep }) {
+export async function requestCardanoPayment({ productId, foundersOrderId, amountUSD, treasuryAddress, onStep }) {
   function step(type, message, extra) {
     if (onStep)
       onStep(Object.assign({ type: type, message: message }, extra || {}));
   }
-  var treasury = process.env.REACT_APP_TREASURY_WALLET_ADA;
+  var treasury = foundersOrderId ? treasuryAddress : process.env.REACT_APP_TREASURY_WALLET_ADA;
   if (!treasury)
     throw new Error("ADA treasury wallet not configured. Contact support.");
 

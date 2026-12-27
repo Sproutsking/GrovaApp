@@ -17,6 +17,7 @@ import { foundersCardService } from "../../../services/foundersCardService";
 import FoundersCharterCard from "./FoundersCharterCard";
 import {
   createPaystackTransaction,
+  getFoundersCardTreasury,
   requestCardanoPayment,
   requestSolanaPayment,
   requestWalletPayment,
@@ -417,6 +418,9 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
     setError("");
     setNotice("");
     try {
+      const treasuryAddress = provider === "web3"
+        ? await getFoundersCardTreasury(chainType, chain)
+        : undefined;
       const order = await foundersCardService.reservePurchase(selectedTier, quantity, provider);
       setOrderId(order.order_id);
       if (provider === "paystack") {
@@ -446,6 +450,7 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
           chainName: chain,
           tokenAddress: selectedToken.address,
           tokenDecimals: selectedToken.decimals,
+          treasuryAddress,
           onStep,
         });
       } else if (chainType === "SOLANA") {
@@ -453,12 +458,14 @@ export default function FoundersCardsTab({ setActiveTab, initialScreen = "collec
           foundersOrderId: order.order_id,
           amountUSD: Number(order.total_price),
           tokenSymbol: asset,
+          treasuryAddress,
           onStep,
         });
       } else {
         result = await requestCardanoPayment({
           foundersOrderId: order.order_id,
           amountUSD: Number(order.total_price),
+          treasuryAddress,
           onStep,
         });
       }

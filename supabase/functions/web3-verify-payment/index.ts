@@ -357,7 +357,7 @@ serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   // Env check first — turn "Invalid JWT" into a clear server error
-  const envError = validateEnv(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "TREASURY_WALLET_ADDRESS"]);
+  const envError = validateEnv(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
   if (envError) return envError;
 
   // Auth
@@ -393,20 +393,21 @@ serve(async (req: Request) => {
     productId, founders_order_id: foundersOrderId, idempotencyKey, inviteCodeId,
   } = body;
   const isAdaQuoteRequest = body.action === "founders_card_ada_quote";
+  const isFoundersTreasuryRequest = body.action === "founders_card_payment_config";
 
   if (typeof chainType !== "string" || !["EVM", "SOLANA", "CARDANO"].includes(chainType.toUpperCase())) {
     return errorResponse("Missing or unsupported chainType (EVM | SOLANA | CARDANO)", 400, "UNSUPPORTED_CHAIN");
   }
-  if (!isAdaQuoteRequest && (typeof txHash !== "string" || !txHash)) {
+  if (!isAdaQuoteRequest && !isFoundersTreasuryRequest && (typeof txHash !== "string" || !txHash)) {
     return errorResponse("Missing or invalid txHash", 400, "MISSING_FIELD");
   }
-  if (!isAdaQuoteRequest && (typeof claimedSenderWallet !== "string" || !claimedSenderWallet)) {
+  if (!isAdaQuoteRequest && !isFoundersTreasuryRequest && (typeof claimedSenderWallet !== "string" || !claimedSenderWallet)) {
     return errorResponse("Missing or invalid claimedSenderWallet", 400, "MISSING_FIELD");
   }
-  if (!isAdaQuoteRequest && (txHash!.length > 128 || claimedSenderWallet!.length > 256)) {
+  if (!isAdaQuoteRequest && !isFoundersTreasuryRequest && (txHash!.length > 128 || claimedSenderWallet!.length > 256)) {
     return errorResponse("Transaction details exceed the allowed length.", 400, "INVALID_PAYMENT_DETAILS");
   }
-  if ((!productId && !foundersOrderId) || typeof idempotencyKey !== "string") {
+  if ((!productId && !foundersOrderId && !isFoundersTreasuryRequest) || typeof idempotencyKey !== "string") {
     return errorResponse("Missing productId or founders_order_id and idempotencyKey.", 400, "MISSING_FIELD");
   }
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -417,6 +418,31 @@ serve(async (req: Request) => {
   }
 
   const db = supabaseAdmin();
+  if (isFoundersTreasuryRequest) {
+    if (productId != null || foundersOrderId != null) {
+      return errorResponse("A founders-card payment destination request cannot include a product or order.", 400, "INVALID_PAYMENT_DETAILS");
+    }
+    const selectedChain = typeof chain === "string" ? chain.toLowerCase() : "";
+    const normalizedChainType = chainType.toUpperCase();
+    let treasuryAddress = "";
+    if (normalizedChainType === "EVM") {
+      if (!Object.prototype.hasOwnProperty.call(EVM_CHAINS, selectedChain)) {
+        return errorResponse("The selected EVM network is not supported.", 400, "INVALID_CHAIN");
+      }
+      treasuryAddress = Deno.env.get("TREASURY_WALLET_ADDRESS") ?? "";
+    } else if (normalizedChainType === "SOLANA" && selectedChain === "solana") {
+      treasuryAddress = Deno.env.get("TREASURY_WALLET_SOL") ?? "";
+    } else if (normalizedChainType === "CARDANO" && selectedChain === "cardano") {
+      treasuryAddress = Deno.env.get("TREASURY_WALLET_ADA") ?? "";
+    } else {
+      return errorResponse("The selected payment network does not match the payment type.", 400, "INVALID_CHAIN");
+    }
+    if (!treasuryAddress) {
+      return errorResponse("The selected crypto payment network is not configured. Contact support.", 503, "TREASURY_NOT_CONFIGURED");
+    }
+    return jsonResponse({ treasuryAddress });
+  }
+
   if (body.action === "founders_card_ada_quote") {
     if (chainType?.toUpperCase() !== "CARDANO" || chain?.toLowerCase() !== "cardano") {
       return errorResponse("An ADA quote requires the Cardano network.", 400, "INVALID_CHAIN");

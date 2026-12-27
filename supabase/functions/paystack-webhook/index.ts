@@ -15,8 +15,9 @@
 //    Settings → API Keys & Webhooks → Test Webhook URL:
 //    https://rxtijxlvacqjiocdwzrh.supabase.co/functions/v1/paystack-webhook
 //
-//  ALWAYS returns HTTP 200 to Paystack — even on activation failure —
-//  to prevent infinite retry storms. Failures are logged to webhook_events.
+//  Account-activation failures are acknowledged and logged for reconciliation.
+//  Temporary founders-card settlement failures return 503 so Paystack retries;
+//  settlement is idempotent, so retrying cannot issue a second card.
 //
 // ============================================================================
 
@@ -293,7 +294,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (settleError) {
       console.error(`[paystack-webhook] Founders-card settlement failed ref=${reference}:`, settleError.message);
       await logWebhookEvent(db, eventType, reference, eventData, false, null, resolvedUserId);
-      return new Response("ok", { status: 200 });
+      return new Response("Temporary founders-card settlement failure.", { status: 503 });
     }
 
     await logWebhookEvent(db, eventType, reference, eventData, true, null, resolvedUserId);
@@ -484,7 +485,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     !activationError, paymentId, resolvedUserId,
   );
 
-  // ALWAYS 200 — Paystack will retry forever on non-200 → duplicate charges
+  // Account-access activation failures are logged for reconciliation.
   return new Response("ok", { status: 200 });
 });
 

@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import "@testing-library/jest-dom";
 import FoundersCardsTab from "./FoundersCardsTab";
 import { foundersCardService } from "../../../services/foundersCardService";
-import { requestCardanoPayment } from "../../../services/auth/paymentService";
+import {
+  getFoundersCardTreasury,
+  requestCardanoPayment,
+} from "../../../services/auth/paymentService";
 
 jest.mock("../../../services/foundersCardService", () => ({
   foundersCardService: {
@@ -18,6 +21,7 @@ jest.mock("../../../services/foundersCardService", () => ({
 
 jest.mock("../../../services/auth/paymentService", () => ({
   createPaystackTransaction: jest.fn(),
+  getFoundersCardTreasury: jest.fn(),
   requestWalletPayment: jest.fn(),
   requestSolanaPayment: jest.fn(),
   requestCardanoPayment: jest.fn(),
@@ -57,6 +61,7 @@ describe("FoundersCardsTab supply gallery", () => {
     jest.clearAllMocks();
     foundersCardService.getCatalog.mockResolvedValue(createCatalog());
     foundersCardService.getMyCards.mockResolvedValue([]);
+    getFoundersCardTreasury.mockResolvedValue("server-treasury-address");
     foundersCardService.subscribeToCatalogUpdates.mockImplementation((onUpdate) => {
       catalogUpdateCallback = onUpdate;
       return jest.fn();
@@ -262,12 +267,27 @@ describe("FoundersCardsTab supply gallery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reserve & pay" }));
 
     await waitFor(() => {
+      expect(getFoundersCardTreasury).toHaveBeenCalledWith("CARDANO", "cardano");
       expect(requestCardanoPayment).toHaveBeenCalledWith({
         foundersOrderId: "order-123",
         amountUSD: 12,
+        treasuryAddress: "server-treasury-address",
         onStep: expect.any(Function),
       });
     });
+  });
+
+  it("does not reserve inventory when the crypto payment destination is unavailable", async () => {
+    getFoundersCardTreasury.mockRejectedValue(new Error("Crypto destination unavailable."));
+
+    render(<FoundersCardsTab setActiveTab={jest.fn()} initialScreen="marketplace" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Silver/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open purchase options for Silver card" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Crypto/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reserve & pay" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Crypto destination unavailable.");
+    expect(foundersCardService.reservePurchase).not.toHaveBeenCalled();
   });
 
   it("refreshes the open marketplace when a CEO changes tier sales or pricing", async () => {
