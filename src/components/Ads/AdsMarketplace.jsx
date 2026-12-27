@@ -514,6 +514,24 @@ export default function AdsMarketplace({ onClose, userId, initialView = "overvie
         }
         @media(max-width:520px){.am-hero{min-height:280px;padding:26px 22px}.am-hero h1{font-size:46px}.am-hero:after{width:230px;right:-110px}.am-hero:before{width:140px;right:-62px}.am-main{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}.am-metrics{gap:8px}.am-metrics article{min-height:82px;padding:14px 16px}.am-nav{gap:4px}.am-report{grid-template-columns:repeat(2,1fr)}}
         @media(prefers-reduced-motion:reduce){.am-main>section{animation:none}.am-icon,.am-primary,.am-secondary,.am-panel,.am-metrics article,.am-topics button{transition:none}}
+        /* Black surfaces stay dominant; SVG linework adds the engineered texture without gradient fills. */
+        .am-shell{background:#000;scrollbar-color:#30352f #000}
+        .am-shell:before{z-index:-2;background:#000}
+        .am-shell:after{z-index:-1;opacity:.34;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M0 32h24v16h18M160 112h-27V96h-20M80 0v18h14v14M48 160v-24h16v-14' fill='none' stroke='%239cff00' stroke-opacity='.18' stroke-width='1'/%3E%3Cpath d='M0 80h12m136 0h12M80 0v10m0 140v10' stroke='%23d7e4d2' stroke-opacity='.16'/%3E%3Ccircle cx='42' cy='48' r='2' fill='%239cff00' fill-opacity='.3'/%3E%3Ccircle cx='117' cy='96' r='2' fill='%239cff00' fill-opacity='.24'/%3E%3C/svg%3E");background-size:160px 160px;mask-image:none}
+        .am-header,.am-nav{background:#030303;border-color:#ffffff16;backdrop-filter:none;box-shadow:none}
+        .am-nav button.active{background:#11180d;border-color:#9cff0052;box-shadow:inset 2px 0 #9cff00}
+        .am-hero{background-color:#050505;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420' viewBox='0 0 900 420'%3E%3Cg fill='none' stroke='%239cff00' stroke-opacity='.2'%3E%3Cpath d='M520 0v70h70v48h80v42h64M900 96h-74v44h-82v52h-50M612 420v-60h60v-62h52v-44h80'/%3E%3Ccircle cx='690' cy='210' r='82'/%3E%3Ccircle cx='690' cy='210' r='112' stroke-opacity='.12'/%3E%3Ccircle cx='690' cy='210' r='144' stroke-opacity='.08'/%3E%3C/g%3E%3Cg fill='%239cff00' fill-opacity='.45'%3E%3Ccircle cx='520' cy='70' r='3'/%3E%3Ccircle cx='734' cy='160' r='3'/%3E%3Ccircle cx='724' cy='298' r='3'/%3E%3C/g%3E%3C/svg%3E");background-position:center;background-size:cover;box-shadow:0 24px 70px #000,inset 0 0 0 1px #ffffff08}
+        .am-hero:before{display:none}
+        .am-hero:after{border-color:#9cff0030;box-shadow:0 0 0 34px #9cff0008,0 0 0 78px #9cff0005,inset 0 0 0 1px #9cff0008}
+        .am-metrics article,.am-panel,.am-offer,.am-campaign{background-color:#050505;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140' viewBox='0 0 180 140'%3E%3Cpath d='M180 18h-26v18h-22v18h-18M180 106h-18V88h-18M18 140v-18h22v-18h18' fill='none' stroke='%239cff00' stroke-opacity='.13' stroke-width='1'/%3E%3Ccircle cx='132' cy='54' r='2' fill='%239cff00' fill-opacity='.24'/%3E%3C/svg%3E");background-position:right top;background-repeat:no-repeat;background-size:180px 140px;border-color:#ffffff19;box-shadow:inset 0 1px #ffffff08}
+        .am-metrics article:before,.am-panel:before,.am-offer:before,.am-campaign:before{display:none}
+        .am-form input:not([type=radio]),.am-form select,.am-form fieldset,.am-report{background-color:#030303}
+        .am-economics{background-color:#070907;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='100' viewBox='0 0 220 100'%3E%3Cpath d='M220 18h-30v18h-24v18h-20M220 78h-18' fill='none' stroke='%239cff00' stroke-opacity='.16'/%3E%3Ccircle cx='166' cy='54' r='2' fill='%239cff00' fill-opacity='.3'/%3E%3C/svg%3E");background-position:right center;background-repeat:no-repeat;background-size:220px 100%;border-color:#9cff0033}
+        .am-empty{background-color:#030303;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140' viewBox='0 0 180 140'%3E%3Cpath d='M0 24h24v16h22M180 100h-24V84h-22M80 0v18h16v16' fill='none' stroke='%239cff00' stroke-opacity='.15'/%3E%3C/svg%3E");background-position:center;background-repeat:repeat;border-style:solid}
+        .am-form-layout .am-aside .am-panel,.am-preferences{background-color:#050505}
+        .am-note{background:#080806}
+        .am-icon,.am-secondary,.am-topics button{background-color:#080808}
+        @media(max-width:760px){.am-nav{background:#030303;backdrop-filter:none}.am-hero{background-position:58% center}.am-shell:after{opacity:.25}}
       `}</style>
     </div>
   );

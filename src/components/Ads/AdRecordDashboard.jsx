@@ -191,6 +191,15 @@ export default function AdRecordDashboard({ campaignId, onClose }) {
         .ard-footer{display:flex;align-items:flex-start;gap:9px;margin:15px 4px 0;color:#7f9084;font-size:9px;line-height:1.65}.ard-footer svg{flex:none;color:#a4d47b}.ard-state,.ard-error{padding:25px;border:1px solid rgba(255,255,255,.1);border-radius:13px;color:#aebcaf;font-size:12px}.ard-error{border-color:rgba(255,125,115,.25);background:rgba(255,92,79,.07);color:#ffb5ad}
         @media(max-width:680px){.ard-backdrop{padding:0}.ard-shell{height:100vh;border-radius:0;border-left:0;border-right:0}.ard-main{padding:15px 13px 34px}.ard-header{padding:0 13px}.ard-event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ard-provenance-grid{grid-template-columns:1fr}.ard-provenance-grid>div{display:flex;align-items:center;justify-content:space-between;gap:12px}.ard-provenance-grid strong{margin:0;text-align:right}.ard-timeline-row{grid-template-columns:10px minmax(0,1fr)}.ard-timeline-row>small{grid-column:2}.ard-hero-meta{gap:7px}.ard-hero-meta span{font-size:9px}}
         @media(prefers-reduced-motion:reduce){.ard-icon{transition:none}}
+        /* Keep the record view on the same solid-black, etched-linework system as Ads Centre. */
+        .ard-backdrop{background:#000;backdrop-filter:none}
+        .ard-shell{background-color:#030303;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='180' viewBox='0 0 220 180'%3E%3Cpath d='M220 22h-30v20h-26v18h-32M220 146h-24v-20h-30M0 94h24V74h22V54h28M78 0v18h18v18' fill='none' stroke='%239cff00' stroke-opacity='.14'/%3E%3Ccircle cx='132' cy='60' r='2' fill='%239cff00' fill-opacity='.26'/%3E%3Ccircle cx='46' cy='74' r='2' fill='%23d7e4d2' fill-opacity='.22'/%3E%3C/svg%3E");background-repeat:repeat;border-color:#9cff0033}
+        .ard-header{background:#030303;border-color:#ffffff16}
+        .ard-hero,.ard-section,.ard-oracle{background-color:#050505;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='150' viewBox='0 0 200 150'%3E%3Cpath d='M200 20h-26v20h-24v20h-18M200 118h-18V98h-20M20 150v-20h20v-18h20' fill='none' stroke='%239cff00' stroke-opacity='.12'/%3E%3Ccircle cx='132' cy='60' r='2' fill='%239cff00' fill-opacity='.22'/%3E%3C/svg%3E");background-position:right top;background-repeat:no-repeat;background-size:200px 150px;border-color:#ffffff19;box-shadow:inset 0 1px #ffffff08}
+        .ard-hero:after{box-shadow:0 0 0 28px #9cff0008,0 0 0 60px #9cff0005}
+        .ard-event-card,.ard-provenance-grid>div,.ard-table th{background-color:#030303}
+        .ard-share-line i{background:#9cff00;box-shadow:0 0 10px #9cff0040}
+        @media(max-width:680px){.ard-shell{background-repeat:repeat}}
       `}</style>
     </div>
   );
