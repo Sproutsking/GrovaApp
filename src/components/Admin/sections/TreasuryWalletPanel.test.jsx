@@ -20,6 +20,11 @@ jest.mock("../../../services/wallet/epTreasuryService", () => ({
   },
 }));
 
+jest.mock("../../../services/notifications/pushService", () => ({
+  __esModule: true,
+  default: { sendPushToUser: jest.fn() },
+}));
+
 jest.mock("../../wallet/components/XevAvatar", () => () => null);
 jest.mock("../../Modals/TransactionPinModal", () => () => null);
 jest.mock("../../Modals/TwoFAModal", () => () => null);
@@ -58,7 +63,8 @@ describe("TreasuryWalletPanel recipient search", () => {
     supabase.from.mockReturnValue(query);
 
     render(<TreasuryWalletPanel adminData={{ user_id: "admin-1" }} />);
-    fireEvent.change(screen.getByPlaceholderText("Search active user"), {
+    fireEvent.click(screen.getByRole("button", { name: /Send EP/ }));
+    fireEvent.change(screen.getByPlaceholderText("Search active users by username"), {
       target: { value: "notthereal" },
     });
 
@@ -68,5 +74,38 @@ describe("TreasuryWalletPanel recipient search", () => {
         "id, username, full_name, account_status, avatar_id, avatar_metadata",
       );
     });
+  });
+
+  it("previews the branded sender selected for a delivery purpose", () => {
+    render(<TreasuryWalletPanel adminData={{ user_id: "admin-1" }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Send EP/ }));
+    fireEvent.change(screen.getByLabelText("Delivery channel and purpose"), {
+      target: { value: "growth" },
+    });
+
+    expect(screen.getByText("Xeevia Growth")).toBeInTheDocument();
+    expect(screen.getByText("Growth programs and platform expansion")).toBeInTheDocument();
+  });
+
+  it("shows validation feedback inside the send dialog", () => {
+    render(<TreasuryWalletPanel adminData={{ user_id: "admin-1" }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Send EP/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue securely" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Select an active recipient.");
+  });
+
+  it("opens the send dialog when requested from the Liquidity header", async () => {
+    const onSendRequestHandled = jest.fn();
+    render(
+      <TreasuryWalletPanel
+        adminData={{ user_id: "admin-1" }}
+        openSendRequest
+        onSendRequestHandled={onSendRequestHandled}
+      />,
+    );
+
+    expect(await screen.findByRole("dialog", { name: "Send EP" })).toBeInTheDocument();
+    expect(onSendRequestHandled).toHaveBeenCalled();
   });
 });

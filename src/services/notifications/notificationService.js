@@ -312,11 +312,14 @@ class NotificationService {
   }
 
   _enrich(n) {
+    const metadata = n.metadata || {};
     let avatarUrl = null;
     if (n.actor?.avatar_id) {
       const raw = mediaUrlService.resolveAvatarUrl(n.actor.avatar_id, 100);
       avatarUrl = typeof raw === "string" ? raw : null;
     }
+    avatarUrl = avatarUrl || metadata.sender_logo_url || null;
+    const actorName = metadata.sender_name || n.actor?.full_name;
     return {
       id:         n.id,
       type:       n.type,
@@ -330,12 +333,18 @@ class NotificationService {
       actor: n.actor
         ? {
             id:       n.actor.id,
-            name:     n.actor.full_name,
+            name:     actorName,
             username: n.actor.username,
             avatar:   avatarUrl,
             verified: n.actor.verified || false,
           }
-        : { id: null, name: "Someone", username: "user", avatar: null, verified: false },
+        : {
+            id: null,
+            name: actorName || "Someone",
+            username: metadata.sender_username || "user",
+            avatar: avatarUrl,
+            verified: false,
+          },
     };
   }
 

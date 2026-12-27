@@ -23,6 +23,7 @@ import {
   Settings,
   ArrowUpToLine,
   Info,
+  Send,
 } from "lucide-react";
 import { C } from "../AdminUI.jsx";
 import liquidityService, {
@@ -393,6 +394,7 @@ export default function LiquiditySection({ adminData }) {
   const [error, setError] = useState(null);
   const [history, setHistory] = useState([]);
   const [activeTab, setActiveTab] = useState("overview");
+  const [treasurySendRequested, setTreasurySendRequested] = useState(false);
 
   // Config edit state — field names now match the REAL liquidity_config
   // schema: ep_per_usd, platform_fee_pct, silver/gold/diamond_max_usd,
@@ -501,6 +503,11 @@ export default function LiquiditySection({ adminData }) {
     } catch (e) {
       showToast(e.message, false);
     }
+  };
+
+  const openTreasurySend = () => {
+    setActiveTab("controls");
+    setTreasurySendRequested(true);
   };
 
   // ── Save config ─────────────────────────────────────────────────────────────
@@ -666,7 +673,28 @@ export default function LiquiditySection({ adminData }) {
             on withdrawals
           </p>
         </div>
-        <div style={{ display: "flex", gap: 7 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 7 }}>
+          {adminData?.role === "ceo_owner" && (
+            <button
+              onClick={openTreasurySend}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 13px",
+                borderRadius: 10,
+                border: 0,
+                background: C.accent,
+                color: "#071007",
+                fontSize: 12,
+                fontWeight: 850,
+                cursor: "pointer",
+                fontFamily: "inherit",
+              }}
+            >
+              <Send size={12} /> Send EP
+            </button>
+          )}
           <button
             onClick={handleSnapshot}
             style={{
@@ -1054,7 +1082,13 @@ export default function LiquiditySection({ adminData }) {
               </div>
             </div>
           )}
-          {adminData?.role === "ceo_owner" && <TreasuryWalletPanel adminData={adminData} />}
+          {adminData?.role === "ceo_owner" && (
+            <TreasuryWalletPanel
+              adminData={adminData}
+              openSendRequest={treasurySendRequested}
+              onSendRequestHandled={() => setTreasurySendRequested(false)}
+            />
+          )}
         </div>
       )}
 

@@ -20,6 +20,27 @@ describe("notificationService notification cache", () => {
     jest.clearAllMocks();
   });
 
+  it("uses the branded sender identity for treasury grant notifications", () => {
+    const notification = notificationService._enrich({
+      id: "grant-1",
+      type: "payment_confirmed",
+      message: "Xeevia Growth sent you 120 EP.",
+      metadata: {
+        sender_name: "Xeevia Growth",
+        sender_logo_url: "/logo192.png",
+      },
+      created_at: "2026-12-27T12:00:00.000Z",
+    });
+
+    expect(notification.actor).toEqual({
+      id: null,
+      name: "Xeevia Growth",
+      username: "user",
+      avatar: "/logo192.png",
+      verified: false,
+    });
+  });
+
   it("removes repeated profile-view records from fetched notifications", async () => {
     const query = {
       select: jest.fn(),
