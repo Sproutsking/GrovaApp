@@ -13,7 +13,7 @@
 //  [SEC-9] Recovery phrase banner links directly to modal
 //  [SEC-10] Security tip updated with correct withdrawal limits
 // ============================================================================
-import React, { useState, useEffect, useCallback, memo } from "react";
+import React, { useState, useEffect, useCallback, useRef, memo } from "react";
 import {
   Shield, Smartphone, Lock, AlertTriangle, CheckCircle, Loader,
   Eye, EyeOff, Fingerprint, ShieldCheck, Clock, Globe, Trash2,
@@ -165,6 +165,7 @@ async function computeSecurityLevel(userId, profileData) {
 const SecuritySection = ({ userId }) => {
   const [loading,     setLoading]     = useState(true);
   const [saving,      setSaving]      = useState(false);
+  const disable2FAInFlight = useRef(false);
   const [level,       setLevel]       = useState(1);
   const [has2FA,      set2FA]         = useState(false);
   const [hasKey,      setKey]         = useState(false);
@@ -293,6 +294,8 @@ const SecuritySection = ({ userId }) => {
     "Disable 2FA?",
     "Two-factor authentication protects your account against unauthorized access. Are you sure you want to disable it?",
     async () => {
+      if (disable2FAInFlight.current) return;
+      disable2FAInFlight.current = true;
       hideCf();
       setSaving(true);
       try {
@@ -322,6 +325,7 @@ const SecuritySection = ({ userId }) => {
         showSt("error", e.message || "Failed to disable 2FA.");
       } finally {
         setSaving(false);
+        disable2FAInFlight.current = false;
       }
     },
     true // dangerous

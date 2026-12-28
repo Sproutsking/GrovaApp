@@ -27,6 +27,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../../services/config/supabase";
 import { notifyAdminAction, notifyAdminActionFailed } from "../../contexts/ToastContext";
 import { ROLE_PERMISSIONS } from "./permissions.js";
+import {
+  loadSecurityAlertState,
+  persistSecurityAlertDismissal,
+} from "./securityAlertDismissals.js";
 
 let _override = null;
 export function initSupabase(client) {
@@ -1174,6 +1178,7 @@ export function useSecurity() {
 // ─── Security center alerts ───────────────────────────────────────────────
 export function useSecurityCenter() {
   const [alerts, setAlerts] = useState([]);
+  const [dismissedAlertIds, setDismissedAlertIds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -1181,13 +1186,9 @@ export function useSecurityCenter() {
     setLoading(true);
     setError(null);
     try {
-      const { data, error: queryError } = await sb()
-        .from("security_alerts")
-        .select("*, viewers:security_alert_viewers(admin_user_id)")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (queryError) throw queryError;
-      setAlerts(data || []);
+      const state = await loadSecurityAlertState(sb());
+      setAlerts(state.alerts);
+      setDismissedAlertIds(state.dismissedAlertIds);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -1209,7 +1210,21 @@ export function useSecurityCenter() {
     await load();
   }, "Failed to update alert visibility.");
 
-  return { alerts, loading, error, reload: load, updateStatus, setViewers };
+  const dismissAlert = useCallback(async (id) => {
+    await persistSecurityAlertDismissal(sb(), id);
+    setDismissedAlertIds((current) => current.includes(id) ? current : [...current, id]);
+  }, []);
+
+  return {
+    alerts,
+    dismissedAlertIds,
+    loading,
+    error,
+    reload: load,
+    updateStatus,
+    setViewers,
+    dismissAlert,
+  };
 }
 
 // ─── Notifications ─────────────────────────────────────────────────────────

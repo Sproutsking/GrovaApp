@@ -26,7 +26,6 @@ import {
 } from "lucide-react";
 import { C, Btn, AdminOnlinePanel, LivePulse, Modal } from "./AdminUI.jsx";
 import { getVisibleSections, ROLE_META } from "./permissions.js";
-import { useToast } from "../../contexts/ToastContext";
 import {
   useStats, useUsers, useInvites,
   useSecurity, useNotifications, usePlatformFreeze,
@@ -587,8 +586,8 @@ export default function AdminDashboard({ adminData, onClose }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileAdmin,    setIsMobileAdmin]    = useState(false);
   const [securityAlertModal, setSecurityAlertModal] = useState(null);
+  const [securityAlertDismissError, setSecurityAlertDismissError] = useState("");
   const lastSecurityAlertId = useRef(null);
-  const { warning: warnToast } = useToast();
 
   useEffect(() => {
     const handleResize = () => setIsMobileAdmin(window.innerWidth <= 900);
@@ -617,7 +616,8 @@ export default function AdminDashboard({ adminData, onClose }) {
   }, [adminData]);
 
   const openSecurityAlerts = (securityCenterHook.alerts || []).filter(
-    (alert) => alert.status !== "resolved",
+    (alert) => alert.status !== "resolved"
+      && !(securityCenterHook.dismissedAlertIds || []).includes(alert.id),
   );
   const latestSecurityAlert = openSecurityAlerts[0] || null;
 
@@ -626,13 +626,20 @@ export default function AdminDashboard({ adminData, onClose }) {
     if (lastSecurityAlertId.current === latestSecurityAlert.id) return;
 
     lastSecurityAlertId.current = latestSecurityAlert.id;
+    setSecurityAlertDismissError("");
     setSecurityAlertModal(latestSecurityAlert);
-    warnToast(
-      latestSecurityAlert.title || "Security alert",
-      latestSecurityAlert.description || "This incident requires immediate attention.",
-      { duration: 10000, position: "top-right" },
-    );
-  }, [latestSecurityAlert, warnToast]);
+  }, [latestSecurityAlert]);
+
+  const dismissSecurityAlert = useCallback(async () => {
+    if (!securityAlertModal) return;
+    setSecurityAlertDismissError("");
+    try {
+      await securityCenterHook.dismissAlert(securityAlertModal.id);
+      setSecurityAlertModal(null);
+    } catch (error) {
+      setSecurityAlertDismissError(error.message || "Could not save this alert dismissal.");
+    }
+  }, [securityAlertModal, securityCenterHook.dismissAlert]);
 
   const dashboardCols = isMobileAdmin ? "1fr" : "repeat(4, 1fr)";
   const quickActionCols = isMobileAdmin ? "repeat(2, 1fr)" : "repeat(3, 1fr)";
@@ -785,7 +792,7 @@ export default function AdminDashboard({ adminData, onClose }) {
       {securityAlertModal && (
         <Modal
           open={!!securityAlertModal}
-          onClose={() => setSecurityAlertModal(null)}
+          onClose={dismissSecurityAlert}
           title={securityAlertModal.title || "Security alert"}
           danger
           width={560}
@@ -794,6 +801,11 @@ export default function AdminDashboard({ adminData, onClose }) {
             <div style={{ color: C.muted, fontSize: 14, lineHeight: 1.6 }}>
               {securityAlertModal.description || "Immediate review recommended."}
             </div>
+            {securityAlertDismissError && (
+              <div role="alert" style={{ color: C.danger, fontSize: 13 }}>
+                {securityAlertDismissError}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <span style={{ padding: "6px 8px", borderRadius: 999, fontSize: 12, fontWeight: 700, background: "rgba(239,68,68,0.12)", color: "#fca5a5" }}>
                 {securityAlertModal.severity || "warning"}
