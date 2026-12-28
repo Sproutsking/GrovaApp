@@ -28,6 +28,9 @@ jest.mock("../../../services/notifications/pushService", () => ({
 jest.mock("../../wallet/components/XevAvatar", () => () => null);
 jest.mock("../../Modals/TransactionPinModal", () => () => null);
 jest.mock("../../Modals/TwoFAModal", () => () => null);
+jest.mock("../../Modals/TwoFactorSetupModal", () => ({ show, onSuccess }) => (
+  show ? <div role="dialog" aria-label="Two-factor setup"><button type="button" onClick={onSuccess}>Complete setup</button></div> : null
+));
 jest.mock("../AdminUI.jsx", () => ({ C: { text: "#fff", muted: "#aaa", accent: "#afa", info: "#acf", success: "#afa", danger: "#f88", warn: "#fc8" } }));
 jest.mock("../../../contexts/ToastContext", () => ({
   notifyAdminAction: jest.fn(),
@@ -93,6 +96,19 @@ describe("TreasuryWalletPanel recipient search", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue securely" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Select an active recipient.");
+  });
+
+  it("opens 2FA setup instead of attempting a treasury send when 2FA is disabled", async () => {
+    render(<TreasuryWalletPanel adminData={{ user_id: "admin-1" }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Send EP/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up 2FA" }));
+
+    expect(screen.getByRole("dialog", { name: "Two-factor setup" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Complete setup" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Set up 2FA" })).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(/2FA is enabled/)).toBeInTheDocument();
   });
 
   it("opens the send dialog when requested from the Liquidity header", async () => {

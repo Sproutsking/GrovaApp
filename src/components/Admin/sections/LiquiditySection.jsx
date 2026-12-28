@@ -1265,7 +1265,7 @@ export default function LiquiditySection({ adminData }) {
               {savingCfg ? "Saving…" : "Save Configuration"}
             </button>
 
-            <div
+            {adminData?.role === "ceo_owner" && <div
               style={{
                 background: "#0f0f0f",
                 border: "1px solid #1d1d1d",
@@ -1362,7 +1362,7 @@ export default function LiquiditySection({ adminData }) {
                 <Zap size={13} />
                 {injecting ? "Injecting…" : "Inject Liquidity"}
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       )}

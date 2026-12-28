@@ -42,9 +42,9 @@
 // SYSTEM STATES are reserve-health indicators only. They do not batch or
 // prioritize new direct withdrawals.
 //
-// REQUIRED SCHEMA: see schema.sql shipped alongside this service —
-//   liquidity_config, withdrawal_queue, liquidity_snapshots (extended),
-//   liquidity_injections. All additive; no existing tables are modified.
+// REQUIRED SCHEMA: migrations 129, 188, and 190 define
+//   liquidity_config, withdrawal_queue, liquidity_snapshots, and
+//   liquidity_injections. These additions do not modify existing tables.
 // ════════════════════════════════════════════════════════════════════════════
 
 import { supabase } from "../config/supabase";

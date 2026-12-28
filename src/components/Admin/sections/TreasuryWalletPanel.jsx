@@ -5,6 +5,7 @@ import { epTreasuryService } from "../../../services/wallet/epTreasuryService";
 import pushService from "../../../services/notifications/pushService";
 import TransactionPinModal from "../../Modals/TransactionPinModal";
 import TwoFAModal from "../../Modals/TwoFAModal";
+import TwoFactorSetupModal from "../../Modals/TwoFactorSetupModal";
 import XevAvatar from "../../wallet/components/XevAvatar";
 import { C } from "../AdminUI.jsx";
 import { notifyAdminAction, notifyAdminActionFailed } from "../../../contexts/ToastContext";
@@ -56,6 +57,7 @@ export default function TreasuryWalletPanel({
   const [notes, setNotes] = useState("");
   const [pinOpen, setPinOpen] = useState(false);
   const [twoFaOpen, setTwoFaOpen] = useState(false);
+  const [twoFaSetupOpen, setTwoFaSetupOpen] = useState(false);
   const [sendModalOpen, setSendModalOpen] = useState(false);
   const [pendingPin, setPendingPin] = useState("");
   const [hasTwoFa, setHasTwoFa] = useState(false);
@@ -132,9 +134,9 @@ export default function TreasuryWalletPanel({
       return;
     }
     if (!hasTwoFa) {
-      const text = "Enable 2FA on the CEO account before sending treasury funds.";
+      const text = "Set up 2FA on the CEO account before authorizing this transfer.";
       setMessage({ ok: false, text });
-      notifyAdminActionFailed(text, "Treasury transfer not started");
+      setTwoFaSetupOpen(true);
       return;
     }
     setMessage(null);
@@ -331,9 +333,19 @@ export default function TreasuryWalletPanel({
             <label htmlFor="treasury-audit-note" style={{ display: "block", marginTop: 16, color: C.muted, fontSize: 11, fontWeight: 800 }}>AUDIT NOTE</label>
             <input id="treasury-audit-note" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Why is this transfer being sent?" style={{ width: "100%", marginTop: 7, padding: "11px 12px", background: "#080a08", color: C.text, border: "1px solid #303a30", borderRadius: 10 }} />
 
-            <div style={{ marginTop: 13, padding: "10px 12px", border: "1px solid rgba(96,165,250,.15)", borderRadius: 10, background: "rgba(96,165,250,.04)", color: C.info, fontSize: 11, lineHeight: 1.5 }}>
-              The recipient will see a branded in-app notification and receive a push notification when a device is subscribed. PIN and 2FA are required to authorize the transfer.
-            </div>
+            {!hasTwoFa ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 13, padding: "12px 13px", border: "1px solid rgba(251,191,36,.2)", borderRadius: 11, background: "rgba(251,191,36,.045)" }}>
+                <div style={{ color: C.warn, fontSize: 11, lineHeight: 1.5 }}>
+                  <strong style={{ display: "block", marginBottom: 2 }}>Secure the CEO account with 2FA</strong>
+                  Treasury transfers require authenticator-based 2FA. EP cannot be sent until setup is completed.
+                </div>
+                <button type="button" onClick={() => setTwoFaSetupOpen(true)} style={{ flexShrink: 0, padding: "8px 10px", border: "1px solid rgba(251,191,36,.3)", borderRadius: 9, background: "rgba(251,191,36,.1)", color: C.warn, fontWeight: 800, cursor: "pointer" }}>Set up 2FA</button>
+              </div>
+            ) : (
+              <div style={{ marginTop: 13, padding: "10px 12px", border: "1px solid rgba(96,165,250,.15)", borderRadius: 10, background: "rgba(96,165,250,.04)", color: C.info, fontSize: 11, lineHeight: 1.5 }}>
+                The recipient will get a branded in-app notification. A push notification is attempted when a device is subscribed. PIN and 2FA verification are required to authorize the transfer.
+              </div>
+            )}
 
             {message && !message.ok && (
               <div role="alert" style={{ marginTop: 12, padding: "10px 12px", border: "1px solid rgba(248,113,113,.25)", borderRadius: 10, background: "rgba(248,113,113,.06)", color: C.danger, fontSize: 12 }}>
@@ -358,6 +370,16 @@ export default function TreasuryWalletPanel({
       </div>
 
       {pinOpen && <TransactionPinModal amount={amount} recipient={recipient?.username} transactionType="transfer" title="Authorize treasury send" description={`Send ${fmt(amount)} EP to @${recipient?.username}`} onConfirm={confirmPin} onClose={() => setPinOpen(false)} />}
+      <TwoFactorSetupModal
+        show={twoFaSetupOpen}
+        userId={adminId}
+        onClose={() => setTwoFaSetupOpen(false)}
+        onSuccess={() => {
+          setHasTwoFa(true);
+          setTwoFaSetupOpen(false);
+          setMessage({ ok: true, text: "2FA is enabled. Continue securely to authorize your transfer." });
+        }}
+      />
       <TwoFAModal show={twoFaOpen} context="sensitive" userId={adminId} onClose={() => setTwoFaOpen(false)} onSuccess={completeSecurity} />
     </section>
   );
