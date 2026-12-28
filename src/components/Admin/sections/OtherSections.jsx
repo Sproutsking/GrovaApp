@@ -568,16 +568,16 @@ export function NotificationsSection({ adminData, broadcaster, platformSettings 
     }
     setSending(true);
     try {
-      let targetIds = [];
+      let targetEmails = [];
       if (form.targetType === "specific" && form.specificEmails) {
-        targetIds = form.specificEmails
+        targetEmails = form.specificEmails
           .split(",")
           .map((e) => e.trim())
           .filter(Boolean);
       }
-      await broadcaster.send({
+      const result = await broadcaster.send({
         ...form,
-        targetIds,
+        targetEmails,
         agentName: selectedAgent.name,
         agentIcon: selectedAgent.icon,
         sentByName: adminData?.full_name,
@@ -587,11 +587,13 @@ export function NotificationsSection({ adminData, broadcaster, platformSettings 
         title: "",
         message: "",
         type: "info",
+        agentId: "system",
         targetType: "all",
         specificEmails: "",
       });
-      setAlert({ type: "success", msg: "Notification sent to user feeds." });
-      notifyAdminAction("success", "Notification sent", "Your message was sent to user feeds.");
+      const reach = result?.reach ?? 0;
+      setAlert({ type: "success", msg: `Notification sent to ${reach.toLocaleString()} user feeds.` });
+      notifyAdminAction("success", "Notification sent", `Your message was sent to ${reach.toLocaleString()} user feeds.`);
       reload();
     } catch (e) {
       notifyAdminActionFailed(e, "Could not send notification");

@@ -28,6 +28,7 @@ const TYPE_EMOJI = {
   new_story:             "📖",
   milestone_followers:   "🏆",
   payment_confirmed:     "💳",
+  admin_broadcast:       "📢",
   mention:               "@",
   ad_campaign_offer:     "📣",
   dm:                    "💬",
@@ -401,6 +402,7 @@ function _resolveUrl(row) {
     case "profile_view": return actor_user_id ? `/profile/${actor_user_id}` : "/";
     case "payment_confirmed":
     case "milestone_followers": return "/account";
+    case "admin_broadcast": return null;
     case "dm":           return actor_user_id ? `/messages?openUser=${encodeURIComponent(actor_user_id)}` : "/messages";
     default:             return "/";
   }

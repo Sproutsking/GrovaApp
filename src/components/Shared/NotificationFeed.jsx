@@ -31,6 +31,7 @@ const ICON_MAP = {
   story_unlocked_by_you:  <Unlock size={14} />,
   milestone_followers:    <Trophy size={14} />,
   payment_confirmed:      <CreditCard size={14} />,
+  admin_broadcast:        <Bell size={14} />,
   mention:                <AtSign size={14} />,
 };
 
@@ -48,6 +49,7 @@ const COLOR_MAP = {
   story_unlocked_by_you:  { color: "#f59e0b", bg: "rgba(245,158,11,0.15)" },
   milestone_followers:    { color: "#fbbf24", bg: "rgba(251,191,36,0.15)" },
   payment_confirmed:      { color: "#10b981", bg: "rgba(16,185,129,0.15)" },
+  admin_broadcast:        { color: "#84cc16", bg: "rgba(132,204,22,0.15)" },
   mention:                { color: "#84cc16", bg: "rgba(132,204,22,0.15)" },
 };
 

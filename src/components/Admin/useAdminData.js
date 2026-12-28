@@ -31,6 +31,7 @@ import {
   loadSecurityAlertState,
   persistSecurityAlertDismissal,
 } from "./securityAlertDismissals.js";
+import { deliverAdminNotification } from "../../services/notifications/adminNotificationDelivery";
 
 let _override = null;
 export function initSupabase(client) {
@@ -1259,78 +1260,9 @@ export function useNotifications() {
 
   const send = (notif) =>
     safeCall(async () => {
-      const targetType = notif.targetType || notif.target_type || "all";
-      const title = notif.title;
-      const body = notif.message || notif.body;
-      const type = notif.type || "info";
-      const agentId = notif.agentId || notif.agent_id || "system";
-      const agentName = notif.agentName || notif.agent_name || "System";
-      const agentIcon = notif.agentIcon || notif.agent_icon || "⚙️";
-
-      const { error: logErr } = await sb()
-        .from("push_notifications")
-        .insert({
-          title,
-          body,
-          target_type: targetType,
-          type,
-          sent_by_name: notif.sentByName,
-          sent_by: notif.sentById,
-          reach: 0,
-          sent_at: new Date().toISOString(),
-        });
-      if (logErr) throw logErr;
-
-      try {
-        let userIds = [];
-        if (targetType === "all") {
-          const { data } = await sb()
-            .from("profiles")
-            .select("id")
-            .eq("account_status", "active")
-            .is("deleted_at", null);
-          userIds = (data || []).map((u) => u.id);
-        } else if (targetType === "vip") {
-          const { data } = await sb()
-            .from("profiles")
-            .select("id")
-            .eq("subscription_tier", "vip")
-            .eq("account_status", "active");
-          userIds = (data || []).map((u) => u.id);
-        } else if (targetType === "specific" && notif.targetIds?.length) {
-          userIds = notif.targetIds;
-        }
-
-        const batchSize = 100;
-        for (let i = 0; i < userIds.length; i += batchSize) {
-          const batch = userIds.slice(i, i + batchSize);
-          const notifications = batch.map((uid) => ({
-            recipient_user_id: uid,
-            actor_user_id: notif.sentById || null,
-            type: "payment_confirmed",
-            message: `${title}: ${body}`,
-            is_read: false,
-            metadata: {
-              admin_notification: true,
-              notif_type: type,
-              title,
-              body,
-              agent_id: agentId,
-              agent_name: agentName,
-              agent_icon: agentIcon,
-            },
-            created_at: new Date().toISOString(),
-          }));
-          try {
-            await sb().from("notifications").insert(notifications);
-          } catch (insertErr) {
-            console.warn("Notification batch insert failed:", insertErr?.message);
-          }
-        }
-      } catch (fanoutErr) {
-        console.warn("Notification fan-out partial failure:", fanoutErr.message);
-      }
+      const result = await deliverAdminNotification(sb(), notif);
       await load();
+      return result;
     }, "Failed to send notification.");
 
   return { sent, loading, error, reload: load, send };
