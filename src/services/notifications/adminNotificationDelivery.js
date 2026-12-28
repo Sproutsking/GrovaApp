@@ -67,10 +67,7 @@ export async function deliverAdminNotification(client, notif) {
     const recipientIds = userIds.slice(i, i + RECIPIENT_BATCH_SIZE);
     const notifications = recipientIds.map((recipientId) => ({
       recipient_user_id: recipientId,
-      actor_user_id: notif.sentById || null,
-      type: "admin_broadcast",
       message: `${title}: ${body}`,
-      is_read: false,
       metadata: {
         category: "system",
         admin_notification: true,
@@ -81,14 +78,22 @@ export async function deliverAdminNotification(client, notif) {
         agent_name: agentName,
         agent_icon: agentIcon,
       },
-      created_at: new Date().toISOString(),
     }));
-    const { error } = await client.from("notifications").insert(notifications);
+    const { data, error } = await client.rpc(
+      "admin_insert_broadcast_notifications",
+      { p_notifications: notifications },
+    );
     if (error) {
       deliveryError = error;
       break;
     }
-    delivered += recipientIds.length;
+    if (data !== recipientIds.length) {
+      deliveryError = new Error(
+        `Database acknowledged ${data ?? 0} of ${recipientIds.length} notifications.`,
+      );
+      break;
+    }
+    delivered += data;
   }
 
   const { error: logError } = await client.from("push_notifications").insert({

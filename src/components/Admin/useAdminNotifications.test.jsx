@@ -3,8 +3,14 @@ import { deliverAdminNotification } from "../../services/notifications/adminNoti
 function createSupabaseMock({ profiles = [], notificationInsertError = null, profileError = null } = {}) {
   const inserts = [];
   const queries = [];
+  const rpcCalls = [];
 
   const client = {
+    rpc: jest.fn(async (name, args) => {
+      rpcCalls.push({ name, args });
+      if (notificationInsertError) return { data: null, error: notificationInsertError };
+      return { data: args.p_notifications.length, error: null };
+    }),
     from: (table) => {
       const query = { table, action: "select", filters: {}, payload: null, range: null };
       queries.push(query);
@@ -47,8 +53,6 @@ function createSupabaseMock({ profiles = [], notificationInsertError = null, pro
               const [from = 0, to = rows.length - 1] = query.range || [];
               result = { data: rows.slice(from, to + 1), error: null };
             }
-          } else if (table === "notifications" && query.action === "insert") {
-            result = { data: null, error: notificationInsertError };
           }
           return Promise.resolve(result).then(resolve, reject);
         },
@@ -57,12 +61,12 @@ function createSupabaseMock({ profiles = [], notificationInsertError = null, pro
     },
   };
 
-  return { client, inserts, queries };
+  return { client, inserts, queries, rpcCalls };
 }
 
 describe("deliverAdminNotification", () => {
   it("resolves specific email targets to active profile IDs before delivery", async () => {
-    const { client, inserts } = createSupabaseMock({
+    const { client, inserts, rpcCalls } = createSupabaseMock({
       profiles: [
         { id: "profile-1", email: "user@example.com", account_status: "active", deleted_at: null },
       ],
@@ -75,9 +79,9 @@ describe("deliverAdminNotification", () => {
       sentById: "admin-1",
     });
 
-    const [delivery] = inserts.find((entry) => entry.table === "notifications").payload;
+    expect(rpcCalls[0].name).toBe("admin_insert_broadcast_notifications");
+    const [delivery] = rpcCalls[0].args.p_notifications;
     expect(delivery.recipient_user_id).toBe("profile-1");
-    expect(delivery.type).toBe("admin_broadcast");
     expect(inserts.find((entry) => entry.table === "push_notifications").payload.reach).toBe(1);
   });
 
@@ -92,7 +96,7 @@ describe("deliverAdminNotification", () => {
   });
 
   it("surfaces batch insert errors instead of reporting successful delivery", async () => {
-    const { client, inserts } = createSupabaseMock({
+    const { client, inserts, rpcCalls } = createSupabaseMock({
       profiles: [{ id: "profile-1", account_status: "active", deleted_at: null }],
       notificationInsertError: { message: "insert denied" },
     });
@@ -102,6 +106,7 @@ describe("deliverAdminNotification", () => {
       targetType: "all",
     })).rejects.toThrow("Notification delivery stopped after 0 of 1 users: insert denied");
 
+    expect(rpcCalls).toHaveLength(1);
     expect(inserts.find((entry) => entry.table === "push_notifications").payload.reach).toBe(0);
   });
 });
