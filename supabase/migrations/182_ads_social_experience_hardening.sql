@@ -422,7 +422,9 @@ begin
 end;
 $$;
 
-create or replace function public.list_creator_ad_offers()
+drop function if exists public.list_creator_ad_offers();
+
+create function public.list_creator_ad_offers()
 returns table(
   offer_id uuid,
   campaign_id uuid,
@@ -468,6 +470,9 @@ as $$
   where offer.creator_id = auth.uid()
   order by offer.created_at desc
 $$;
+
+revoke all on function public.list_creator_ad_offers() from public, anon;
+grant execute on function public.list_creator_ad_offers() to authenticated;
 
 create or replace function public.record_creator_ad_follow_conversion(p_creator_id uuid)
 returns integer
