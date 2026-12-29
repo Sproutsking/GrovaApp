@@ -327,10 +327,10 @@ const InAppNotificationToast = ({ navigate, addToastRef }) => {
         id:         `notif_${notificationId}`,
         contentKey: `notification:${notificationId}`,
         type:       row.type,
-        title:      null,
+        title:      row.type === "admin_broadcast" ? "Xeevia" : null,
         message:    row.message,
-        actorName:  null,
-        avatar:     null,
+        actorName:  row.type === "admin_broadcast" ? "Xeevia" : null,
+        avatar:     row.type === "admin_broadcast" ? "/logo192.png" : null,
         url:        _resolveUrl(row),
         duration:   5500,
       });

@@ -71,6 +71,8 @@ export async function deliverAdminNotification(client, notif) {
       metadata: {
         category: "system",
         admin_notification: true,
+        sender_name: "Xeevia",
+        sender_logo_url: "/logo192.png",
         notif_type: type,
         title,
         body,

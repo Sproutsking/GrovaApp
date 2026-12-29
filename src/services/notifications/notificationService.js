@@ -313,13 +313,18 @@ class NotificationService {
 
   _enrich(n) {
     const metadata = n.metadata || {};
+    const isAdminBroadcast = n.type === "admin_broadcast";
     let avatarUrl = null;
     if (n.actor?.avatar_id) {
       const raw = mediaUrlService.resolveAvatarUrl(n.actor.avatar_id, 100);
       avatarUrl = typeof raw === "string" ? raw : null;
     }
-    avatarUrl = avatarUrl || metadata.sender_logo_url || null;
-    const actorName = metadata.sender_name || n.actor?.full_name;
+    avatarUrl = isAdminBroadcast
+      ? "/logo192.png"
+      : avatarUrl || metadata.sender_logo_url || null;
+    const actorName = isAdminBroadcast
+      ? "Xeevia"
+      : metadata.sender_name || n.actor?.full_name;
     return {
       id:         n.id,
       type:       n.type,
@@ -328,9 +333,9 @@ class NotificationService {
       is_read:    n.is_read,
       metadata:   n.metadata || {},
       created_at: n.created_at,
-      actor_user_id: n.actor_user_id || n.actor?.id || null,
+      actor_user_id: isAdminBroadcast ? null : n.actor_user_id || n.actor?.id || null,
       recipient_user_id: n.recipient_user_id || this._userId || null,
-      actor: n.actor
+      actor: !isAdminBroadcast && n.actor
         ? {
             id:       n.actor.id,
             name:     actorName,

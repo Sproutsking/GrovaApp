@@ -172,4 +172,24 @@ describe("DM notification quick reply", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.getByText("Ada started following you")).toBeInTheDocument();
   });
+
+  it("uses the Xeevia logo and identity for admin broadcast toasts", () => {
+    render(<InAppNotificationToast navigate={jest.fn()} />);
+    const notificationHandler = notificationService.on.mock.calls.find(
+      ([event]) => event === "new_notification",
+    )[1];
+
+    act(() => {
+      notificationHandler({
+        id: "broadcast-row-1",
+        type: "admin_broadcast",
+        message: "Platform update",
+        metadata: {},
+      });
+    });
+
+    expect(screen.getByText("Xeevia")).toBeInTheDocument();
+    expect(screen.getByAltText("")).toHaveAttribute("src", "/logo192.png");
+    expect(screen.getByText("Platform update")).toBeInTheDocument();
+  });
 });

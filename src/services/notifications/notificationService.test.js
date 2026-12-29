@@ -41,6 +41,31 @@ describe("notificationService notification cache", () => {
     });
   });
 
+  it("uses Xeevia branding instead of the admin profile for broadcast notifications", () => {
+    const notification = notificationService._enrich({
+      id: "broadcast-1",
+      type: "admin_broadcast",
+      actor_user_id: "admin-1",
+      message: "Platform update",
+      metadata: {},
+      actor: {
+        id: "admin-1",
+        full_name: "Admin User",
+        avatar_id: "admin-avatar",
+      },
+      created_at: "2026-12-29T00:00:00.000Z",
+    });
+
+    expect(notification.actor).toEqual({
+      id: null,
+      name: "Xeevia",
+      username: "user",
+      avatar: "/logo192.png",
+      verified: false,
+    });
+    expect(notification.actor_user_id).toBeNull();
+  });
+
   it("removes repeated profile-view records from fetched notifications", async () => {
     const query = {
       select: jest.fn(),
