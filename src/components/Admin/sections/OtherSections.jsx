@@ -521,48 +521,41 @@ export function SecuritySection({ adminData, secData }) {
   );
 }
 
-const DEFAULT_NOTIFICATION_AGENTS = [
-  { id: "system",      name: "System",      icon: "⚙️" },
-  { id: "maintenance", name: "Maintenance", icon: "🛠️" },
-  { id: "wallet",      name: "Money",       icon: "💰" },
-  { id: "social",      name: "Social",      icon: "💬" },
-  { id: "community",   name: "Community",   icon: "🌐" },
+const NOTIFICATION_SENDERS = [
+  { id: "xeevia", name: "Xeevia", icon: "⚡" },
+  { id: "support", name: "Xeevia Support", icon: "🎧" },
+  { id: "security", name: "Xeevia Security", icon: "🛡️" },
+  { id: "community", name: "Xeevia Community", icon: "🌐" },
+  { id: "wallet", name: "Xeevia Wallet", icon: "💳" },
+  { id: "updates", name: "Xeevia Updates", icon: "✨" },
 ];
 
 // ============================================================================
 // NOTIFICATIONS SECTION
 // ============================================================================
-export function NotificationsSection({ adminData, broadcaster, platformSettings }) {
+export function NotificationsSection({ adminData, broadcaster }) {
   const { sent, reload } = useNotifications();
   const [form, setForm] = useState({
     title: "",
     message: "",
     type: "info",
-    agentId: "system",
+    agentId: "xeevia",
     targetType: "all",
     specificEmails: "",
   });
 
-  const notificationAgents = (() => {
-    const raw = platformSettings?.settings?.notification_agents;
-    if (Array.isArray(raw)) return raw;
-    if (typeof raw === "string") {
-      try { return JSON.parse(raw); } catch { return DEFAULT_NOTIFICATION_AGENTS; }
-    }
-    return DEFAULT_NOTIFICATION_AGENTS;
-  })();
-  const selectedAgent = notificationAgents.find((a) => a.id === form.agentId) || notificationAgents[0] || DEFAULT_NOTIFICATION_AGENTS[0];
+  const selectedAgent = NOTIFICATION_SENDERS.find((agent) => agent.id === form.agentId) || NOTIFICATION_SENDERS[0];
 
   useEffect(() => {
-    if (!form.agentId && notificationAgents.length > 0) {
-      setForm((prev) => ({ ...prev, agentId: notificationAgents[0].id }));
+    if (!NOTIFICATION_SENDERS.some((agent) => agent.id === form.agentId)) {
+      setForm((prev) => ({ ...prev, agentId: NOTIFICATION_SENDERS[0].id }));
     }
-  }, [notificationAgents, form.agentId]);
+  }, [form.agentId]);
   const [sending, setSending] = useState(false);
   const [alert, setAlert] = useState(null);
 
   const handleSend = async () => {
-    if (!form.title || !form.message) {
+    if (!form.title.trim() || !form.message.trim()) {
       setAlert({ type: "error", msg: "Title and message are required." });
       return;
     }
@@ -587,7 +580,7 @@ export function NotificationsSection({ adminData, broadcaster, platformSettings 
         title: "",
         message: "",
         type: "info",
-        agentId: "system",
+        agentId: "xeevia",
         targetType: "all",
         specificEmails: "",
       });
@@ -689,11 +682,11 @@ export function NotificationsSection({ adminData, broadcaster, platformSettings 
               ]}
             />
           </Field>
-          <Field label="Notification Agent">
+          <Field label="Sender identity">
             <Select
               value={form.agentId}
               onChange={(e) => setForm({ ...form, agentId: e.target.value })}
-              options={notificationAgents.map((agent) => ({
+              options={NOTIFICATION_SENDERS.map((agent) => ({
                 value: agent.id,
                 label: `${agent.icon || "🔔"} ${agent.name || agent.id}`,
               }))}
@@ -747,6 +740,9 @@ export function NotificationsSection({ adminData, broadcaster, platformSettings 
               }}
             >
               PREVIEW
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#a3e635", marginBottom: 5 }}>
+              {selectedAgent.icon} {selectedAgent.name}
             </div>
             <div style={{ fontSize: 14, fontWeight: 700, color: C.text }}>
               {form.title}

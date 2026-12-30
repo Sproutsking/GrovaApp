@@ -173,7 +173,7 @@ describe("DM notification quick reply", () => {
     expect(screen.getByText("Ada started following you")).toBeInTheDocument();
   });
 
-  it("uses the Xeevia logo and identity for admin broadcast toasts", () => {
+  it("uses the selected Xeevia sender and logo for admin broadcast toasts", () => {
     render(<InAppNotificationToast navigate={jest.fn()} />);
     const notificationHandler = notificationService.on.mock.calls.find(
       ([event]) => event === "new_notification",
@@ -184,11 +184,14 @@ describe("DM notification quick reply", () => {
         id: "broadcast-row-1",
         type: "admin_broadcast",
         message: "Platform update",
-        metadata: {},
+        metadata: {
+          sender_name: "Xeevia Support",
+          sender_logo_url: "/logo192.png",
+        },
       });
     });
 
-    expect(screen.getByText("Xeevia")).toBeInTheDocument();
+    expect(screen.getByText("Xeevia Support")).toBeInTheDocument();
     expect(screen.getByAltText("")).toHaveAttribute("src", "/logo192.png");
     expect(screen.getByText("Platform update")).toBeInTheDocument();
   });

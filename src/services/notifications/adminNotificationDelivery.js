@@ -6,10 +6,23 @@ export async function deliverAdminNotification(client, notif) {
   const title = String(notif.title || "").trim();
   const body = String(notif.message || notif.body || "").trim();
   const type = notif.type || "info";
-  const agentId = notif.agentId || notif.agent_id || "system";
-  const agentName = notif.agentName || notif.agent_name || "System";
-  const agentIcon = notif.agentIcon || notif.agent_icon || "⚙️";
+  const agentId = notif.agentId || notif.agent_id || "xeevia";
+  const agentName = notif.agentName || notif.agent_name || "Xeevia";
+  const agentIcon = notif.agentIcon || notif.agent_icon || "⚡";
   if (!title || !body) throw new Error("Title and message are required.");
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.randomUUID && !cryptoApi?.getRandomValues) {
+    throw new Error("Secure broadcast IDs are not available in this browser.");
+  }
+  const broadcastId = cryptoApi.randomUUID
+    ? cryptoApi.randomUUID()
+    : (() => {
+      const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    })();
 
   let userIds = [];
   let targetEmails = [];
@@ -71,7 +84,7 @@ export async function deliverAdminNotification(client, notif) {
       metadata: {
         category: "system",
         admin_notification: true,
-        sender_name: "Xeevia",
+        sender_name: agentName,
         sender_logo_url: "/logo192.png",
         notif_type: type,
         title,
@@ -83,7 +96,7 @@ export async function deliverAdminNotification(client, notif) {
     }));
     const { data, error } = await client.rpc(
       "admin_insert_broadcast_notifications",
-      { p_notifications: notifications },
+      { p_notifications: notifications, p_broadcast_id: broadcastId },
     );
     if (error) {
       deliveryError = error;

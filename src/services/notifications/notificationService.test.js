@@ -41,13 +41,16 @@ describe("notificationService notification cache", () => {
     });
   });
 
-  it("uses Xeevia branding instead of the admin profile for broadcast notifications", () => {
+  it("uses the selected Xeevia sender instead of the admin profile for broadcasts", () => {
     const notification = notificationService._enrich({
       id: "broadcast-1",
       type: "admin_broadcast",
       actor_user_id: "admin-1",
       message: "Platform update",
-      metadata: {},
+      metadata: {
+        sender_name: "Xeevia Support",
+        sender_logo_url: "/logo192.png",
+      },
       actor: {
         id: "admin-1",
         full_name: "Admin User",
@@ -58,7 +61,7 @@ describe("notificationService notification cache", () => {
 
     expect(notification.actor).toEqual({
       id: null,
-      name: "Xeevia",
+      name: "Xeevia Support",
       username: "user",
       avatar: "/logo192.png",
       verified: false,

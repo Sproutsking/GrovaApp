@@ -258,6 +258,11 @@ const NotifItem = memo(({ notif, onRead, onNavigate, currentUserId }) => {
         </div>
 
         <div className="ni__body">
+          {notif.type === "admin_broadcast" && (
+            <p style={{ margin: "0 0 3px", color: "#a3e635", fontSize: 11, fontWeight: 700 }}>
+              {notif.actor?.name || notif.metadata?.sender_name || "Xeevia"}
+            </p>
+          )}
           <div className={`ni__msg-wrap${expanded ? " ni__msg-wrap--open" : ""}`}>
             <p ref={msgRef} className={`ni__msg${expanded ? " ni__msg--expanded" : ""}`}>
               {displayMsg}

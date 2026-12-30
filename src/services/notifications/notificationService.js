@@ -320,10 +320,10 @@ class NotificationService {
       avatarUrl = typeof raw === "string" ? raw : null;
     }
     avatarUrl = isAdminBroadcast
-      ? "/logo192.png"
+      ? metadata.sender_logo_url || "/logo192.png"
       : avatarUrl || metadata.sender_logo_url || null;
     const actorName = isAdminBroadcast
-      ? "Xeevia"
+      ? metadata.sender_name || "Xeevia"
       : metadata.sender_name || n.actor?.full_name;
     return {
       id:         n.id,

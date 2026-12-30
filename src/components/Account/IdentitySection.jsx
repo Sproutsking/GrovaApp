@@ -141,13 +141,6 @@ export const getIdentityConnectionStatus = (connection) => {
   return connection.auth_status === "active" ? "active" : "expired";
 };
 
-const STATUS_CFG = {
-  active:  { label: "Connected",     color: "#84cc16", Icon: CheckCircle },
-  expired: { label: "Reconnect to publish", color: "#f59e0b", Icon: AlertCircle },
-  revoked: { label: "Disconnected",  color: "#ef4444", Icon: AlertCircle },
-  none:    { label: "Not linked",    color: "#6b7280", Icon: Clock       },
-};
-
 // ── CSS ───────────────────────────────────────────────────────────────────────
 const CSS = `
   @keyframes idIn    { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
@@ -227,27 +220,22 @@ const CSS = `
   }
   .idHowText { font-size:calc((11px) + 1px); color:#dfe7f2; line-height:1.55; }
 
-  /* ── Platform cards ──
-     Grid, not flex: icon / body / action sit in three fixed columns on a
-     single row, so the icon stays left, the name+status block is vertically
-     centered between it and the action, and the action control is pinned to
-     the right edge instead of dropping to a second row. */
+  /* ── Platform cards ── */
   .idGrid { display:grid; grid-template-columns:1fr; gap:8px; }
   @media(min-width:768px) { .idGrid { grid-template-columns:repeat(2, 1fr); } }
   .idCard {
-    --id-divider-left:57px;
     position:relative; overflow:hidden;
-    background:rgba(255,255,255,.025);
-    border:1px solid rgba(255,255,255,.07);
-    border-radius:14px; padding:11px 12px;
-    display:grid; grid-template-columns:34px minmax(0,1fr) auto;
-    grid-template-rows:auto auto; align-items:center; column-gap:11px; row-gap:5px;
-    transition:border-color .2s, background .2s, transform .14s;
+    background:linear-gradient(150deg,rgba(255,255,255,.045),rgba(255,255,255,.015) 70%);
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:16px; padding:0;
+    display:flex; flex-direction:column; min-width:0;
+    box-shadow:0 8px 22px rgba(0,0,0,.12);
+    transition:border-color .2s, background .2s, transform .14s, box-shadow .2s;
   }
-  .idCard:hover { transform:translateX(3px); }
+  .idCard:hover { transform:translateY(-2px); border-color:rgba(255,255,255,.17); box-shadow:0 12px 28px rgba(0,0,0,.22); }
   .idCard::before {
-    content:""; position:absolute; left:0; top:0; bottom:0; width:3px;
-    border-radius:2px 0 0 2px; opacity:0; transition:opacity .2s;
+    content:""; position:absolute; left:0; right:0; top:0; height:2px;
+    opacity:0; transition:opacity .2s;
     background:var(--cAccent,transparent);
   }
   .idCard.scActive  { border-color:rgba(132,204,22,.22); background:rgba(132,204,22,.03); }
@@ -256,70 +244,56 @@ const CSS = `
   .idCard.scExpired::before { --cAccent:#f59e0b; opacity:1; }
   .idCard.scSoon    { opacity:.5; }
 
+  .idCardHead {
+    min-height:58px; display:flex; align-items:center; gap:11px;
+    padding:12px 15px; border-bottom:1px solid rgba(255,255,255,.09);
+  }
   .idIcon {
-    width:34px; height:34px; border-radius:9px;
+    width:36px; height:36px; border-radius:11px;
     display:flex; align-items:center; justify-content:center;
     font-size:calc((14px) + 1px); font-weight:900; border:1px solid;
-    font-style:normal; transition:transform .18s; grid-column:1; grid-row:1;
+    font-style:normal; transition:transform .18s;
     flex-shrink:0; grid-row:1 / span 2;
   }
   .idCard:hover .idIcon { transform:scale(1.06); }
-
-  .idBody { min-width:0; display:flex; flex-direction:column; grid-column:2; grid-row:1 / span 2; align-self:stretch; justify-content:space-between; }
   .idPname {
-    font-size:calc((13px) + 1px); font-weight:800; color:#f8fafc; margin:0;
+    min-width:0; font-size:calc((13px) + 1px); font-weight:800; color:#f8fafc; margin:0;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .idDivider {
-    position:absolute; left:var(--id-divider-left); right:12px; top:50%;
-    height:1px; width:auto;
-    background:rgba(255,255,255,.08);
-    margin:0;
+  .idConnection {
+    min-height:64px; padding:12px 15px; display:flex; flex-direction:column;
+    justify-content:center; gap:5px; border-bottom:1px solid rgba(255,255,255,.09);
   }
-  .idStatusRow { display:flex; align-items:center; gap:5px; font-size:calc((10.5px) + 1px); font-weight:700; min-width:0; min-height:17px; }
-  .idLiveDot {
-    display:inline-block; width:5px; height:5px; border-radius:50%; flex-shrink:0;
-    background:#84cc16; animation:idPulse 2s ease-in-out infinite;
-  }
-  .idHandle { color:#9ca3af; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .idConnectNote { font-size:calc((10px) + 1px); color:#7d8590; margin-top:4px; line-height:1.5; }
-
+  .idConnectionLabel { color:#7d8590; font-size:10px; font-weight:700; letter-spacing:.55px; text-transform:uppercase; }
+  .idConnectionValue { min-width:0; color:#dce3ed; font-size:12px; line-height:1.4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .idConnectionValue.idAccountEmpty { color:#7d8590; }
+  .idActions { display:flex; align-items:center; gap:7px; padding:11px 15px 14px; }
   .idCard > .idBtn,
-  .idCard > .idSoonBadge {
-    grid-column:3; grid-row:1; justify-self:end; margin:0;
-  }
-  .idActions { grid-column:3; grid-row:1; justify-self:end; display:flex; align-items:center; gap:4px; }
+  .idCard > .idSoonBadge { margin:11px 15px 14px; align-self:stretch; }
 
-  /* ── Action buttons ──
-     Fixed width so Link / Reconnect / Unlink / Soon all read as the same
-     control, and never inflate to fill the card on small screens. */
+  /* ── Action buttons ── */
   .idBtn {
-    width:max-content; min-width:0; max-width:100%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;
-    padding:4px 6px; min-height:22px; box-sizing:border-box; border-radius:8px; border:1px solid rgba(255,255,255,.14);
+    width:100%; min-width:0; max-width:100%; flex:1; display:inline-flex; align-items:center; justify-content:center;
+    padding:8px 11px; min-height:34px; box-sizing:border-box; border-radius:10px; border:1px solid rgba(255,255,255,.14);
     background:rgba(255,255,255,.07); color:#f5f5f5;
-    font-size:calc((10px) + 1px); line-height:1.15; font-weight:700; cursor:pointer; white-space:nowrap;
+    font-size:calc((10px) + 1px); line-height:1.15; font-weight:800; cursor:pointer; white-space:nowrap;
     font-family:inherit; transition:background .14s, transform .1s, border-color .14s;
   }
   .idBtn:hover:not(:disabled) { background:rgba(255,255,255,.12); }
   .idBtn:active { transform:scale(0.98); }
   .idBtn:disabled { opacity:.45; cursor:not-allowed; }
-  .idBtn.btnLink { border-color:rgba(132,204,22,.24); color:#d7ffd9; }
+  .idBtn.btnLink { border-color:rgba(203,213,225,.25); color:#e2e8f0; background:linear-gradient(110deg,rgba(148,163,184,.13),rgba(255,255,255,.055)); }
+  .idBtn.btnConnected { border-color:rgba(132,204,22,.3); color:#d7ffd9; background:linear-gradient(110deg,rgba(132,204,22,.16),rgba(132,204,22,.07)); cursor:default; }
   .idBtn.btnDisconnect { border-color:rgba(239,68,68,.28); color:#fbb0b0; }
   .idBtn.btnReconnect { border-color:rgba(245,158,11,.28); color:#ffe7a8; }
   .idSoonBadge {
-    width:max-content; min-width:0; flex-shrink:0; text-align:center;
-    padding:4px 6px; border-radius:8px; font-size:calc((9px) + 1px); font-weight:800;
+    display:flex; align-items:center; justify-content:center; min-width:0; flex-shrink:0; text-align:center;
+    padding:8px 10px; border-radius:10px; font-size:calc((9px) + 1px); font-weight:800;
     background:rgba(255,255,255,.04); color:#d6dde7;
     border:1px solid rgba(255,255,255,.07); letter-spacing:.4px; text-transform:uppercase;
   }
-  .idAccountBtn {
-    grid-column:3; grid-row:2; justify-self:end; min-width:0; max-width:120px;
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;
-    padding:3px 6px; border-radius:7px; border:1px solid rgba(132,204,22,.22);
-    background:rgba(132,204,22,.06); color:#b9df8c; font:600 9px inherit;
-    text-decoration:none;
-  }
-  .idAccountBtn.idAccountEmpty { border-color:rgba(255,255,255,.08); background:rgba(255,255,255,.03); color:#737373; }
+  .idActionLink { min-width:0; color:#a3e635; font-size:11px; font-weight:700; text-decoration:none; white-space:nowrap; }
+  .idActionLink:hover { text-decoration:underline; }
 
   /* ── Connecting overlay on card ── */
   .idConnecting {
@@ -422,10 +396,12 @@ const CSS = `
 
   @media(max-width:480px){
     .idRoot { padding:14px 14px 32px; gap:18px; }
-    .idCard { --id-divider-left:49px; grid-template-columns:30px minmax(0,1fr) auto; padding:8px 9px; column-gap:8px; }
-    .idIcon { width:30px; height:30px; font-size:calc((12px) + 1px); border-radius:8px; }
-    .idBtn, .idSoonBadge { padding:4px 6px; font-size:calc((9px) + 1px); }
-    .idAccountBtn { max-width:92px; padding:3px 5px; font-size:calc((8.5px) + 1px); }
+    .idCardHead { min-height:54px; padding:10px 12px; }
+    .idIcon { width:32px; height:32px; font-size:calc((12px) + 1px); border-radius:9px; }
+    .idConnection { padding:10px 12px; }
+    .idActions { padding:10px 12px 12px; }
+    .idCard > .idBtn, .idCard > .idSoonBadge { margin:10px 12px 12px; }
+    .idBtn, .idSoonBadge { padding:7px 8px; font-size:calc((9px) + 1px); }
   }
 `;
 
@@ -817,8 +793,6 @@ const IdentitySection = ({ userId }) => {
               {pairs.map(([key, meta]) => {
                 const conn    = connections[key];
                 const status  = getIdentityConnectionStatus(conn);
-                const cfg     = STATUS_CFG[status] || STATUS_CFG.none;
-                const Ic      = cfg.Icon;
                 const isConnecting = connecting === key;
                 const isBusy  = busy === key;
                 const handle  = conn?.platform_user_id || null;
@@ -837,91 +811,72 @@ const IdentitySection = ({ userId }) => {
                       </div>
                     )}
 
-                    {/* Icon */}
-                    <div className="idIcon" style={{
-                      background: meta.bg,
-                      borderColor: meta.border,
-                      color: meta.color,
-                    }}>
-                      {(() => {
-                        const Icon = PLATFORM_ICONS[key] || null;
-                        if (!Icon) return meta.letter;
-                        return <Icon size={16} />;
-                      })()}
+                    <div className="idCardHead">
+                      <div className="idIcon" style={{
+                        background: meta.bg,
+                        borderColor: meta.border,
+                        color: meta.color,
+                      }}>
+                        {(() => {
+                          const Icon = PLATFORM_ICONS[key] || null;
+                          if (!Icon) return meta.letter;
+                          return <Icon size={16} />;
+                        })()}
+                      </div>
+                      <p className="idPname">{meta.name}</p>
                     </div>
 
-                    {/* Body */}
-                    <div className="idBody">
-                      <p className="idPname">{meta.name}</p>
-                      <div className="idDivider" />
-                      <div className="idStatusRow" style={{ color: cfg.color }}>
-                        {status === "active"
-                          ? <span className="idLiveDot" />
-                          : <Ic size={11} />
-                        }
-                        {cfg.label}
-                      </div>
-                      {status === "active" && conn?.connected_via !== "profile_link" && conn?.hasValidToken !== true && (
-                        <div className="idStatusRow" style={{ color: "#f59e0b" }}>Publishing access needs reconnecting</div>
+                    <div className="idConnection">
+                      <span className="idConnectionLabel">{status === "active" ? "Connected account" : "Connection status"}</span>
+                      {handle ? (
+                        conn?.connected_via === "profile_link" ? (
+                          <a className="idConnectionValue idActionLink" href={handle} target="_blank" rel="noreferrer">
+                            {handle}
+                          </a>
+                        ) : (
+                          <span className="idConnectionValue" title={handle}>@{handle}</span>
+                        )
+                      ) : (
+                        <span className="idConnectionValue idAccountEmpty">
+                          {!meta.live ? "Available soon" : "No account connected"}
+                        </span>
                       )}
                     </div>
 
-                    {/* Top action: link state. The lower action shows the exact linked account or URL. */}
                     {!meta.live ? (
-                      <span className="idSoonBadge">Soon</span>
-                    ) : status === "active" && conn?.connected_via === "profile_link" ? (
+                      <span className="idSoonBadge">Coming soon</span>
+                    ) : status === "active" ? (
                       <div className="idActions">
-                        <button className="idBtn btnLink" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
-                          {isConnecting ? "Working…" : "Edit link"}
+                        <button className="idBtn btnConnected" disabled>
+                          Connected
+                        </button>
+                        {conn?.connected_via === "profile_link" && (
+                          <button className="idBtn btnLink" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
+                            {isConnecting ? "Working…" : "Edit"}
+                          </button>
+                        )}
+                        {conn?.connected_via !== "profile_link" && conn?.hasValidToken !== true && (
+                          <button className="idBtn btnReconnect" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
+                            {isConnecting ? "Working…" : "Reconnect"}
+                          </button>
+                        )}
+                        <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
+                          {isBusy ? "Working…" : "Unlink"}
+                        </button>
+                      </div>
+                    ) : status === "expired" ? (
+                      <div className="idActions">
+                        <button className="idBtn btnReconnect" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
+                          {isConnecting ? "Working…" : "Reconnect"}
                         </button>
                         <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
                           {isBusy ? "Working…" : "Unlink"}
                         </button>
                       </div>
-                    ) : status === "active" ? (
-                      <div className="idActions">
-                        {conn?.connected_via !== "profile_link" && conn?.hasValidToken !== true && (
-                          <button
-                            className="idBtn btnReconnect"
-                            onClick={() => handleConnect(key)}
-                            disabled={isBusy || isConnecting}
-                          >
-                            {isConnecting ? "Working…" : "Reconnect"}
-                          </button>
-                        )}
-                        <button
-                          className="idBtn btnDisconnect"
-                          onClick={() => handleDisconnect(key)}
-                          disabled={isBusy || isConnecting}
-                        >
-                          {isBusy ? "Working…" : "Unlink"}
-                        </button>
-                      </div>
-                    ) : status === "expired" ? (
-                      <button
-                        className="idBtn btnReconnect"
-                        onClick={() => handleConnect(key)}
-                        disabled={isBusy || isConnecting}
-                      >
-                        {isConnecting ? "Working…" : "Reconnect"}
-                      </button>
                     ) : (
-                      <button
-                        className="idBtn btnLink"
-                        onClick={() => handleConnect(key)}
-                        disabled={isBusy || isConnecting}
-                      >
-                        {isConnecting ? "Connecting…" : meta.connectionMode === "profile_link" ? "Add link" : "Link"}
+                      <button className="idBtn btnLink" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
+                        {isConnecting ? "Connecting…" : "Connect"}
                       </button>
-                    )}
-                    {handle ? (
-                      conn?.connected_via === "profile_link" ? (
-                        <a className="idAccountBtn" href={handle} target="_blank" rel="noreferrer">Open link</a>
-                      ) : (
-                        <span className="idAccountBtn" title={handle}>@{handle}</span>
-                      )
-                    ) : (
-                      <span className="idAccountBtn idAccountEmpty">No account</span>
                     )}
                   </div>
                 );

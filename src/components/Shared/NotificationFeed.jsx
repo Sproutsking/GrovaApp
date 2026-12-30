@@ -169,6 +169,11 @@ const NotificationItem = memo(({ notification, onRead, onNavigate, currentUserId
         </div>
 
         <div className="nf__content">
+          {notification.type === "admin_broadcast" && (
+            <p style={{ margin: "0 0 3px", color: "#a3e635", fontSize: 11, fontWeight: 700 }}>
+              {notification.actor?.name || notification.metadata?.sender_name || "Xeevia"}
+            </p>
+          )}
           <p className="nf__message">{notification.message}</p>
           {notification.metadata?.comment_preview && (
             <p className="nf__preview">"{notification.metadata.comment_preview}"</p>

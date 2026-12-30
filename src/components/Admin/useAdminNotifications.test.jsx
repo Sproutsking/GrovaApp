@@ -1,6 +1,17 @@
 import { deliverAdminNotification } from "../../services/notifications/adminNotificationDelivery";
 
-function createSupabaseMock({ profiles = [], notificationInsertError = null, profileError = null } = {}) {
+let uuidCounter = 0;
+beforeEach(() => {
+  uuidCounter = 0;
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: {
+      randomUUID: () => `00000000-0000-4000-8000-${String(++uuidCounter).padStart(12, "0")}`,
+    },
+  });
+});
+
+function createSupabaseMock({ profiles = [], notificationInsertError = null, profileError = null, acknowledgedCount } = {}) {
   const inserts = [];
   const queries = [];
   const rpcCalls = [];
@@ -9,7 +20,7 @@ function createSupabaseMock({ profiles = [], notificationInsertError = null, pro
     rpc: jest.fn(async (name, args) => {
       rpcCalls.push({ name, args });
       if (notificationInsertError) return { data: null, error: notificationInsertError };
-      return { data: args.p_notifications.length, error: null };
+      return { data: acknowledgedCount ?? args.p_notifications.length, error: null };
     }),
     from: (table) => {
       const query = { table, action: "select", filters: {}, payload: null, range: null };
@@ -93,6 +104,42 @@ describe("deliverAdminNotification", () => {
 
     expect(queries.find((query) => query.table === "profiles" && query.filters.is_pro === true))
       .toBeDefined();
+  });
+
+  it("passes a fresh broadcast ID and the selected sender identity to delivery", async () => {
+    const { client, rpcCalls } = createSupabaseMock({
+      profiles: [{ id: "profile-1", account_status: "active", deleted_at: null }],
+    });
+    const notification = {
+      title: "Security update",
+      message: "Review your account settings.",
+      targetType: "all",
+      agentId: "security",
+      agentName: "Xeevia Security",
+      agentIcon: "🛡️",
+    };
+
+    await deliverAdminNotification(client, notification);
+    await deliverAdminNotification(client, notification);
+
+    expect(rpcCalls[0].args.p_broadcast_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
+    expect(rpcCalls[1].args.p_broadcast_id).not.toBe(rpcCalls[0].args.p_broadcast_id);
+    expect(rpcCalls[0].args.p_notifications[0].metadata.sender_name).toBe("Xeevia Security");
+  });
+
+  it("does not count notifications the RPC did not acknowledge", async () => {
+    const { client } = createSupabaseMock({
+      profiles: [{ id: "profile-1", account_status: "active", deleted_at: null }],
+      acknowledgedCount: 0,
+    });
+
+    await expect(deliverAdminNotification(client, {
+      title: "Update",
+      message: "Details",
+      targetType: "all",
+    })).rejects.toThrow("Database acknowledged 0 of 1 notifications.");
   });
 
   it("surfaces batch insert errors instead of reporting successful delivery", async () => {
