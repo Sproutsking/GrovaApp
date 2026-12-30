@@ -225,12 +225,12 @@ const CSS = `
   @media(min-width:768px) { .idGrid { grid-template-columns:repeat(2, 1fr); } }
   .idCard {
     position:relative; overflow:hidden;
-    background:linear-gradient(150deg,rgba(255,255,255,.045),rgba(255,255,255,.015) 70%);
-    border:1px solid rgba(255,255,255,.09);
+    background:#111315;
+    border:1px solid #292e33;
     border-radius:16px; padding:0;
     display:flex; flex-direction:column; min-width:0;
-    box-shadow:0 8px 22px rgba(0,0,0,.12);
-    transition:border-color .2s, background .2s, transform .14s, box-shadow .2s;
+    box-shadow:0 8px 22px rgba(0,0,0,.28);
+    transition:border-color .2s, transform .14s, box-shadow .2s;
   }
   .idCard:hover { transform:translateY(-2px); border-color:rgba(255,255,255,.17); box-shadow:0 12px 28px rgba(0,0,0,.22); }
   .idCard::before {
@@ -238,11 +238,11 @@ const CSS = `
     opacity:0; transition:opacity .2s;
     background:var(--cAccent,transparent);
   }
-  .idCard.scActive  { border-color:rgba(132,204,22,.22); background:rgba(132,204,22,.03); }
+  .idCard.scActive  { border-color:#3c521d; background:#11170d; }
   .idCard.scActive::before  { --cAccent:#84cc16; opacity:1; }
-  .idCard.scExpired { border-color:rgba(245,158,11,.22); background:rgba(245,158,11,.03); }
+  .idCard.scExpired { border-color:#57431b; background:#19150d; }
   .idCard.scExpired::before { --cAccent:#f59e0b; opacity:1; }
-  .idCard.scSoon    { opacity:.5; }
+  .idCard.scSoon    { opacity:.62; }
 
   .idCardHead {
     min-height:58px; display:flex; align-items:center; gap:11px;
@@ -267,30 +267,53 @@ const CSS = `
   .idConnectionLabel { color:#7d8590; font-size:10px; font-weight:700; letter-spacing:.55px; text-transform:uppercase; }
   .idConnectionValue { min-width:0; color:#dce3ed; font-size:12px; line-height:1.4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .idConnectionValue.idAccountEmpty { color:#7d8590; }
-  .idActions { display:flex; align-items:center; gap:7px; padding:11px 15px 14px; }
+  .idActions {
+    display:grid; grid-template-columns:1fr; align-items:center; gap:8px;
+    padding:12px 15px 15px; background:#0d0f11;
+  }
+  .idActions.idActionsSplit { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .idActions .btnConnected { grid-column:1 / -1; }
   .idCard > .idBtn,
-  .idCard > .idSoonBadge { margin:11px 15px 14px; align-self:stretch; }
+  .idCard > .idSoonBadge { margin:12px 15px 15px; align-self:stretch; }
 
   /* ── Action buttons ── */
   .idBtn {
-    width:100%; min-width:0; max-width:100%; flex:1; display:inline-flex; align-items:center; justify-content:center;
-    padding:8px 11px; min-height:34px; box-sizing:border-box; border-radius:10px; border:1px solid rgba(255,255,255,.14);
-    background:rgba(255,255,255,.07); color:#f5f5f5;
-    font-size:calc((10px) + 1px); line-height:1.15; font-weight:800; cursor:pointer; white-space:nowrap;
-    font-family:inherit; transition:background .14s, transform .1s, border-color .14s;
+    width:100%; min-width:0; max-width:100%; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    padding:10px 11px; min-height:40px; box-sizing:border-box; border-radius:10px; border:1px solid #3a424a;
+    background:#242a30; color:#f1f5f9;
+    font-size:11px; line-height:1.15; font-weight:800; cursor:pointer; white-space:nowrap;
+    font-family:inherit; transition:background .14s, transform .1s, border-color .14s, box-shadow .14s;
   }
-  .idBtn:hover:not(:disabled) { background:rgba(255,255,255,.12); }
-  .idBtn:active { transform:scale(0.98); }
-  .idBtn:disabled { opacity:.45; cursor:not-allowed; }
-  .idBtn.btnLink { border-color:rgba(203,213,225,.25); color:#e2e8f0; background:linear-gradient(110deg,rgba(148,163,184,.13),rgba(255,255,255,.055)); }
-  .idBtn.btnConnected { border-color:rgba(132,204,22,.3); color:#d7ffd9; background:linear-gradient(110deg,rgba(132,204,22,.16),rgba(132,204,22,.07)); cursor:default; }
-  .idBtn.btnDisconnect { border-color:rgba(239,68,68,.28); color:#fbb0b0; }
-  .idBtn.btnReconnect { border-color:rgba(245,158,11,.28); color:#ffe7a8; }
+  .idBtn:hover:not(:disabled) { background:#343c44; border-color:#56616c; box-shadow:0 3px 10px rgba(0,0,0,.22); }
+  .idBtn:active:not(:disabled) { transform:translateY(1px); }
+  .idBtn:focus-visible { outline:2px solid #e2e8f0; outline-offset:2px; }
+  .idBtn:disabled { opacity:.68; cursor:not-allowed; }
+  .idBtn.btnLink {
+    padding:12px 16px; min-height:42px;
+    border-color:#e2e8f0; background:#cbd5e1; color:#111827;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 12px rgba(0,0,0,.2);
+  }
+  .idBtn.btnLink:hover:not(:disabled) { background:#e2e8f0; border-color:#f8fafc; }
+  .idBtn.btnConnected {
+    padding:10px 16px; min-height:42px;
+    border-color:#65a30d; background:#4d7c0f; color:#f7fee7;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.13);
+    cursor:default; opacity:1;
+  }
+  .idBtn.btnDisconnect { border-color:#7f1d1d; background:#501b1b; color:#fecaca; }
+  .idBtn.btnDisconnect:hover:not(:disabled) { border-color:#b91c1c; background:#702020; }
+  .idBtn.btnReconnect { border-color:#a16207; background:#69440a; color:#fef3c7; }
+  .idBtn.btnReconnect:hover:not(:disabled) { border-color:#d97706; background:#80520a; }
+  .idActions .idBtn.btnReconnect,
+  .idActions .idBtn.btnDisconnect { padding:9px 10px; min-height:39px; }
+  .idActionsSplit .idBtn.btnReconnect,
+  .idActionsSplit .idBtn.btnDisconnect { padding-right:7px; padding-left:7px; gap:4px; }
+  .idCard > .idBtn { width:auto; padding:12px 16px; min-height:42px; }
   .idSoonBadge {
     display:flex; align-items:center; justify-content:center; min-width:0; flex-shrink:0; text-align:center;
-    padding:8px 10px; border-radius:10px; font-size:calc((9px) + 1px); font-weight:800;
-    background:rgba(255,255,255,.04); color:#d6dde7;
-    border:1px solid rgba(255,255,255,.07); letter-spacing:.4px; text-transform:uppercase;
+    padding:10px 12px; border-radius:10px; font-size:10px; font-weight:800;
+    background:#202428; color:#cbd5e1;
+    border:1px solid #343b42; letter-spacing:.4px; text-transform:uppercase;
   }
   .idActionLink { min-width:0; color:#a3e635; font-size:11px; font-weight:700; text-decoration:none; white-space:nowrap; }
   .idActionLink:hover { text-decoration:underline; }
@@ -399,9 +422,13 @@ const CSS = `
     .idCardHead { min-height:54px; padding:10px 12px; }
     .idIcon { width:32px; height:32px; font-size:calc((12px) + 1px); border-radius:9px; }
     .idConnection { padding:10px 12px; }
-    .idActions { padding:10px 12px 12px; }
-    .idCard > .idBtn, .idCard > .idSoonBadge { margin:10px 12px 12px; }
-    .idBtn, .idSoonBadge { padding:7px 8px; font-size:calc((9px) + 1px); }
+    .idActions { padding:11px 12px 13px; }
+    .idCard > .idBtn, .idCard > .idSoonBadge { margin:11px 12px 13px; }
+    .idActionsSplit .idBtn.btnReconnect, .idActionsSplit .idBtn.btnDisconnect { padding:9px 5px; font-size:10px; }
+  }
+  @media(max-width:1100px){
+    .idActionsSplit .idBtn.btnReconnect svg,
+    .idActionsSplit .idBtn.btnDisconnect svg { display:none; }
   }
 `;
 
@@ -796,6 +823,8 @@ const IdentitySection = ({ userId }) => {
                 const isConnecting = connecting === key;
                 const isBusy  = busy === key;
                 const handle  = conn?.platform_user_id || null;
+                const isProfileLink = conn?.connected_via === "profile_link";
+                const needsReconnect = status === "active" && !isProfileLink && conn?.hasValidToken !== true;
                 const scClass = status === "active"  ? "scActive"
                               : status === "expired" ? "scExpired"
                               : !meta.live           ? "scSoon" : "";
@@ -846,36 +875,36 @@ const IdentitySection = ({ userId }) => {
                     {!meta.live ? (
                       <span className="idSoonBadge">Coming soon</span>
                     ) : status === "active" ? (
-                      <div className="idActions">
+                      <div className={`idActions${isProfileLink || needsReconnect ? " idActionsSplit" : ""}`}>
                         <button className="idBtn btnConnected" disabled>
-                          Connected
+                          <CheckCircle size={14} strokeWidth={2.5} /> Connected
                         </button>
-                        {conn?.connected_via === "profile_link" && (
+                        {isProfileLink && (
                           <button className="idBtn btnLink" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
                             {isConnecting ? "Working…" : "Edit"}
                           </button>
                         )}
-                        {conn?.connected_via !== "profile_link" && conn?.hasValidToken !== true && (
+                        {needsReconnect && (
                           <button className="idBtn btnReconnect" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
-                            {isConnecting ? "Working…" : "Reconnect"}
+                            {isConnecting ? <><RefreshCw size={13} className="idSpin" /> Working…</> : <><RefreshCw size={13} /> Reconnect</>}
                           </button>
                         )}
                         <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
-                          {isBusy ? "Working…" : "Unlink"}
+                          {isBusy ? "Working…" : <><X size={13} /> Unlink</>}
                         </button>
                       </div>
                     ) : status === "expired" ? (
-                      <div className="idActions">
+                      <div className="idActions idActionsSplit">
                         <button className="idBtn btnReconnect" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
-                          {isConnecting ? "Working…" : "Reconnect"}
+                          {isConnecting ? <><RefreshCw size={13} className="idSpin" /> Working…</> : <><RefreshCw size={13} /> Reconnect</>}
                         </button>
                         <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
-                          {isBusy ? "Working…" : "Unlink"}
+                          {isBusy ? "Working…" : <><X size={13} /> Unlink</>}
                         </button>
                       </div>
                     ) : (
                       <button className="idBtn btnLink" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
-                        {isConnecting ? "Connecting…" : "Connect"}
+                        {isConnecting ? <><RefreshCw size={14} className="idSpin" /> Connecting…</> : <><Globe size={14} /> Connect</>}
                       </button>
                     )}
                   </div>
