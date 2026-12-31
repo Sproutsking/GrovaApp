@@ -56,12 +56,26 @@ grants, even though both use the same X OAuth 2.0 app:
   scopes. It must not replace or sign out the Xeevia session.
 - A linked destination should remain connected across app sessions. The server
   must securely persist the X access and refresh tokens, refresh and persist
-  rotated credentials before expiry, and mark the link as needing
-  reauthorization only if X revokes the grant or refresh fails.
+  rotated credentials before expiry, and mark the posting grant as needing
+  reauthorization only when X reports an invalid refresh grant or rejects the
+  credential. Network errors, rate limits, and provider outages must remain
+  retryable and must not revoke the user's grant.
 - Do not treat a connection row or an `encrypted_token` column name as proof
   that a usable, safely encrypted, renewable credential exists. Verify token
   encryption, refresh, and publishing as one end-to-end flow before claiming
   durable X publishing is complete.
+- X tokens are AES-GCM encrypted and managed by `x-social-connection` and the
+  server-side X OAuth helper. The `196` and `197` migrations secure browser
+  token access, coordinate refresh rotation, and make save/revoke operations
+  atomic. Configure `SOCIAL_TOKEN_ENCRYPTION_KEY` and `X_OAUTH_CLIENT_ID` for
+  the Edge Functions; configure `X_OAUTH_CLIENT_SECRET` when the X app uses a
+  confidential client. Apply migrations before deploying the updated
+  `x-social-connection`, `publish-social-post`, `sync-x-evidence`, and
+  `inbound-sync` functions.
+- The authorization flow requests the required publishing scopes, but a
+  successful `/2/users/me` check alone does not prove X granted `tweet.write`.
+  Treat the first successful publish as the proof of write capability; when
+  X explicitly reports a missing scope, ask the user to authorize again.
 
 The PWA source controls redirect behavior and session persistence; X Developer
 Portal controls the OAuth 2.0 client settings and allowed scopes. The X app's

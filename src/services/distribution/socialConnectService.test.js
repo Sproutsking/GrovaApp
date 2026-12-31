@@ -8,6 +8,9 @@ jest.mock("../config/supabase", () => ({
       getUser: jest.fn(),
       getSession: jest.fn(),
     },
+    functions: {
+      invoke: jest.fn(),
+    },
     from: jest.fn(),
     rpc: jest.fn(),
   },
@@ -93,7 +96,8 @@ describe('getPlatformConfig', () => {
 
   it('preserves publishing scopes for existing distribution callers', () => {
     expect(getPlatformConfig('x').scopes).toContain('tweet.write');
-    expect(getPlatformConfig('x').scopes).toContain('users.email');
+    expect(getPlatformConfig('x').scopes).toContain('offline.access');
+    expect(getPlatformConfig('x').scopes).not.toContain('users.email');
     expect(getPlatformConfig('facebook').scopes).toBe('email,public_profile,pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic');
     expect(getPlatformConfig('facebook', { readOnly: true }).scopes).toBe('email,public_profile');
     expect(getPlatformConfig('instagram')).toMatchObject({
@@ -205,10 +209,11 @@ describe('resolveProviderLinkState', () => {
     expect(connectionQuery.upsert).not.toHaveBeenCalled();
   });
 
-  it("refreshes the publishing token for an already-active identity connection", async () => {
+  it("keeps an active X login identity linked without copying its login token into the browser database", async () => {
     const connectionQuery = {
       select: jest.fn().mockReturnThis(),
       eq: jest.fn().mockReturnThis(),
+      upsert: jest.fn(),
       maybeSingle: jest.fn().mockResolvedValue({
         data: {
           id: "connection-x",
@@ -219,10 +224,6 @@ describe('resolveProviderLinkState', () => {
         error: null,
       }),
     };
-    const tokenQuery = {
-      upsert: jest.fn().mockResolvedValue({ error: null }),
-    };
-
     supabase.auth.getUser.mockResolvedValue({
       data: {
         user: {
@@ -240,20 +241,13 @@ describe('resolveProviderLinkState', () => {
         },
       },
     });
-    supabase.from.mockImplementation((table) => (
-      table === "connections" ? connectionQuery : tokenQuery
-    ));
+    supabase.from.mockReturnValue(connectionQuery);
 
     await expect(socialConnectService.checkAndImportExistingIdentities("user-1"))
       .resolves.toEqual({ x: true });
 
-    expect(tokenQuery.upsert).toHaveBeenCalledWith({
-      connection_id: "connection-x",
-      encrypted_token: "fresh-provider-token",
-      refresh_token: "fresh-refresh-token",
-      expires_at: null,
-      revoked: false,
-    }, { onConflict: "connection_id" });
+    expect(supabase.from).not.toHaveBeenCalledWith("tokens");
+    expect(connectionQuery.upsert).not.toHaveBeenCalled();
   });
 });
 
@@ -331,9 +325,56 @@ describe('getConnections', () => {
     expect(supabase.from).toHaveBeenCalledWith('connections');
     expect(supabase.rpc).toHaveBeenCalledWith('get_distribution_connection_states', { p_user_id: 'user-1' });
   });
+
+  it("keeps an X login identity connected when posting permission has not been granted", async () => {
+    const connectionQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockResolvedValue({
+        data: [],
+        error: null,
+      }),
+    };
+    supabase.from.mockReturnValue(connectionQuery);
+    supabase.rpc.mockResolvedValue({ data: [], error: null });
+    supabase.auth.getUser.mockResolvedValue({
+      data: {
+        user: {
+          id: "user-1",
+          identities: [{
+            provider: "twitter",
+            id: "x-provider-id",
+            identity_data: { sub: "x-provider-id", user_name: "xuser" },
+          }],
+        },
+      },
+      error: null,
+    });
+
+    await expect(socialConnectService.getConnections("user-1")).resolves.toMatchObject({
+      x: {
+        provider: "x",
+        platform_user_id: "xuser",
+        auth_status: "active",
+        connected_via: "supabase_identity",
+        hasValidToken: false,
+        authIdentityLinked: true,
+      },
+    });
+  });
 });
 
 describe('_storeConnection', () => {
+  it("does not permit X credentials to be written through the browser client", async () => {
+    await expect(socialConnectService._storeConnection(
+      "user-1",
+      "x",
+      "xuser",
+      "access-token",
+      "refresh-token",
+    )).rejects.toThrow("X credentials must be stored by the secure X connection service.");
+    expect(supabase.from).not.toHaveBeenCalledWith("tokens");
+  });
+
   it('inserts the provider token when no token row exists without requiring an ON CONFLICT constraint', async () => {
     const connectionQuery = {
       upsert: jest.fn().mockReturnThis(),
@@ -366,6 +407,55 @@ describe('_storeConnection', () => {
       expires_at: null,
       revoked: false,
     });
+  });
+});
+
+describe("secure X connection management", () => {
+  it("sends X credentials only to the authenticated server function", async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    supabase.functions.invoke.mockResolvedValue({
+      data: {
+        success: true,
+        connection: { id: "connection-x", provider: "x", platform_user_id: "xuser" },
+      },
+      error: null,
+    });
+
+    await socialConnectService._storeXConnection("user-1", {
+      accessToken: "private-access-token",
+      refreshToken: "private-refresh-token",
+      expiresIn: 7200,
+    });
+
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("x-social-connection", {
+      body: {
+        action: "authorize",
+        accessToken: "private-access-token",
+        refreshToken: "private-refresh-token",
+        expiresIn: 7200,
+      },
+    });
+    expect(supabase.from).not.toHaveBeenCalledWith("tokens");
+  });
+
+  it("revokes X credentials through the server function without unlinking its auth identity", async () => {
+    const connectionQuery = {
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({
+        data: { id: "connection-x", provider: "x", auth_status: "active" },
+        error: null,
+      }),
+    };
+    supabase.from.mockReturnValue(connectionQuery);
+    supabase.functions.invoke.mockResolvedValue({ data: { success: true }, error: null });
+
+    await expect(socialConnectService.unlinkPlatform("user-1", "x")).resolves.toBe(true);
+
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("x-social-connection", {
+      body: { action: "unlink" },
+    });
+    expect(supabase.from).not.toHaveBeenCalledWith("tokens");
   });
 });
 

@@ -65,7 +65,7 @@ begin
          'Xeevia Updates'
        )
        or recipient.id is null
-       or recipient.account_status <> 'active'
+       or recipient.account_status is distinct from 'active'
        or recipient.deleted_at is not null
   ) then
     raise exception 'Invalid notification, sender identity, or inactive recipient';

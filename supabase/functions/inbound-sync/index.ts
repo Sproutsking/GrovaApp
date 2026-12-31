@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import { refreshXAccessTokenIfNeeded } from "../_shared/xOAuth.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -248,19 +249,21 @@ serve(async (req) => {
           if (accountError) throw accountError;
           if (account) {
             const { data: token, error: tokenError } = await supabase.from("tokens")
-              .select("encrypted_token, expires_at")
+              .select("encrypted_token, refresh_token, expires_at")
               .eq("connection_id", account.id)
               .eq("revoked", false)
               .maybeSingle();
             if (tokenError) throw tokenError;
-            if (token && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) {
+            if (connection.provider === "x") {
+              connection.__access_token = await refreshXAccessTokenIfNeeded(supabase, account.id);
+              xApiConnectionId = account.id;
+            } else if (token && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) {
               const providerToken = connection.provider === "facebook" || connection.provider === "instagram"
                 ? await decryptSocialToken(token.encrypted_token)
                 : decodeStoredToken(token.encrypted_token);
               connection.__access_token = connection.provider === "instagram"
                 ? await refreshInstagramTokenIfNeeded(supabase, account.id, providerToken, token.expires_at || null)
                 : providerToken;
-              if (connection.provider === "x") xApiConnectionId = account.id;
             }
           }
         }

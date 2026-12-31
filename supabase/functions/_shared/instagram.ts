@@ -8,9 +8,9 @@ function getEncryptionKeyBytes() {
   try {
     decoded = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
   } catch {
-    throw new Error("Instagram token encryption is not configured correctly on the server.");
+    throw new Error("Social token encryption is not configured correctly on the server.");
   }
-  if (decoded.length !== 32) throw new Error("Instagram token encryption is not configured correctly on the server.");
+  if (decoded.length !== 32) throw new Error("Social token encryption is not configured correctly on the server.");
   return decoded;
 }
 

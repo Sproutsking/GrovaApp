@@ -1,6 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decryptSocialToken, refreshInstagramTokenIfNeeded } from "../_shared/instagram.ts";
+import {
+  refreshXAccessTokenIfNeeded,
+  revokeXCredentialsIfCurrent,
+  XAuthorizationRequiredError,
+} from "../_shared/xOAuth.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -48,8 +53,19 @@ async function readProviderResponse(response: Response) {
   }
   if (!response.ok) {
     const providerError = body.error as Record<string, unknown> | undefined;
+    const providerErrors = Array.isArray(body.errors) ? body.errors : [];
+    const firstProviderError = providerErrors[0] && typeof providerErrors[0] === "object"
+      ? providerErrors[0] as Record<string, unknown>
+      : undefined;
     throw new ProviderResponseError(
-      String(providerError?.message || body.message || `Provider returned HTTP ${response.status}`),
+      String(
+        providerError?.message
+        || firstProviderError?.detail
+        || firstProviderError?.message
+        || body.detail
+        || body.message
+        || `Provider returned HTTP ${response.status}`,
+      ),
       response.status,
     );
   }
@@ -279,16 +295,30 @@ serve(async (req) => {
 
     const { data: tokenRow, error: tokenError } = await admin
       .from("tokens")
-      .select("encrypted_token,expires_at,revoked")
+      .select("encrypted_token,refresh_token,expires_at,revoked")
       .eq("connection_id", connection.id)
       .eq("revoked", false)
       .maybeSingle();
     if (tokenError) throw tokenError;
-    let token = platform === "instagram" || platform === "facebook"
-      ? tokenRow?.encrypted_token ? await decryptSocialToken(tokenRow.encrypted_token) : ""
-      : decodeStoredToken(tokenRow?.encrypted_token);
+    let token = "";
+    if (platform === "x") {
+      try {
+        token = await refreshXAccessTokenIfNeeded(admin, connection.id);
+      } catch (error) {
+        if (error instanceof XAuthorizationRequiredError) {
+          return json({ error: error.message, authorizationRequired: true }, 409);
+        }
+        throw error;
+      }
+    } else {
+      token = platform === "instagram" || platform === "facebook"
+        ? tokenRow?.encrypted_token ? await decryptSocialToken(tokenRow.encrypted_token) : ""
+        : decodeStoredToken(tokenRow?.encrypted_token);
+    }
     const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
-    if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
+    if (!token || (platform !== "x" && (
+      tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))
+    ))) {
       return json({ error: `The ${platform} publishing credential is missing or expired. Reconnect the platform with publishing permissions.` }, 409);
     }
     if (platform === "instagram") {
@@ -345,6 +375,19 @@ serve(async (req) => {
         externalId = await publishX(token, text);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
+        const authorizationRequired = error instanceof ProviderResponseError
+          && (error.status === 401
+            || ([400, 403].includes(error.status) && /scope|permission/i.test(message)));
+        if (authorizationRequired) {
+          try {
+            await revokeXCredentialsIfCurrent(admin, connection.id, token);
+          } catch (credentialError) {
+            console.error(
+              "[publish-social-post] Invalid X credential state could not be saved:",
+              credentialError instanceof Error ? credentialError.message : String(credentialError),
+            );
+          }
+        }
         const definitelyRejected = error instanceof ProviderResponseError
           && error.status >= 400 && error.status < 500;
         const outcome = definitelyRejected ? "refunded" : "unknown";
@@ -362,7 +405,7 @@ serve(async (req) => {
         }
         if (definitelyRejected) {
           const status = error instanceof ProviderResponseError ? error.status : 502;
-          return json({ error: message, feeEp, billingStatus: "refunded" }, status);
+          return json({ error: message, feeEp, billingStatus: "refunded", authorizationRequired }, status);
         }
 
         console.error("[publish-social-post] X delivery outcome is uncertain", { requestId, settlementError });

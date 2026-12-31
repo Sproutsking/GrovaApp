@@ -124,7 +124,7 @@ export function resolveProviderLinkState({ platform, identities = [], connection
 const PLATFORM_CONFIGS = {
   x: {
     provider: "x",
-    scopes:   "tweet.read tweet.write users.read users.email offline.access",
+    scopes:   "tweet.read tweet.write users.read offline.access",
     label:    "X (Twitter)",
   },
   google: {
@@ -321,12 +321,18 @@ class SocialConnectService {
           .maybeSingle();
 
         const sessionProvider = session?.user?.app_metadata?.provider;
-        const providerToken = sessionProvider === identity.provider ? session?.provider_token : null;
+        const providerToken = platformKey !== "x" && sessionProvider === identity.provider
+          ? session?.provider_token
+          : null;
         const platformUserId = identity.identity_data?.user_name
             || identity.identity_data?.preferred_username
             || identity.identity_data?.sub
             || identity.id;
         if (existing?.auth_status === "revoked") continue;
+        if (platformKey === "x" && existing?.auth_status === "active") {
+          imported.x = true;
+          continue;
+        }
         if (!existing || existing.auth_status !== "active" || existing.platform_user_id !== platformUserId) {
           // Create/update the connection record
           const { data: conn } = await supabase
@@ -413,7 +419,7 @@ class SocialConnectService {
           provider: platform,
           platform_user_id: platformUserId,
           auth_status: "active",
-          connected_via: linkedState.source || "supabase_identity",
+          connected_via: linkedState.connection?.connected_via || linkedState.source || "supabase_identity",
         }, { onConflict: "user_id,provider" })
         .select()
         .single();
@@ -500,7 +506,7 @@ class SocialConnectService {
 
         try {
           let credentials = payload;
-          if (platform === "x") {
+          if (platform === "x" || platform === "twitter") {
             if (typeof payload.authorizationCode !== "string" || !payload.authorizationCode) {
               throw new Error("X did not return an authorization code.");
             }
@@ -513,6 +519,7 @@ class SocialConnectService {
             credentials = {
               accessToken: session.provider_token,
               refreshToken: session.provider_refresh_token || null,
+              expiresIn: session.provider_token_expires_in || 7200,
               platformUserId: identity.identity_data?.user_name
                 || identity.identity_data?.preferred_username
                 || identity.identity_data?.sub
@@ -543,7 +550,15 @@ class SocialConnectService {
             if (error) throw new Error(error.message || "Facebook authorization could not be completed.");
             credentials = data || {};
           }
-          if (platform !== "instagram" && platform !== "facebook") {
+          if (platform === "x") {
+            if (typeof credentials.accessToken !== "string" || !credentials.accessToken) {
+              throw new Error("X did not return a posting authorization.");
+            }
+            if (typeof credentials.refreshToken !== "string" || !credentials.refreshToken) {
+              throw new Error("X did not grant renewable posting access. Confirm offline.access is enabled for the X OAuth 2.0 app and authorize again.");
+            }
+            await this._storeXConnection(userId, credentials);
+          } else if (platform !== "instagram" && platform !== "facebook") {
             if (typeof credentials.accessToken !== "string" || !credentials.accessToken) {
               throw new Error(`The ${config.label} provider did not return a publishing token.`);
             }
@@ -644,6 +659,9 @@ class SocialConnectService {
 
   // ── Store connection and token in database ────────────────────────────────
   async _storeConnection(userId, platform, platformUserId, accessToken, refreshToken, expiresIn = null) {
+    if (platform === "x" || platform === "twitter") {
+      throw new Error("X credentials must be stored by the secure X connection service.");
+    }
     if (typeof accessToken !== "string" || !accessToken) {
       throw new Error(`The ${platform} provider did not return a publishing token.`);
     }
@@ -695,6 +713,27 @@ class SocialConnectService {
     return conn;
   }
 
+  async _storeXConnection(userId, credentials) {
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || user?.id !== userId) {
+      throw new Error("Your session changed while connecting X. Please try again.");
+    }
+    const { data, error } = await supabase.functions.invoke("x-social-connection", {
+      body: {
+        action: "authorize",
+        accessToken: credentials.accessToken,
+        refreshToken: credentials.refreshToken,
+        expiresIn: credentials.expiresIn,
+      },
+    });
+    if (error) throw new Error(error.message || "X posting authorization could not be saved.");
+    if (!data?.success || !data.connection?.id) {
+      throw new Error("X authorized successfully, but the secure connection could not be confirmed.");
+    }
+    await recordPlatformEvent(userId, "platform_connected", "x", data.connection);
+    return data.connection;
+  }
+
   // ── Disconnect a platform ─────────────────────────────────────────────────
   async unlinkPlatform(userId, platform) {
     const { data: conn, error: lookupError } = await supabase
@@ -704,6 +743,16 @@ class SocialConnectService {
       .eq("provider", platform)
       .maybeSingle();
     if (lookupError) throw new Error(`Failed to load connection before unlinking: ${lookupError.message}`);
+
+    if (platform === "x") {
+      const { data, error } = await supabase.functions.invoke("x-social-connection", {
+        body: { action: "unlink" },
+      });
+      if (error) throw new Error(error.message || "X could not be disconnected.");
+      if (!data?.success) throw new Error("X could not be disconnected.");
+      if (conn) await recordPlatformEvent(userId, "platform_disconnected", platform, conn);
+      return true;
+    }
 
     if (conn?.id) {
       // Revoke tokens
@@ -790,8 +839,11 @@ class SocialConnectService {
       const connections = data || [];
       const tokenStateByProvider = new Map((states || []).map((state) => [state.provider, state.has_valid_token === true]));
       connections.forEach((connection) => {
-        map[connection.provider] = {
+        const platform = connection.provider === "twitter" ? "x" : connection.provider;
+        if (platform === "x" && connection.provider === "twitter" && map.x) return;
+        map[platform] = {
           ...connection,
+          provider: platform,
           hasValidToken: tokenStateByProvider.get(connection.provider) === true
             && (connection.provider !== "instagram" || connection.connected_via === "instagram_business_login")
             && (connection.provider !== "facebook" || connection.connected_via === "facebook_secure_oauth"),
@@ -824,9 +876,12 @@ class SocialConnectService {
             provider: platform,
             platform_user_id: map[platform]?.platform_user_id || platformUserId,
             avatarUrl: map[platform]?.avatarUrl || avatarUrl,
-            auth_status: map[platform]?.auth_status || "expired",
+            auth_status: platform === "x" || map[platform]?.auth_status !== "revoked"
+              ? "active"
+              : "revoked",
             hasValidToken: map[platform]?.hasValidToken === true,
             connected_via: map[platform]?.connected_via || "supabase_identity",
+            authIdentityLinked: true,
           };
         }
       }

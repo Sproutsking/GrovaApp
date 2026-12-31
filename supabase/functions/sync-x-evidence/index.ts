@@ -1,5 +1,10 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  refreshXAccessTokenIfNeeded,
+  revokeXCredentialsIfCurrent,
+  XAuthorizationRequiredError,
+} from "../_shared/xOAuth.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -16,12 +21,14 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
-function decodeStoredToken(value: unknown) {
-  if (typeof value !== "string" || !value) return "";
-  const bytea = value.match(/^\\x([0-9a-f]+)$/i);
-  if (!bytea) return value;
-  const bytes = new Uint8Array(bytea[1].match(/.{2}/g)?.map((part) => parseInt(part, 16)) || []);
-  return new TextDecoder().decode(bytes);
+class XApiResponseError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "XApiResponseError";
+    this.status = status;
+  }
 }
 
 async function readXResponse(response: Response) {
@@ -36,13 +43,13 @@ async function readXResponse(response: Response) {
     const errors = Array.isArray(payload.errors) ? payload.errors : [];
     const providerError = errors[0] as Record<string, unknown> | undefined;
     const nestedError = payload.error as Record<string, unknown> | undefined;
-    throw new Error(String(
+    throw new XApiResponseError(String(
       providerError?.detail
       || nestedError?.message
       || payload.detail
       || payload.title
       || `X API returned HTTP ${response.status}`,
-    ));
+    ), response.status);
   }
   return payload;
 }
@@ -100,20 +107,9 @@ serve(async (req) => {
     }
     if (budget.cached) return json({ cached: true, lastSyncAt: budget.lastSyncAt || null });
 
+    let token = "";
     try {
-      const { data: tokenRow, error: tokenError } = await admin
-        .from("tokens")
-        .select("encrypted_token,expires_at,revoked")
-        .eq("connection_id", connection.id)
-        .eq("revoked", false)
-        .maybeSingle();
-      if (tokenError) throw tokenError;
-      const token = decodeStoredToken(tokenRow?.encrypted_token);
-      const expiresAt = tokenRow?.expires_at ? Date.parse(tokenRow.expires_at) : null;
-      if (!token || tokenRow?.revoked || (tokenRow?.expires_at && (!Number.isFinite(expiresAt) || expiresAt <= Date.now()))) {
-        await releaseRefresh(admin, connection.id);
-        return json({ error: "The X credential is missing or expired. Reconnect X and try again." }, 409);
-      }
+      token = await refreshXAccessTokenIfNeeded(admin, connection.id);
 
       const profile = await readXResponse(await fetch(
         "https://api.x.com/2/users/me?user.fields=profile_image_url,verified,description,location",
@@ -145,17 +141,33 @@ serve(async (req) => {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const authorizationRequired = error instanceof XAuthorizationRequiredError
+        || (error instanceof XApiResponseError
+          && (error.status === 401 || (error.status === 403 && /scope|permission/i.test(message))));
+      if (error instanceof XApiResponseError && authorizationRequired && token) {
+        try {
+          await revokeXCredentialsIfCurrent(admin, connection.id, token);
+        } catch (credentialError) {
+          console.error(
+            "[sync-x-evidence] Invalid X credential state could not be saved:",
+            credentialError instanceof Error ? credentialError.message : String(credentialError),
+          );
+        }
+      }
       try {
         await releaseRefresh(admin, connection.id);
       } catch (releaseError) {
         const releaseMessage = releaseError instanceof Error ? releaseError.message : String(releaseError);
         return json({ error: `${message} ${releaseMessage}` }, 502);
       }
-      return json({ error: `X profile refresh failed: ${message}` }, 502);
+      return json({
+        error: `X profile refresh failed: ${message}`,
+        authorizationRequired,
+      }, authorizationRequired ? 409 : 502);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[sync-x-evidence]", message);
-    return json({ error: message }, 500);
+    return json({ error: message }, error instanceof XAuthorizationRequiredError ? 409 : 500);
   }
 });

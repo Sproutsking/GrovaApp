@@ -62,16 +62,37 @@ export default function LinkIdentityCallback() {
           || latestIdentity.id;
         const providerToken = data.session.provider_token || exchanged.session.provider_token;
         const providerRefreshToken = data.session.provider_refresh_token || exchanged.session.provider_refresh_token || null;
-        const { data: connection, error: connectionError } = await supabase.from("connections").upsert({
-          user_id: userData.user.id,
-          provider: pending.platform,
-          platform_user_id: platformUserId,
-          auth_status: "active",
-          connected_via: "supabase_identity",
-        }, { onConflict: "user_id,provider" }).select("id").single();
-        if (connectionError) throw new Error(`Identity verified, but connection tracking failed: ${connectionError.message}`);
+        if (pending.platform === "x" && providerToken && providerRefreshToken) {
+          const { data: connectionData, error: connectionError } = await supabase.functions.invoke("x-social-connection", {
+            body: {
+              action: "authorize",
+              accessToken: providerToken,
+              refreshToken: providerRefreshToken,
+              expiresIn: data.session.provider_token_expires_in || exchanged.session.provider_token_expires_in || 7200,
+            },
+          });
+          if (connectionError) throw new Error(connectionError.message || "X posting authorization could not be saved.");
+          if (!connectionData?.success) throw new Error("X authorized, but its posting connection could not be confirmed.");
+        } else {
+          const { error: connectionError } = await supabase.from("connections").upsert({
+            user_id: userData.user.id,
+            provider: pending.platform,
+            platform_user_id: platformUserId,
+            auth_status: "active",
+            connected_via: "supabase_identity",
+          }, { onConflict: "user_id,provider" });
+          if (connectionError) throw new Error(`Identity verified, but connection tracking failed: ${connectionError.message}`);
+        }
 
-        if (providerToken && connection?.id) {
+        if (pending.platform !== "x" && providerToken) {
+          const { data: connection, error: connectionLookupError } = await supabase.from("connections")
+            .select("id")
+            .eq("user_id", userData.user.id)
+            .eq("provider", pending.platform)
+            .single();
+          if (connectionLookupError) {
+            throw new Error(`Identity connected, but the connection record could not be loaded: ${connectionLookupError.message}`);
+          }
           const { error: tokenError } = await supabase.from("tokens").upsert({
             connection_id: connection.id,
             encrypted_token: providerToken,
@@ -85,9 +106,11 @@ export default function LinkIdentityCallback() {
 
         if (!mounted) return;
         setStatus("success");
-        setMessage(providerToken
-          ? `${pending.platform} is now connected to this Xeevia account.`
-          : `${pending.platform} is linked. Posting access was not granted, so reconnect with publishing permissions to publish.`);
+        setMessage(pending.platform === "x" && (!providerToken || !providerRefreshToken)
+          ? "Your X identity is linked. Approve posting from Account → Identity whenever you are ready."
+          : providerToken
+            ? `${pending.platform} is now connected to this Xeevia account.`
+            : `${pending.platform} is linked. Posting access was not granted, so reconnect with publishing permissions to publish.`);
         window.history.replaceState({}, "", "/");
         window.setTimeout(() => { window.location.href = "/"; }, 650);
       } catch (error) {

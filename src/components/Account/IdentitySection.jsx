@@ -267,6 +267,7 @@ const CSS = `
   .idConnectionLabel { color:#7d8590; font-size:10px; font-weight:700; letter-spacing:.55px; text-transform:uppercase; }
   .idConnectionValue { min-width:0; color:#dce3ed; font-size:12px; line-height:1.4; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .idConnectionValue.idAccountEmpty { color:#7d8590; }
+  .idConnectionNote { color:#a1a1aa; font-size:10px; line-height:1.45; }
   .idActions {
     display:grid; grid-template-columns:1fr; align-items:center; gap:8px;
     padding:12px 15px 15px; background:#0d0f11;
@@ -541,12 +542,18 @@ const IdentitySection = ({ userId }) => {
   // ── Disconnect ─────────────────────────────────────────────────────────────
   const handleDisconnect = async (platform) => {
     const meta = PLATFORMS[platform];
-    if (!window.confirm(`Disconnect ${meta?.name}?\n\nPosts already published will stay on that platform.`)) return;
+    const disablesXPostingOnly = platform === "x" && connections.x?.authIdentityLinked;
+    const confirmation = disablesXPostingOnly
+      ? "Disable X posting access?\n\nYour X account will remain connected for sign-in."
+      : `Disconnect ${meta?.name}?\n\nPosts already published will stay on that platform.`;
+    if (!window.confirm(confirmation)) return;
 
     setBusy(platform);
     try {
       await socialConnectService.unlinkPlatform(userId, platform);
-      notifySavedSuccessfully(`${meta?.name} disconnected.`);
+      notifySavedSuccessfully(disablesXPostingOnly
+        ? "X posting access disabled. Your X sign-in remains connected."
+        : `${meta?.name} disconnected.`);
       await load();
       window.dispatchEvent(new Event("xeevia:connections-changed"));
     } catch (err) {
@@ -824,7 +831,13 @@ const IdentitySection = ({ userId }) => {
                 const isBusy  = busy === key;
                 const handle  = conn?.platform_user_id || null;
                 const isProfileLink = conn?.connected_via === "profile_link";
-                const needsReconnect = status === "active" && !isProfileLink && conn?.hasValidToken !== true;
+                const hasPublishingAccess = conn?.hasValidToken === true;
+                const needsXAuthorization = key === "x" && status === "active" && !hasPublishingAccess;
+                const needsReconnect = status === "active" && !isProfileLink
+                  && key !== "x" && !hasPublishingAccess;
+                const canUnlinkX = key !== "x" || !conn?.authIdentityLinked;
+                const splitActions = isProfileLink || needsReconnect
+                  || (needsXAuthorization && canUnlinkX);
                 const scClass = status === "active"  ? "scActive"
                               : status === "expired" ? "scExpired"
                               : !meta.live           ? "scSoon" : "";
@@ -870,12 +883,17 @@ const IdentitySection = ({ userId }) => {
                           {!meta.live ? "Available soon" : "No account connected"}
                         </span>
                       )}
+                      {needsXAuthorization && (
+                        <span className="idConnectionNote">
+                          Your X account stays connected. Approve posting once when you’re ready.
+                        </span>
+                      )}
                     </div>
 
                     {!meta.live ? (
                       <span className="idSoonBadge">Coming soon</span>
                     ) : status === "active" ? (
-                      <div className={`idActions${isProfileLink || needsReconnect ? " idActionsSplit" : ""}`}>
+                      <div className={`idActions${splitActions ? " idActionsSplit" : ""}`}>
                         <button className="idBtn btnConnected" disabled>
                           <CheckCircle size={14} strokeWidth={2.5} /> Connected
                         </button>
@@ -889,9 +907,23 @@ const IdentitySection = ({ userId }) => {
                             {isConnecting ? <><RefreshCw size={13} className="idSpin" /> Working…</> : <><RefreshCw size={13} /> Reconnect</>}
                           </button>
                         )}
-                        <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
-                          {isBusy ? "Working…" : <><X size={13} /> Unlink</>}
-                        </button>
+                        {needsXAuthorization && (
+                          <button className="idBtn btnLink" onClick={() => handleConnect(key)} disabled={isBusy || isConnecting}>
+                            {isConnecting
+                              ? <><RefreshCw size={13} className="idSpin" /> Authorizing…</>
+                              : <><Globe size={13} /> {conn?.connected_via === "x_oauth2" ? "Renew posting access" : "Enable posting"}</>}
+                          </button>
+                        )}
+                        {canUnlinkX && (
+                          <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
+                            {isBusy ? "Working…" : <><X size={13} /> Unlink</>}
+                          </button>
+                        )}
+                        {!canUnlinkX && hasPublishingAccess && (
+                          <button className="idBtn btnDisconnect" onClick={() => handleDisconnect(key)} disabled={isBusy || isConnecting}>
+                            {isBusy ? "Working…" : <><X size={13} /> Disable posting</>}
+                          </button>
+                        )}
                       </div>
                     ) : status === "expired" ? (
                       <div className="idActions idActionsSplit">
