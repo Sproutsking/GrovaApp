@@ -43,6 +43,7 @@ const css = `
 .sr.click:active{background:#25331f}
 
 .si{width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#171d13;border:1px solid #46563a;color:#b7eb67}
+.ss .si>svg{display:block;width:16px;height:16px;flex:none;color:inherit;stroke:currentColor;stroke-width:2;opacity:1;visibility:visible}
 .si.r{background:#21100e;border-color:#744139;color:#ff8b7b}
 .si.a{background:#211b0d;border-color:#715d2b;color:#f0ca63}
 .si.b{background:#0d1922;border-color:#3e6684;color:#9bd5ff}
