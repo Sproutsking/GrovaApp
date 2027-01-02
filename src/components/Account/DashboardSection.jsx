@@ -1,24 +1,11 @@
-// src/components/Account/DashboardSection.jsx — v4 FIXED NAVIGATION + DOM SPACING
-// ============================================================================
-// FIXES vs v3:
-//  [FIX-NAV]   Quick Actions now use `onNavigate` (App-level handleTabChange).
-//              overlay tabs  → analytics, rewards, upgrade, giftcards, stream
-//              pseudo-tabs   → notifications, support, messages
-//              real tabs     → wallet, community, home, search
-//              account-only  → settings, profile, security (via setActiveTab)
-//
-//  [FIX-SPACE] ResizeObserver on a sentinelRef auto-measures the sticky
-//              AccountView tab-bar height and pads the hero so nothing hides
-//              under it. Zero hardcoded pixels.
-//  [KEPT]  All v3 data fetching, realtime subs, EP breakdown, sparkline, etc.
-// ============================================================================
+// Account creator dashboard: profile summary, balances, engagement, and progress.
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Zap, Crown, Sparkles, Eye, Heart, MessageSquare,
-  Users, ChevronRight, Hash, TrendingUp, Radio,
-  Bell, Shield, Wallet, Award, BarChart3, Flame,
-  Settings, Video, RefreshCw,
+  Users, ChevronRight, Radio,
+  Bell, Shield, Wallet, Award, BarChart3, Flame, Share2,
+  RefreshCw,
 } from "lucide-react";
 import { supabase } from "../../services/config/supabase";
 import ComingSoonModal from "../Shared/ComingSoonModal";
@@ -90,77 +77,40 @@ const SocialPill = ({ label, raw }) => {
   );
 };
 
-const StatChip = ({ icon: Icon, label, raw, color, idx, format }) => {
-  const v = useAnimCount(raw);
-  const display = format === "currency" ? fmtCurrency(v) : fmt(v);
-  return (
-    <div className="ds-chip" style={{ "--c": color, animationDelay:`${idx * 0.06}s` }}>
-      <div className="ds-chip-icon-wrap" style={{ background:`${color}14`, border:`1px solid ${color}28` }}>
-        <Icon size={12} color={color} />
-      </div>
-      <div className="ds-chip-body">
-        <span className="ds-chip-val">{display}</span>
-        <span className="ds-chip-lbl">{label}</span>
-      </div>
-      <LiveDot color={color} size={4} />
-    </div>
-  );
-};
-
-// [FIX-NAV] QuickAction now receives onClick directly — caller decides routing
-const QuickAction = ({ emoji, label, sub, color, onClick, idx, badge }) => (
-  <button
-    className="ds-qa"
-    style={{ "--c": color, animationDelay:`${idx * 0.05}s` }}
-    onClick={onClick}
-    type="button"
-  >
-    <div className="ds-qa-icon" style={{ background:`${color}14`, border:`1px solid ${color}28`, fontSize:16 }}>
-      {emoji}
-    </div>
-    <div className="ds-qa-text">
-      <span className="ds-qa-label" style={{ color }}>{label}</span>
-      {sub && <span className="ds-qa-sub">{sub}</span>}
-    </div>
-    {badge > 0 && (
-      <span style={{
-        minWidth:16, height:16, borderRadius:8, background:color, color:"#000",
-        fontSize:9, fontWeight:900, display:"flex", alignItems:"center",
-        justifyContent:"center", padding:"0 3px", flexShrink:0,
-      }}>{badge > 99 ? "99+" : badge}</span>
-    )}
-    <ChevronRight size={10} color={color} style={{ flexShrink:0, opacity:0.35 }} />
-  </button>
-);
-
-const EPBreakdown = ({ daily, weekly, monthly }) => {
+const EPBreakdown = ({ daily, weekly, monthly, totalEarned }) => {
   const dv = useAnimCount(daily);
   const wv = useAnimCount(weekly);
   const mv = useAnimCount(monthly);
+  const lifetime = useAnimCount(totalEarned);
   const bars = [
-    { label:"Today", val:dv, max:Math.max(dv,wv/7,1), color:"#84cc16" },
-    { label:"Week",  val:wv, max:Math.max(wv,1),       color:"#a78bfa" },
-    { label:"Month", val:mv, max:Math.max(mv,1),        color:"#60a5fa" },
+    { label:"Today", val:dv, pace:dv, color:"#84cc16" },
+    { label:"7-day total", val:wv, pace:wv/7, color:"#a78bfa" },
+    { label:"30-day total", val:mv, pace:mv/30, color:"#60a5fa" },
   ];
+  const maxPace = Math.max(...bars.map(({ pace }) => pace), 1);
   return (
     <div className="ds-ep-breakdown">
-      <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:10 }}>
-        <Zap size={12} color="#84cc16" />
-        <span style={{ fontSize:11, fontWeight:800, color:"#555", textTransform:"uppercase", letterSpacing:"0.8px" }}>EP Earnings</span>
+      <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:12 }}>
+        <Zap size={13} color="#84cc16" />
+        <span style={{ fontSize:11, fontWeight:800, color:"#bac6bd", textTransform:"uppercase", letterSpacing:"0.8px" }}>EP earnings</span>
         <LiveDot color="#84cc16" size={4} />
+        <div style={{ marginLeft:"auto", textAlign:"right" }}>
+          <strong style={{ display:"block", color:"#eaf4e1", fontSize:12, lineHeight:1.1 }}>{fmtEP(lifetime)}</strong>
+          <span style={{ color:"#9aa69e", fontSize:8, fontWeight:700, textTransform:"uppercase", letterSpacing:".5px" }}>Lifetime</span>
+        </div>
       </div>
       <div style={{ display:"flex", gap:6 }}>
         {bars.map((b, i) => (
           <div key={i} style={{ flex:1 }}>
-            <div style={{ fontSize:14, fontWeight:900, color:"#fff", marginBottom:3 }}>{fmtEP(b.val)}</div>
+            <div style={{ fontSize:14, fontWeight:900, color:"#f1f5f9", marginBottom:4 }}>{fmtEP(b.val)}</div>
             <div style={{ height:3, borderRadius:2, background:"rgba(255,255,255,0.05)", marginBottom:4, overflow:"hidden" }}>
               <div style={{
-                width:`${Math.min((b.val / b.max) * 100, 100)}%`, height:"100%",
+                width:`${Math.min((b.pace / maxPace) * 100, 100)}%`, height:"100%",
                 background:b.color, borderRadius:2,
                 transition:"width 0.8s cubic-bezier(.34,1.4,.64,1)",
               }} />
             </div>
-            <div style={{ fontSize:9, color:"#444", fontWeight:600 }}>{b.label}</div>
+            <div style={{ fontSize:9, color:"#9aa69e", fontWeight:650 }}>{b.label}</div>
           </div>
         ))}
       </div>
@@ -168,60 +118,60 @@ const EPBreakdown = ({ daily, weekly, monthly }) => {
   );
 };
 
-const LiveViewsChart = ({ totalViews, totalLikes }) => {
-  const [pts, setPts] = useState([0,0,0,0,0,0,0]);
-  const rafRef = useRef(null);
-  useEffect(() => {
-    const tv = Number(totalViews) || 0;
-    const target = [0, 0.07, 0.2, 0.4, 0.6, 0.82, 1.0].map(r => Math.round(r * tv));
-    let frame = 0;
-    const FRAMES = 52;
-    const tick = () => {
-      frame++;
-      const p = Math.min(frame / FRAMES, 1);
-      const e = 1 - Math.pow(1 - p, 3);
-      setPts(target.map(v => Math.round(v * e)));
-      if (p < 1) rafRef.current = requestAnimationFrame(tick);
-    };
-    cancelAnimationFrame(rafRef.current);
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [totalViews]);
-
-  const W = 160, H = 40;
-  const max  = Math.max(...pts, 1);
-  const xs   = (i) => ((i / (pts.length - 1)) * W).toFixed(1);
-  const ys   = (v) => (H - 4 - ((v / max) * (H - 10))).toFixed(1);
-  const line = pts.map((v, i) => `${xs(i)},${ys(v)}`).join(" ");
-  const fill = [`0,${H}`, ...pts.map((v, i) => `${xs(i)},${ys(v)}`), `${W},${H}`].join(" ");
+const ContentPerformance = ({ views, likes, comments, shares }) => {
+  const metrics = [
+    { label:"Likes", value:Math.max(0, Number(likes) || 0), icon:Heart, color:"#f472b6" },
+    { label:"Comments", value:Math.max(0, Number(comments) || 0), icon:MessageSquare, color:"#60a5fa" },
+    { label:"Shares", value:Math.max(0, Number(shares) || 0), icon:Share2, color:"#fb923c" },
+  ];
+  const totalEngagements = metrics.reduce((total, metric) => total + metric.value, 0);
 
   return (
-    <div className="ds-spark-row">
-      <div className="ds-spark-bar-top" />
-      <div className="ds-spark-info">
-        <div style={{ fontSize:11, fontWeight:800, color:"#555", marginBottom:2 }}>Views Trend</div>
-        <div style={{ fontSize:10, color:"#3a3a3a" }}><AnimVal raw={totalLikes} /> likes total</div>
+    <section className="ds-performance" aria-label="Content performance">
+      <div className="ds-performance-heading">
+        <div>
+          <p className="ds-performance-kicker">Content performance</p>
+          <p className="ds-performance-caption">Lifetime activity across your content</p>
+        </div>
+        <div className="ds-performance-views">
+          <Eye size={15} />
+          <span>{fmt(views)}</span>
+          <small>views</small>
+        </div>
       </div>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ overflow:"visible", flexShrink:0 }}>
-        <defs>
-          <linearGradient id="lvGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%"   stopColor="#84cc16" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#84cc16" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon points={fill} fill="url(#lvGrad)" />
-        <polyline points={line} fill="none" stroke="#84cc16" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={xs(pts.length-1)} cy={ys(pts[pts.length-1])} r="3" fill="#84cc16" />
-        <circle cx={xs(pts.length-1)} cy={ys(pts[pts.length-1])} r="7" fill="#84cc16" opacity="0.1">
-          <animate attributeName="r"       values="3;9;3"     dur="2s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.1;0;0.1" dur="2s" repeatCount="indefinite" />
-        </circle>
-      </svg>
-      <div style={{ textAlign:"right", flexShrink:0 }}>
-        <div style={{ fontSize:21, fontWeight:900, color:"#84cc16", lineHeight:1 }}><AnimVal raw={totalViews} /></div>
-        <div style={{ fontSize:9, color:"#3a3a3a", fontWeight:600, marginTop:2 }}>TOTAL VIEWS</div>
+      <div
+        className="ds-engagement-bar"
+        role="img"
+        aria-label={totalEngagements
+          ? `Engagement breakdown: ${metrics.map(({ label, value }) => `${label} ${fmt(value)}`).join(", ")}`
+          : "No content engagement yet"}
+      >
+        {metrics.map((metric) => (
+          <span
+            key={metric.label}
+            style={{
+              width: totalEngagements ? `${(metric.value / totalEngagements) * 100}%` : "0%",
+              background:metric.color,
+            }}
+          />
+        ))}
       </div>
-    </div>
+      <div className="ds-performance-metrics">
+        {metrics.map(({ label, value, icon: Icon, color }) => (
+          <div className="ds-performance-metric" key={label}>
+            <span className="ds-performance-metric-icon" style={{ color, background:`${color}16` }}>
+              <Icon size={13} />
+            </span>
+            <span className="ds-performance-metric-value">{fmt(value)}</span>
+            <span className="ds-performance-metric-label">{label}</span>
+          </div>
+        ))}
+        <div className="ds-performance-total">
+          <span className="ds-performance-metric-value">{fmt(totalEngagements)}</span>
+          <span className="ds-performance-metric-label">Interactions</span>
+        </div>
+      </div>
+    </section>
   );
 };
 
@@ -234,7 +184,7 @@ const REWARD_COLORS = {
   silver:  { fg:"#C0C0C0", emoji:"🥈" },
   gold:    { fg:"#fbbf24", emoji:"🥇" },
   diamond: { fg:"#60a5fa", emoji:"💎" },
-  none:    { fg:"#484848", emoji:"⭐" },
+  none:    { fg:"#a1ada5", emoji:"⭐" },
 };
 
 async function fetchLoginStreak(uid) {
@@ -263,29 +213,10 @@ async function fetchLoginStreak(uid) {
 const DashboardSection = ({
   currentUser,
   profile,
-  setActiveTab,   // AccountView internal: "settings" | "profile" | "security"
-  onNavigate,     // [FIX-NAV] App.jsx handleTabChange — opens overlays & real tabs
-  onOpenSaved,
+  onNavigate,
 }) => {
   const uid = currentUser?.id;
   const [comingSoonFeature, setComingSoonFeature] = useState(null);
-
-  // [FIX-SPACE] Measure the sticky .account-tabs bar height via DOM
-  const [topPad, setTopPad] = useState(0);
-  useEffect(() => {
-    // Find the nearest .account-tabs ancestor (sticky tab bar in AccountView)
-    const tabBar = document.querySelector(".account-tabs");
-    if (!tabBar) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setTopPad(Math.ceil(entry.contentRect.height));
-      }
-    });
-    ro.observe(tabBar);
-    // Initial read
-    setTopPad(Math.ceil(tabBar.getBoundingClientRect().height));
-    return () => ro.disconnect();
-  }, []);
 
   const [data, setData] = useState({
     followers:0, following:0, posts:0, reels:0, stories:0,
@@ -455,38 +386,17 @@ const DashboardSection = ({
     return () => subsRef.current.forEach(s => supabase.removeChannel(s));
   }, [uid, loadData]);
 
-  // ─── [FIX-NAV] Routing helper ─────────────────────────────────────────────
-  // Overlay tabs handled by App.jsx handleTabChange:
-  const OVERLAY_TABS = new Set(["analytics","upgrade","rewards","stream","giftcards"]);
-  // Pseudo-tabs (sidebars/modals) also handled by App.jsx handleTabChange:
-  const PSEUDO_TABS  = new Set(["notifications","support","messages","trending"]);
-  // Real main tabs handled by App.jsx handleTabChange:
-  const MAIN_TABS    = new Set(["home","search","create","community","wallet"]);
-  // Account-internal tabs handled by setActiveTab (AccountView section):
-  const ACCOUNT_TABS = new Set(["profile","settings","security"]);
-
   const navigate = useCallback((tab) => {
-    if (tab === "stream" || tab === "rewards") {
+    if (tab === "rewards") {
       setComingSoonFeature(tab);
       return;
     }
-    if (ACCOUNT_TABS.has(tab)) {
-      // stays inside AccountView
-      setActiveTab?.(tab);
-      return;
-    }
-    if (tab === "saved") {
-      if (typeof onOpenSaved === "function") onOpenSaved();
-      else onNavigate?.("account");
-      return;
-    }
-    // Everything else goes through App.jsx's handleTabChange
     if (onNavigate) {
       onNavigate(tab);
     } else {
       console.warn("[DashboardSection] onNavigate not provided — cannot open:", tab);
     }
-  }, [setActiveTab, onNavigate, onOpenSaved]); // eslint-disable-line
+  }, [onNavigate]);
 
   // ─── Derived display ──────────────────────────────────────────────────────
   const name       = profile?.fullName  || profile?.full_name  || currentUser?.fullName  || currentUser?.name || "Creator";
@@ -500,19 +410,14 @@ const DashboardSection = ({
   const initial    = name.charAt(0).toUpperCase();
 
   return (
-    <div className="ds-root" style={{ paddingTop: topPad > 0 ? 0 : 0 }}>
-      {comingSoonFeature === "stream" && <ComingSoonModal title="Live Streaming is almost here" description="We are preparing a creator-first live room where you can broadcast, bring people on stage, and build real-time community energy around your work." feature="Live rooms, co-hosts and real-time audience moments are coming soon." accent="#fb7185" Icon={Radio} onClose={() => setComingSoonFeature(null)} />}
+    <div className="ds-root">
       {comingSoonFeature === "rewards" && <ComingSoonModal title="Rewards is being prepared" description="Your activity, consistency, and contribution will soon connect to a richer rewards experience built around meaningful progress, not empty points." feature="Reward levels, daily progress and EP opportunities are coming soon." accent="#84cc16" Icon={Award} onClose={() => setComingSoonFeature(null)} />}
       <style>{`
-        @keyframes dsFadeUp  { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes dsGlow    { 0%,100%{box-shadow:0 0 6px rgba(132,204,22,0.06)} 50%{box-shadow:0 0 16px rgba(132,204,22,0.2)} }
-        @keyframes dsFlame   { 0%,100%{transform:rotate(-4deg) scale(1)} 50%{transform:rotate(4deg) scale(1.08)} }
         @keyframes dsSpin    { to{transform:rotate(360deg)} }
         @keyframes dsPulse   { 0%{opacity:1} 50%{opacity:0.3} 100%{opacity:1} }
-        @keyframes dsBarAnim { from{background-position:0% 0%} to{background-position:200% 0%} }
 
         .ds-root {
-          padding-bottom: 120px;
+          padding:18px 0 120px;
           font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
           color: #fff;
           -webkit-font-smoothing: antialiased;
@@ -543,7 +448,7 @@ const DashboardSection = ({
         .ds-hero-info { flex:1; min-width:0; }
         .ds-greeting  { font-size:calc((10px) + 1px); color:#484848; font-weight:600; margin:0 0 2px; }
         .ds-name-row  { display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:1px; }
-        .ds-name      { font-size:calc((16px) + 1px); font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
+        .ds-name      { font-size:calc((16px) + 1px); font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px; }
         .ds-username  { font-size:calc((10.5px) + 1px); color:#3a3a3a; font-weight:500; }
         .ds-badge {
           display:inline-flex; align-items:center; gap:2px;
@@ -554,140 +459,116 @@ const DashboardSection = ({
         .ds-notif-dot {
           position:relative; display:flex; align-items:center; gap:3px;
           padding:5px 8px; border-radius:8px; background:rgba(255,255,255,0.03);
-          border:1px solid rgba(255,255,255,0.06); cursor:pointer; flex-shrink:0;
+          border:1px solid rgba(255,255,255,0.09); cursor:pointer; flex-shrink:0;
+          color:#dce5de; font:inherit; transition:background .16s ease,border-color .16s ease;
         }
+        .ds-notif-dot:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.18); }
         .ds-social-row  { display:flex; gap:0; justify-content:space-between; }
         .ds-social-item { flex:1; text-align:center; }
         .ds-social-val  { display:block; font-size:calc((13px) + 1px); font-weight:900; color:#fff; }
-        .ds-social-lbl  { display:block; font-size:calc((8.5px) + 1px); color:#444; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; }
+        .ds-social-lbl  { display:block; font-size:calc((8.5px) + 1px); color:#9aa69e; font-weight:700; text-transform:uppercase; letter-spacing:0.3px; }
 
         .ds-wallet-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px; padding:12px 12px 0; }
         .ds-wallet-card {
-          padding:9px 10px; border-radius:11px; display:flex; flex-direction:column; gap:4px;
-          border:1px solid; animation:dsGlow 3.2s ease-in-out infinite;
+          min-width:0; padding:11px 10px; border-radius:13px; display:flex; flex-direction:column; gap:5px;
+          border:1px solid;
         }
         .ds-wallet-icon { width:22px; height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-bottom:2px; }
         .ds-wallet-val  { font-size:calc((14px) + 1px); font-weight:900; line-height:1; }
         .ds-wallet-lbl  { font-size:calc((8px) + 1px); font-weight:700; text-transform:uppercase; letter-spacing:0.4px; }
 
         .ds-ep-breakdown {
-          margin:8px 12px 0; padding:11px 12px; border-radius:12px;
-          background:rgba(132,204,22,0.04); border:1px solid rgba(132,204,22,0.12);
+          margin:9px 12px 0; padding:14px; border-radius:15px;
+          background:linear-gradient(145deg,rgba(132,204,22,0.055),rgba(19,24,23,0.8));
+          border:1px solid rgba(132,204,22,0.14);
         }
 
-        /* Smart 4→2 chip grid */
-        .ds-chips-grid {
-          display:grid; grid-template-columns:repeat(4,1fr);
-          gap:7px; padding:0 12px;
+        .ds-performance {
+          margin:0 12px; padding:15px; border:1px solid rgba(255,255,255,0.09);
+          border-radius:16px; background:linear-gradient(145deg,#1c2225,#121617 75%);
+          box-shadow:0 12px 26px rgba(0,0,0,0.18);
         }
-        @media (max-width:479px) { .ds-chips-grid { grid-template-columns:repeat(2,1fr); } }
-
-        .ds-chip {
-          background:rgba(255,255,255,0.022); border:1px solid rgba(255,255,255,0.055);
-          border-radius:11px; padding:10px 9px;
-          display:flex; flex-direction:column; align-items:flex-start; gap:5px;
-          animation:dsFadeUp .32s ease both; cursor:default;
-          transition:all .17s cubic-bezier(.34,1.4,.64,1);
-          position:relative; overflow:hidden;
-        }
-        .ds-chip::before {
-          content:''; position:absolute; bottom:0; left:0; right:0; height:1px;
-          background:linear-gradient(90deg,transparent,var(--c,#84cc16),transparent); opacity:0.3;
-        }
-        .ds-chip:hover { border-color:color-mix(in srgb,var(--c) 28%,transparent); transform:translateY(-2px) scale(1.015); }
-        .ds-chip-icon-wrap { width:24px; height:24px; border-radius:7px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-        .ds-chip-body { flex:1; width:100%; }
-        .ds-chip-val  { display:block; font-size:calc((15px) + 1px); font-weight:900; color:#fff; line-height:1.1; }
-        .ds-chip-lbl  { display:block; font-size:calc((8.5px) + 1px); font-weight:700; color:#444; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
-
-        .ds-spark-row {
-          display:flex; align-items:center; justify-content:space-between;
-          gap:10px; padding:10px 12px; margin:8px 12px 0;
-          background:rgba(255,255,255,0.018); border:1px solid rgba(255,255,255,0.055);
-          border-radius:12px; position:relative; overflow:hidden;
-        }
-        .ds-spark-bar-top {
-          position:absolute; top:0; left:0; right:0; height:2px;
-          background:linear-gradient(90deg,#84cc16,#60a5fa,#f87171,#a78bfa,#84cc16);
-          background-size:200% 100%; animation:dsBarAnim 3s linear infinite;
-        }
-        .ds-spark-info { flex:1; min-width:0; }
-
+        .ds-performance-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+        .ds-performance-kicker { margin:0; color:#f1f5f9; font-size:13px; font-weight:800; }
+        .ds-performance-caption { margin:4px 0 0; color:#9aa69e; font-size:10px; }
+        .ds-performance-views { display:flex; align-items:baseline; gap:5px; color:#b7eb67; }
+        .ds-performance-views svg { align-self:center; margin-right:2px; }
+        .ds-performance-views span { font-size:22px; font-weight:900; letter-spacing:-.6px; }
+        .ds-performance-views small { color:#a9b5ad; font-size:9px; font-weight:700; text-transform:uppercase; }
+        .ds-engagement-bar { display:flex; height:7px; margin-top:15px; overflow:hidden; border-radius:999px; background:#252c2f; }
+        .ds-engagement-bar span { min-width:0; transition:width .35s ease; }
+        .ds-performance-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:13px; }
+        .ds-performance-metric,.ds-performance-total { min-width:0; display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; column-gap:6px; }
+        .ds-performance-metric-icon { width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:7px; }
+        .ds-performance-metric-value { color:#f1f5f9; font-size:12px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .ds-performance-metric-label { grid-column:2; color:#9aa69e; font-size:9px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .ds-performance-total { grid-template-columns:minmax(0,1fr); padding-left:9px; border-left:1px solid rgba(255,255,255,0.1); }
+        .ds-performance-total .ds-performance-metric-label { grid-column:1; }
         .ds-sec {
-          font-size:calc((9px) + 1px); font-weight:800; color:#333;
-          text-transform:uppercase; letter-spacing:1.2px;
-          padding:14px 14px 7px; margin:0;
+          display:flex; align-items:center; gap:9px;
+          font-size:10px; font-weight:850; color:#c3cec6;
+          text-transform:uppercase; letter-spacing:1.05px;
+          padding:16px 14px 8px; margin:0;
         }
+        .ds-sec::after { content:""; height:1px; flex:1; background:linear-gradient(90deg,rgba(255,255,255,.12),transparent); }
 
-        .ds-boost-row { display:grid; grid-template-columns:1fr 1fr; gap:7px; padding:0 12px; }
+        .ds-boost-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:0 12px; }
         .ds-boost-card {
-          padding:10px 11px; border-radius:11px; display:flex; align-items:center; gap:9px;
-          background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.055);
-          cursor:pointer; transition:all .17s;
+          min-width:0; padding:11px; border-radius:13px; display:flex; align-items:center; gap:9px;
+          background:linear-gradient(145deg,#1b2124,#141819); border:1px solid rgba(255,255,255,0.09);
+          color:inherit; font:inherit; text-align:left; cursor:pointer; transition:background .17s,border-color .17s,transform .17s;
         }
-        .ds-boost-card:hover { transform:translateY(-1px); }
+        .ds-boost-card:hover { transform:translateY(-1px); background:#22292c; border-color:rgba(255,255,255,0.17); }
+        .ds-boost-card:focus-visible,.ds-creator-card:focus-visible,.ds-upgrade:focus-visible { outline:2px solid #a3e635; outline-offset:2px; }
         .ds-boost-icon { width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:calc((14px) + 1px); }
-        .ds-boost-val  { font-size:calc((13px) + 1px); font-weight:900; color:#fff; line-height:1.1; }
-        .ds-boost-lbl  { font-size:calc((8.5px) + 1px); color:#444; font-weight:600; }
+        .ds-boost-val  { font-size:13px; font-weight:900; color:#f1f5f9; line-height:1.1; }
+        .ds-boost-lbl  { margin-top:3px; font-size:9px; color:#a1ada5; font-weight:600; }
 
         .ds-finance-row { display:grid; grid-template-columns:1fr 1fr; gap:7px; padding:0 12px; }
         .ds-fin-card {
-          padding:10px 11px; border-radius:11px;
-          background:rgba(255,255,255,0.018); border:1px solid rgba(255,255,255,0.055);
+          min-width:0; padding:11px; border-radius:13px;
+          background:#171c1f; border:1px solid rgba(255,255,255,0.085);
           display:flex; align-items:center; gap:8px;
         }
         .ds-fin-icon { width:26px; height:26px; border-radius:7px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-        .ds-fin-val  { font-size:calc((13px) + 1px); font-weight:900; line-height:1.1; }
-        .ds-fin-lbl  { font-size:calc((8.5px) + 1px); color:#444; font-weight:600; }
+        .ds-fin-val  { font-size:13px; font-weight:900; line-height:1.1; }
+        .ds-fin-lbl  { margin-top:3px; font-size:9px; color:#a1ada5; font-weight:600; }
 
-        .ds-comm-chip {
-          margin:8px 12px 0;
-          display:flex; align-items:center; gap:10px;
-          padding:11px 13px; border-radius:12px;
-          background:rgba(52,211,153,0.04); border:1px solid rgba(52,211,153,0.12);
-          cursor:pointer; transition:all .17s;
+        .ds-creator-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:0 12px; }
+        .ds-creator-card {
+          min-width:0; padding:11px; border:1px solid rgba(255,255,255,0.085);
+          border-radius:13px; background:#171c1f; color:inherit; font:inherit;
+          text-align:left; transition:background .17s,border-color .17s,transform .17s;
         }
-        .ds-comm-chip:hover { border-color:rgba(52,211,153,0.3); transform:translateY(-1px); }
-        .ds-comm-icon { width:28px; height:28px; border-radius:8px; background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.18); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-        .ds-comm-val  { font-size:calc((14px) + 1px); font-weight:900; color:#34d399; }
-        .ds-comm-lbl  { font-size:calc((9px) + 1px); color:#444; font-weight:600; }
+        button.ds-creator-card { cursor:pointer; }
+        button.ds-creator-card:hover { background:#202629; border-color:rgba(255,255,255,0.17); transform:translateY(-1px); }
+        .ds-creator-card-top { display:flex; align-items:center; justify-content:space-between; gap:6px; color:#a3e635; }
+        .ds-creator-value { display:block; margin-top:9px; color:#f1f5f9; font-size:18px; font-weight:900; line-height:1; }
+        .ds-creator-label { display:block; margin-top:4px; color:#9aa69e; font-size:9px; font-weight:650; }
 
-        /* Quick actions — 2-col grid */
-        .ds-qa-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; padding:0 12px; }
-        .ds-qa {
-          display:flex; align-items:center; gap:9px;
-          padding:11px 12px; border-radius:12px;
-          background:rgba(255,255,255,0.018); border:1px solid rgba(255,255,255,0.055);
-          cursor:pointer; animation:dsFadeUp .3s ease both;
-          text-align:left; transition:all .17s cubic-bezier(.34,1.4,.64,1);
-          font-family:inherit;
+        .ds-streak-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px 12px 0; }
+        .ds-streak-card {
+          min-width:0; padding:12px; border:1px solid rgba(255,255,255,0.085);
+          border-radius:13px; background:#171c1f; display:flex; align-items:center; gap:9px;
         }
-        .ds-qa:hover {
-          background:color-mix(in srgb,var(--c) 6%,transparent);
-          border-color:color-mix(in srgb,var(--c) 28%,transparent);
-          transform:translateY(-2px) scale(1.015);
-          box-shadow:0 6px 20px rgba(0,0,0,0.24);
-        }
-        .ds-qa:active { transform:scale(.97)!important; }
-        .ds-qa-icon  { width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-        .ds-qa-text  { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; overflow:hidden; }
-        .ds-qa-label { font-size:calc((12px) + 1px); font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .ds-qa-sub   { font-size:calc((8.5px) + 1px); color:#444; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .ds-streak-icon { width:30px; height:30px; display:flex; align-items:center; justify-content:center; flex:none; border-radius:9px; }
+        .ds-streak-value { color:#f1f5f9; font-size:15px; font-weight:900; line-height:1.1; }
+        .ds-streak-label { margin-top:3px; color:#9aa69e; font-size:9px; font-weight:600; }
 
         .ds-upgrade {
-          margin:10px 12px 0; padding:13px; border-radius:13px;
+          width:calc(100% - 24px); box-sizing:border-box; margin:12px 12px 0; padding:14px;
+          border-radius:15px; color:inherit; text-align:left; font:inherit;
           background:linear-gradient(135deg,rgba(251,191,36,0.07),rgba(251,191,36,0.025));
           border:1px solid rgba(251,191,36,0.16);
           display:flex; align-items:center; gap:12px;
-          cursor:pointer; transition:all .17s;
+          cursor:pointer; transition:background .17s,border-color .17s,transform .17s;
         }
-        .ds-upgrade:hover { transform:translateY(-1px); border-color:rgba(251,191,36,0.32); }
+        .ds-upgrade:hover { transform:translateY(-1px); border-color:rgba(251,191,36,0.32); background:linear-gradient(135deg,rgba(251,191,36,0.12),rgba(17,17,17,0.88)); }
         .ds-upgrade-icon  { width:36px; height:36px; border-radius:10px; background:rgba(251,191,36,0.1); border:1px solid rgba(251,191,36,0.2); display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:calc((18px) + 1px); }
 
         .ds-spinner { width:20px; height:20px; border:2px solid rgba(132,204,22,0.1); border-top-color:#84cc16; border-radius:50%; animation:dsSpin .7s linear infinite; margin:60px auto; }
 
         .ds-root {
-          padding-top: 18px;
           background:
             radial-gradient(ellipse at 12% 0%, rgba(132,204,22,0.055), transparent 36%),
             linear-gradient(180deg, rgba(13,17,17,0.55), transparent 42%);
@@ -731,18 +612,14 @@ const DashboardSection = ({
         .ds-greeting { color:#a2b29e!important; }
         .ds-username { color:#87948d!important; }
         .ds-social-row { padding-top:10px; border-top:1px solid rgba(255,255,255,0.055); }
-        .ds-social-lbl { color:#8d9a92!important; }
-        .ds-sec { color:#9eaca3; font-size:9px; letter-spacing:1.35px; }
-        .ds-wallet-card,.ds-chip,.ds-boost-card,.ds-fin-card,.ds-qa {
+        .ds-social-lbl { color:#aab5ad; }
+        .ds-wallet-card,.ds-boost-card,.ds-fin-card,.ds-creator-card,.ds-streak-card {
           box-shadow:0 8px 22px rgba(0,0,0,0.1);
         }
-        .ds-chip-lbl,.ds-boost-lbl,.ds-fin-lbl,.ds-comm-lbl,.ds-qa-sub {
-          color:#8b9890!important;
-        }
-        .ds-ep-breakdown,.ds-spark-row,.ds-comm-chip,.ds-upgrade {
+        .ds-ep-breakdown,.ds-performance,.ds-upgrade {
           box-shadow:0 8px 24px rgba(0,0,0,0.12);
         }
-        .ds-qa:focus-visible,.ds-dashboard-refresh:focus-visible,.ds-notif-dot:focus-visible {
+        .ds-dashboard-refresh:focus-visible,.ds-notif-dot:focus-visible,.ds-boost-card:focus-visible {
           outline:2px solid #a3e635; outline-offset:2px;
         }
         @media (max-width:479px) {
@@ -753,6 +630,12 @@ const DashboardSection = ({
           .ds-dashboard-refresh { width:35px; min-width:35px; padding:0; font-size:0; }
           .ds-dashboard-refresh svg { width:15px; height:15px; }
           .ds-hero { padding:15px 12px 13px; }
+          .ds-performance { padding:13px; }
+          .ds-performance-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:11px; }
+          .ds-performance-total { padding-left:0; border:0; }
+          .ds-creator-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+          .ds-creator-card:last-child { grid-column:span 2; }
+          .ds-creator-card:last-child .ds-creator-value { margin-top:5px; }
         }
         @media (prefers-reduced-motion:reduce) {
           .ds-root *, .ds-root *::before, .ds-root *::after {
@@ -764,9 +647,9 @@ const DashboardSection = ({
 
       <div className="ds-dashboard-heading">
         <div className="ds-dashboard-heading-copy">
-          <p className="ds-dashboard-kicker">Your Grova</p>
+          <p className="ds-dashboard-kicker">Xeevia creator studio</p>
           <h1 className="ds-dashboard-title">Your dashboard</h1>
-          <p className="ds-dashboard-subtitle">Your profile, progress, and account at a glance.</p>
+          <p className="ds-dashboard-subtitle">Audience, performance, and progress — all in one place.</p>
         </div>
         <button
           className="ds-dashboard-refresh"
@@ -780,7 +663,7 @@ const DashboardSection = ({
         </button>
       </div>
 
-      {loading ? <div className="ds-spinner" /> : (<>
+      {loading ? <div className="ds-spinner" role="status" aria-label="Loading your dashboard" /> : (<>
 
         {/* ── HERO ── */}
         <div className="ds-hero">
@@ -811,8 +694,15 @@ const DashboardSection = ({
             </div>
 
             {/* Notifications bell — [FIX-NAV] uses navigate() */}
-            <div className="ds-notif-dot" onClick={() => navigate("notifications")}>
-              <Bell size={13} color="#555" />
+            <button
+              className="ds-notif-dot"
+              type="button"
+              onClick={() => navigate("notifications")}
+              aria-label={data.unreadNotifs > 0
+                ? `Open notifications, ${data.unreadNotifs} unread`
+                : "Open notifications"}
+            >
+              <Bell size={13} color="#c4d0c8" />
               {data.unreadNotifs > 0 && (
                 <span style={{
                   position:"absolute", top:-4, right:-4,
@@ -825,7 +715,7 @@ const DashboardSection = ({
                   {data.unreadNotifs > 99 ? "99+" : data.unreadNotifs}
                 </span>
               )}
-            </div>
+            </button>
           </div>
 
           <div className="ds-social-row">
@@ -837,7 +727,7 @@ const DashboardSection = ({
           </div>
         </div>
 
-        {/* ── WALLET (3-wide) ── */}
+        <p className="ds-sec">Balances</p>
         <div className="ds-wallet-row">
           <div className="ds-wallet-card" style={{ background:"rgba(132,204,22,0.04)", borderColor:"rgba(132,204,22,0.14)" }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
@@ -852,7 +742,7 @@ const DashboardSection = ({
           <div className="ds-wallet-card" style={{ background:"rgba(251,191,36,0.04)", borderColor:"rgba(251,191,36,0.14)" }}>
             <div className="ds-wallet-icon" style={{ background:"rgba(251,191,36,0.1)", border:"1px solid rgba(251,191,36,0.2)", fontSize:12 }}>🪙</div>
             <div className="ds-wallet-val" style={{ color:"#fbbf24" }}><AnimVal raw={data.grovaTokens} /></div>
-            <div className="ds-wallet-lbl" style={{ color:"#fbbf24", opacity:0.6 }}>GT Balance</div>
+            <div className="ds-wallet-lbl" style={{ color:"#fbbf24", opacity:0.75 }}>XEV balance</div>
           </div>
           <div className="ds-wallet-card" style={{ background:"rgba(52,211,153,0.04)", borderColor:"rgba(52,211,153,0.14)" }}>
             <div className="ds-wallet-icon" style={{ background:"rgba(52,211,153,0.1)", border:"1px solid rgba(52,211,153,0.2)" }}>
@@ -863,99 +753,104 @@ const DashboardSection = ({
           </div>
         </div>
 
-        {/* ── EP BREAKDOWN ── */}
-        <EPBreakdown daily={data.dailyEP} weekly={data.weeklyEP} monthly={data.monthlyEP} />
+        {/* ── EP EARNINGS ── */}
+        <EPBreakdown
+          daily={data.dailyEP}
+          weekly={data.weeklyEP}
+          monthly={data.monthlyEP}
+          totalEarned={data.totalEPEarned}
+        />
 
-        {/* ── ENGAGEMENT CHIPS ── */}
-        <p className="ds-sec">Engagement</p>
-        <div className="ds-chips-grid">
-          <StatChip icon={Eye}           label="Views"    raw={data.totalViews}    color="#a78bfa" idx={0} />
-          <StatChip icon={Heart}         label="Likes"    raw={data.totalLikes}    color="#f472b6" idx={1} />
-          <StatChip icon={MessageSquare} label="Comments" raw={data.totalComments} color="#60a5fa" idx={2} />
-          <StatChip icon={TrendingUp}    label="Shares"   raw={data.totalShares}   color="#fb923c" idx={3} />
-        </div>
-        <div className="ds-chips-grid" style={{ marginTop:7 }}>
-          <StatChip icon={Users}    label="Followers"  raw={data.followers}     color="#84cc16" idx={0} />
-          <StatChip icon={Zap}      label="EP Earned"  raw={data.totalEPEarned} color="#facc15" idx={1} />
-          <StatChip icon={Radio}    label="Streams"    raw={data.totalStreams}   color="#f87171" idx={2} />
-          <StatChip icon={BarChart3} label="Peak View" raw={data.peakViewers}   color="#c084fc" idx={3} />
-        </div>
+        <p className="ds-sec">Performance</p>
+        <ContentPerformance
+          views={data.totalViews}
+          likes={data.totalLikes}
+          comments={data.totalComments}
+          shares={data.totalShares}
+        />
 
-        {/* ── SPARKLINE ── */}
-        <LiveViewsChart totalViews={data.totalViews} totalLikes={data.totalLikes} />
+        <p className="ds-sec">Creator activity</p>
+        <div className="ds-creator-grid">
+          <button className="ds-creator-card" type="button" onClick={() => navigate("community")}>
+            <span className="ds-creator-card-top"><Users size={14} /><ChevronRight size={12} /></span>
+            <strong className="ds-creator-value"><AnimVal raw={data.communities} /></strong>
+            <span className="ds-creator-label">Communities joined</span>
+          </button>
+          <div className="ds-creator-card">
+            <span className="ds-creator-card-top"><Radio size={14} /></span>
+            <strong className="ds-creator-value"><AnimVal raw={data.totalStreams} /></strong>
+            <span className="ds-creator-label">Streams completed</span>
+          </div>
+          <div className="ds-creator-card">
+            <span className="ds-creator-card-top"><BarChart3 size={14} /></span>
+            <strong className="ds-creator-value"><AnimVal raw={data.peakViewers} /></strong>
+            <span className="ds-creator-label">Peak live viewers</span>
+          </div>
+        </div>
 
         {/* ── BOOST & REWARD ── */}
-        <p className="ds-sec">Profile Status</p>
+        <p className="ds-sec">Growth & rewards</p>
         <div className="ds-boost-row">
-          {/* [FIX-NAV] navigate("upgrade") → App overlay */}
-          <div className="ds-boost-card"
-            style={bcolor ? { border:`1px solid ${bcolor.border}`, background:bcolor.bg } : {}}
-            onClick={() => navigate("upgrade")}
-          >
+          <button className="ds-boost-card" type="button" onClick={() => navigate("upgrade")}>
             <div className="ds-boost-icon"
               style={{ background: bcolor ? `${bcolor.fg}14` : "rgba(255,255,255,0.05)", border:`1px solid ${bcolor ? bcolor.border : "rgba(255,255,255,0.07)"}` }}
             >
               {data.activeboostTier ? "⚡" : "🚀"}
             </div>
             <div style={{ flex:1, minWidth:0 }}>
-              <div className="ds-boost-val" style={{ color: bcolor?.fg || "#555" }}>
+              <div className="ds-boost-val" style={{ color: bcolor?.fg || "#dce5de" }}>
                 {data.activeboostTier ? bcolor?.label : "No Boost"}
               </div>
               <div className="ds-boost-lbl">
                 {data.activeboostTier ? `+${data.boostEPBonus}% EP bonus` : "Tap to boost"}
               </div>
             </div>
-          </div>
-          {/* [FIX-NAV] navigate("rewards") → App overlay */}
-          <div className="ds-boost-card"
-            style={{ border:`1px solid ${rcolor.fg}1a`, background:`${rcolor.fg}08` }}
-            onClick={() => navigate("rewards")}
-          >
+          </button>
+          <button className="ds-boost-card" type="button" onClick={() => navigate("rewards")}>
             <div className="ds-boost-icon"
               style={{ background:`${rcolor.fg}14`, border:`1px solid ${rcolor.fg}22`, fontSize:15 }}
             >
               {rcolor.emoji}
             </div>
             <div style={{ flex:1, minWidth:0 }}>
-              <div className="ds-boost-val" style={{ color: rcolor.fg, textTransform:"capitalize" }}>
+              <div className="ds-boost-val" style={{ color:rcolor.fg, textTransform:"capitalize" }}>
                 {rlevel === "none" ? "No Reward" : rlevel}
               </div>
               <div className="ds-boost-lbl">Reward level</div>
             </div>
-          </div>
+          </button>
         </div>
 
         {/* ── STREAK + VERIFICATION ── */}
-        <div style={{ display:"flex", gap:7, padding:"8px 12px 0" }}>
-          <div style={{
-            flex:1, padding:"10px 12px", borderRadius:11,
-            background:"rgba(249,115,22,0.04)", border:"1px solid rgba(249,115,22,0.13)",
-            display:"flex", alignItems:"center", gap:9
-          }}>
-            <span style={{ fontSize:19, animation:"dsFlame 1.6s ease-in-out infinite", display:"block" }}>🔥</span>
+        <div className="ds-streak-row">
+          <div className="ds-streak-card">
+            <span className="ds-streak-icon" style={{ color:"#fb923c", background:"rgba(251,146,60,0.1)" }}>
+              <Flame size={17} />
+            </span>
             <div>
-              <div style={{ fontSize:21, fontWeight:900, color:"#f97316", lineHeight:1 }}>{data.loginStreak}</div>
-              <div style={{ fontSize:9.5, color:"#484848", fontWeight:600 }}>Day Streak</div>
+              <div className="ds-streak-value">{data.loginStreak} days</div>
+              <div className="ds-streak-label">Login streak</div>
             </div>
           </div>
-          <div style={{
-            flex:1, padding:"10px 12px", borderRadius:11,
-            background:"rgba(132,204,22,0.04)", border:"1px solid rgba(132,204,22,0.12)",
-            display:"flex", alignItems:"center", gap:9
-          }}>
-            <Shield size={16} color="#84cc16" />
+          <div className="ds-streak-card">
+            <span className="ds-streak-icon" style={{
+              color:isVerified ? "#a3e635" : "#fbbf24",
+              background:isVerified ? "rgba(163,230,53,0.1)" : "rgba(251,191,36,0.1)",
+            }}>
+              <Shield size={16} />
+            </span>
             <div>
-              <div style={{ fontSize:15, fontWeight:900, color:"#84cc16", lineHeight:1 }}>
+              <div className="ds-streak-value" style={{ color:isVerified ? "#c9f58c" : "#fcd879" }}>
                 {isVerified ? "Verified" : "Unverified"}
               </div>
-              <div style={{ fontSize:9.5, color:"#484848", fontWeight:600 }}>Account status</div>
+              <div className="ds-streak-label">Account status</div>
             </div>
           </div>
         </div>
 
         {/* ── FINANCIAL (savings/staking) ── */}
         {(data.activeSavings > 0 || data.activeStaking > 0) && (<>
-          <p className="ds-sec">Finance</p>
+          <p className="ds-sec">Savings & staking</p>
           <div className="ds-finance-row">
             {data.activeSavings > 0 && (
               <div className="ds-fin-card">
@@ -982,38 +877,9 @@ const DashboardSection = ({
           </div>
         </>)}
 
-        {/* ── COMMUNITIES ── [FIX-NAV] navigate("community") */}
-        <div className="ds-comm-chip" onClick={() => navigate("community")}>
-          <div className="ds-comm-icon"><Hash size={12} color="#34d399" /></div>
-          <div style={{ flex:1 }}>
-            <div className="ds-comm-val"><AnimVal raw={data.communities} /></div>
-            <div className="ds-comm-lbl">Communities joined</div>
-          </div>
-          <LiveDot color="#34d399" size={4} />
-          <ChevronRight size={11} color="#34d399" style={{ opacity:0.45 }} />
-        </div>
-
-        {/* ── QUICK ACTIONS — [FIX-NAV] every onClick uses navigate() ── */}
-        <p className="ds-sec">Quick Actions</p>
-        <div className="ds-qa-grid">
-          {/* Overlay tabs → App handleTabChange → setOverlayTab */}
-          <QuickAction emoji="📊" label="Analytics"    sub="Platform overview" color="#a78bfa" onClick={() => navigate("analytics")}     idx={0} />
-          <QuickAction emoji="🎁" label="Rewards"      sub="Levels & revenue"  color="#84cc16" onClick={() => navigate("rewards")}       idx={1} />
-          <QuickAction emoji="💳" label="Gift Cards"   sub="Buy & send"        color="#34d399" onClick={() => navigate("giftcards")}     idx={2} />
-          <QuickAction emoji="🔴" label="Go Live"      sub="Start stream"      color="#fb7185" onClick={() => navigate("stream")}        idx={3} />
-          {/* Account-internal tabs → setActiveTab (stays in AccountView) */}
-          <QuickAction emoji="⚙️" label="Settings"    sub="Profile & privacy" color="#737373" onClick={() => navigate("settings")}     idx={4} />
-          {/* Saved — special handler */}
-          <QuickAction emoji="🔖" label="Saved"        sub="Bookmarks"         color="#fbbf24" onClick={() => navigate("saved")}         idx={5} />
-          {/* Real main tabs → App handleTabChange → setActiveTab */}
-          <QuickAction emoji="💰" label="Wallet"       sub="EP & transactions" color="#60a5fa" onClick={() => navigate("wallet")}        idx={6} />
-          {/* Pseudo-tab → App handleTabChange → setShowNotifications */}
-          <QuickAction emoji="🔔" label="Notifications" sub="Alerts & updates" color="#f87171" onClick={() => navigate("notifications")} idx={7} badge={data.unreadNotifs} />
-        </div>
-
-        {/* ── UPGRADE BANNER (non-pro) — [FIX-NAV] navigate("upgrade") */}
+        {/* ── MEMBERSHIP UPGRADE ── */}
         {!isPro && (
-          <div className="ds-upgrade" onClick={() => navigate("upgrade")} style={{
+          <button className="ds-upgrade" type="button" onClick={() => navigate("upgrade")} style={{
             background:"radial-gradient(circle at top left, rgba(251,191,36,0.18), rgba(17,17,17,0.92) 45%), linear-gradient(180deg, rgba(255,255,255,0.03), rgba(12,12,12,0.96))",
             border:"1px solid rgba(251,191,36,0.18)",
             boxShadow:"0 12px 30px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.05)",
@@ -1028,7 +894,7 @@ const DashboardSection = ({
               <p style={{ fontSize:11, color:"#d4d4d4", margin:0 }}>Silver · Gold · Diamond styles + vivid boosted identity</p>
             </div>
             <ChevronRight size={12} color="#fbbf24" />
-          </div>
+          </button>
         )}
 
       </>)}

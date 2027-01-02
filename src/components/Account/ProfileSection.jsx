@@ -675,8 +675,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"Edit Profile",
       sub:"Update info, banner & bio",
       accent:"#84cc16",
-      bg:"linear-gradient(135deg,rgba(132,204,22,0.15),rgba(101,163,13,0.08))",
-      border:"rgba(132,204,22,0.4)",
       onClick:()=>setShowEditModal(true),
     },
     {
@@ -685,8 +683,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"Saved",
       sub:"Your bookmarks",
       accent:"#fbbf24",
-      bg:"linear-gradient(135deg,rgba(251,191,36,0.12),rgba(245,158,11,0.06))",
-      border:"rgba(251,191,36,0.35)",
       onClick:()=>setShowSavedModal(true),
     },
     {
@@ -695,8 +691,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"Followers",
       sub:`${fmt(liveStats.followers)} people`,
       accent:"#60a5fa",
-      bg:"linear-gradient(135deg,rgba(96,165,250,0.12),rgba(59,130,246,0.06))",
-      border:"rgba(96,165,250,0.35)",
       onClick:()=>{ setFollowersTab("followers"); setShowFollowersModal(true); },
     },
     {
@@ -705,8 +699,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"Following",
       sub:`${fmt(liveStats.following)} people`,
       accent:"#a78bfa",
-      bg:"linear-gradient(135deg,rgba(167,139,250,0.12),rgba(139,92,246,0.06))",
-      border:"rgba(167,139,250,0.35)",
       onClick:()=>{ setFollowersTab("following"); setShowFollowersModal(true); },
     },
     {
@@ -715,8 +707,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"Communities",
       sub:`${fmt(liveStats.communities)} joined`,
       accent:"#34d399",
-      bg:"linear-gradient(135deg,rgba(52,211,153,0.12),rgba(16,185,129,0.06))",
-      border:"rgba(52,211,153,0.35)",
       onClick:()=>setShowCommunitiesModal(true),
     },
     // [AMB-1] Ambassador Program action button
@@ -731,8 +721,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
         ? `${ambLevelName} · ${ambassadorData.commission_pct}% commission`
         : "Join & earn commissions",
       accent:"#f59e0b",
-      bg:"linear-gradient(135deg,rgba(245,158,11,0.15),rgba(217,119,6,0.08))",
-      border:"rgba(245,158,11,0.4)",
       // [AMB-2] Calls onNavigate("ambassador") — wire this in App.jsx / AccountView
       onClick:() => {
         if (["ceo_owner", "super_admin"].includes(adminRole)) {
@@ -758,8 +746,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label: "Admin Dashboard",
       sub: "Open admin tools",
       accent: "#f59e0b",
-      bg: "linear-gradient(135deg,rgba(245,158,11,0.12),rgba(245,158,11,0.04))",
-      border: "rgba(245,158,11,0.25)",
       onClick: () => { if (typeof onNavigate === "function") onNavigate("admin"); },
     });
   }
@@ -771,8 +757,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"XRD",
       sub:"Xeevia Record Dashboard",
       accent:"#a855f7",
-      bg:"linear-gradient(135deg,rgba(168,85,247,0.16),rgba(124,58,237,0.08))",
-      border:"rgba(168,85,247,0.35)",
       onClick:openXRD,
     },
     {
@@ -781,8 +765,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"XRC",
       sub:"Open record chain",
       accent:"#60a5fa",
-      bg:"linear-gradient(135deg,rgba(96,165,250,0.14),rgba(59,130,246,0.07))",
-      border:"rgba(96,165,250,0.35)",
       onClick:openXRC,
     },
     {
@@ -791,8 +773,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"XRC Oracle",
       sub:"Explore the record chain",
       accent:"#a3e635",
-      bg:"linear-gradient(135deg,rgba(163,230,53,0.14),rgba(101,163,13,0.07))",
-      border:"rgba(163,230,53,0.35)",
       onClick:openXRCOracle,
     },
     {
@@ -801,8 +781,6 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
       label:"Sign Out",
       sub:"Log out of account",
       accent:"#ef4444",
-      bg:"linear-gradient(135deg,rgba(239,68,68,0.12),rgba(220,38,38,0.06))",
-      border:"rgba(239,68,68,0.35)",
       onClick:()=>setShowLogoutConfirm(true),
     },
   );
@@ -854,12 +832,14 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
 
         .actions-card { background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.07);border-radius:22px;padding:6px; }
         .actions-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
-        .action-btn { position:relative;display:flex;flex-direction:row;align-items:flex-start;gap:8px;padding:8px;border-radius:16px;border:1px solid;cursor:pointer;transition:all 0.25s;overflow:hidden;text-align:left; }
-        .action-btn:hover { transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.4); }
+        .action-btn { position:relative;display:flex;flex-direction:row;align-items:flex-start;gap:8px;padding:8px;border-radius:13px;border:1px solid #3a424a;background:linear-gradient(180deg,#1d2227,#171b1f);color:#f1f5f9;cursor:pointer;transition:background 0.18s,border-color 0.18s,transform 0.18s,box-shadow 0.18s;overflow:hidden;text-align:left; }
+        .action-btn:hover { transform:translateY(-1px);background:#242a30;border-color:#56616c;box-shadow:0 5px 16px rgba(0,0,0,0.28); }
+        .action-btn:focus-visible { outline:2px solid #cbd5e1;outline-offset:2px; }
         .action-btn-icon { width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
         .action-btn-text { flex:1;min-width:0; }
-        .action-btn-label { font-size:calc((13px) + 1px);font-weight:800;margin:0 0 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-        .action-btn-sub { font-size:calc((11px) + 1px);font-weight:500;margin:0;opacity:0.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+        .action-btn-label { font-size:calc((13px) + 1px);font-weight:800;color:#f1f5f9;margin:0 0 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+        .action-btn-sub { font-size:calc((11px) + 1px);font-weight:500;color:#a1aab4;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+        .action-btn-danger .action-btn-label { color:#fecaca; }
         .contact-row { display:flex;flex-direction:column;gap:4px;margin-bottom:6px;padding:0; }
         .contact-chip { display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:6px 8px;overflow-wrap:anywhere;background:rgba(132,204,22,0.08);border:1px solid rgba(132,204,22,0.2);border-radius:10px;font-size:calc((13px) + 1px);color:#84cc16; }
 
@@ -1086,16 +1066,15 @@ const ProfileSection = ({ userId, onProfileUpdate, onSignOut, onNavigate, curren
             {actionButtons.map(btn => (
               <button
                 key={btn.id}
-                className={`action-btn${btn.id === "ambassador" && !isAmbassador ? " action-btn-ambassador" : ""}`}
+                className={`action-btn${btn.id === "logout" ? " action-btn-danger" : ""}${btn.id === "ambassador" && !isAmbassador ? " action-btn-ambassador" : ""}`}
                 onClick={btn.onClick}
-                style={{ background:btn.bg, borderColor:btn.border }}
               >
                 <div className="action-btn-icon" style={{ background:`${btn.accent}18`, border:`1px solid ${btn.accent}30` }}>
                   <span style={{ color:btn.accent }}>{btn.icon}</span>
                 </div>
                 <div className="action-btn-text">
-                  <p className="action-btn-label" style={{ color:btn.accent }}>{btn.label}</p>
-                  <p className="action-btn-sub"   style={{ color:btn.accent }}>{btn.sub}</p>
+                  <p className="action-btn-label">{btn.label}</p>
+                  <p className="action-btn-sub">{btn.sub}</p>
                 </div>
                 {/* NEW pill on the ambassador button if user hasn't joined yet */}
                 {btn.id === "ambassador" && !isAmbassador && (

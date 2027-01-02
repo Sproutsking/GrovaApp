@@ -322,9 +322,7 @@ const AccountView = ({
             <DashboardSection
               currentUser={currentUser}
               profile={profileData}
-              setActiveTab={setAccountSection}
               onNavigate={onNavigate}
-              onOpenSaved={onOpenSaved}
             />
           </div>
         )}
